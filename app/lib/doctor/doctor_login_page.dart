@@ -26,7 +26,8 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   int _secondsRemaining = 0;
 
   static const Color _primaryColor = Color(0xFF197278);
-  static const Color _secondaryColor = Color(0xFF283D3B);
+  static const Color _inkColor = Color(0xFF173332);
+  static const Color _mutedColor = Color(0xFF4F6463);
 
   @override
   void dispose() {
@@ -49,7 +50,8 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   }
 
   Future<void> _sendOtp() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_isLoading) return;
+    if (!_isOtpSent && !(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _isLoading = true);
 
     try {
@@ -118,17 +120,9 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   }
 
   Future<void> _verifyOtp() async {
+    if (_isLoading || !(_formKey.currentState?.validate() ?? false)) return;
     final otp = _otpController.text.trim();
     final email = _emailController.text.trim();
-
-    if (otp.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter the 6-digit verification code.'),
-        ),
-      );
-      return;
-    }
 
     setState(() => _isLoading = true);
 
@@ -184,370 +178,319 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final emailBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: Color(0xFFECECEC)),
-    );
     return Scaffold(
-      backgroundColor: _primaryColor,
+      backgroundColor: const Color(0xFFEDF4F3),
       body: SafeArea(
-        bottom: false,
         child: LayoutBuilder(
           builder: (context, viewport) {
-            final headerHeight = (viewport.maxHeight * 0.4).clamp(
-              232.0,
-              double.infinity,
+            final wide = viewport.maxWidth >= 840;
+            final gutter = wide ? 32.0 : 16.0;
+            final form = Padding(
+              padding: EdgeInsets.all(wide ? 40 : 24),
+              child: _buildForm(),
             );
-            final panelHeight = (viewport.maxHeight - headerHeight).clamp(
-              0.0,
-              double.infinity,
-            );
-            final wide = viewport.maxWidth >= 600;
+
             return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Stack(
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: headerHeight),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 24,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CircleAvatar(
-                                radius: wide ? 50 : 40,
-                                backgroundColor: const Color(0x26FFFFFF),
-                                child: Icon(
-                                  Icons.medical_services_rounded,
-                                  color: Colors.white,
-                                  size: wide ? 60 : 48,
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              const Text(
-                                'Doctor Portal',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              const Text(
-                                'Novtek Healthcare Assessment',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Color(0xDEFFFFFF),
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: BackButton(
-                          color: Colors.white,
-                          onPressed: _goBack,
-                        ),
-                      ),
-                    ],
+              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (viewport.maxHeight - 32).clamp(
+                    0.0,
+                    double.infinity,
                   ),
-                  Container(
-                    constraints: BoxConstraints(minHeight: panelHeight),
-                    decoration: const BoxDecoration(
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: wide ? 960 : 520),
+                    child: Material(
                       color: Colors.white,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(40),
-                      ),
-                    ),
-                    padding: EdgeInsets.fromLTRB(
-                      wide ? 32 : 24,
-                      wide ? 40 : 28,
-                      wide ? 32 : 24,
-                      32,
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'Doctor Login',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _secondaryColor,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Sign in to manage patient care & assessments',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFF757575),
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 26),
-                          TextFormField(
-                            controller: _emailController,
-                            enabled: !_isOtpSent && !_isLoading,
-                            keyboardType: TextInputType.emailAddress,
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                              TextInputFormatter.withFunction((
-                                oldValue,
-                                newValue,
-                              ) {
-                                return newValue.copyWith(
-                                  text: newValue.text.toLowerCase(),
-                                );
-                              }),
-                            ],
-                            decoration: InputDecoration(
-                              hintText: 'Doctor Email Address',
-                              hintStyle: const TextStyle(
-                                color: Color(0xFF9E9E9E),
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.mail_outline_rounded,
-                                color: Color(0xFF3D4748),
-                              ),
-                              filled: true,
-                              fillColor: Colors.white,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 13,
-                              ),
-                              border: emailBorder,
-                              enabledBorder: emailBorder,
-                              focusedBorder: emailBorder.copyWith(
-                                borderSide: const BorderSide(
-                                  color: _primaryColor,
-                                ),
-                              ),
-                            ),
-                            validator: (v) {
-                              final email = (v ?? '').trim();
-                              if (email.isEmpty) {
-                                return 'Doctor email address is required';
-                              }
-                              if (email.contains(RegExp(r'[A-Z]'))) {
-                                return 'Email must not contain uppercase letters';
-                              }
-                              if (email.contains(' ')) {
-                                return 'Email cannot contain spaces';
-                              }
-                              final emailRegex = RegExp(
-                                r'^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$',
-                              );
-                              if (!emailRegex.hasMatch(email)) {
-                                return 'Enter a valid lowercase email (e.g. doctor@hospital.org)';
-                              }
-                              return null;
-                            },
-                          ),
-                          if (_isOtpSent) ...[
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    (_isRegisteredEmail
-                                            ? _primaryColor
-                                            : Colors.indigo)
-                                        .withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color:
-                                      (_isRegisteredEmail
-                                              ? _primaryColor
-                                              : Colors.indigo)
-                                          .withValues(alpha: 0.25),
-                                ),
-                              ),
+                      elevation: 3,
+                      shadowColor: const Color(0x33173332),
+                      borderRadius: BorderRadius.circular(24),
+                      clipBehavior: Clip.antiAlias,
+                      child: wide
+                          ? IntrinsicHeight(
                               child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Icon(
-                                    _isRegisteredEmail
-                                        ? Icons.verified_user_outlined
-                                        : Icons.person_add_alt_1_outlined,
-                                    color: _isRegisteredEmail
-                                        ? _primaryColor
-                                        : Colors.indigo,
-                                    size: 18,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _isRegisteredEmail
-                                          ? 'Email ID is already registered. Code sent to sign in.'
-                                          : 'New doctor registration. Code sent to complete setup.',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: _isRegisteredEmail
-                                            ? _primaryColor
-                                            : Colors.indigo,
-                                      ),
-                                    ),
-                                  ),
+                                  Expanded(flex: 4, child: _buildHeader(wide)),
+                                  Expanded(flex: 5, child: Center(child: form)),
                                 ],
                               ),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [_buildHeader(wide), form],
                             ),
-                            const SizedBox(height: 14),
-                            TextFormField(
-                              controller: _otpController,
-                              enabled: !_isLoading,
-                              keyboardType: TextInputType.number,
-                              autovalidateMode:
-                                  AutovalidateMode.onUserInteraction,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(6),
-                              ],
-                              decoration: InputDecoration(
-                                labelText: '6-Digit Verification Code',
-                                hintText: '123456',
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(15),
-                                ),
-                              ),
-                              validator: (v) {
-                                final code = (v ?? '').trim();
-                                if (code.isEmpty) {
-                                  return 'Verification code is required';
-                                }
-                                if (code.length != 6 ||
-                                    !RegExp(r'^\d{6}$').hasMatch(code)) {
-                                  return 'Enter the full 6-digit verification code';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: _isLoading
-                                    ? null
-                                    : () {
-                                        setState(() {
-                                          _isOtpSent = false;
-                                          _otpController.clear();
-                                          _resendTimer?.cancel();
-                                          _secondsRemaining = 0;
-                                        });
-                                      },
-                                icon: const Icon(Icons.edit_outlined, size: 14),
-                                label: const Text(
-                                  'Change email',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 28),
-                          FilledButton(
-                            onPressed: _isLoading
-                                ? null
-                                : (_isOtpSent ? _verifyOtp : _sendOtp),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _primaryColor,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(double.infinity, 46),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                            ),
-                            child: _isLoading
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Text(
-                                    _isOtpSent
-                                        ? 'Verify & Access Portal'
-                                        : 'Send OTP',
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                          ),
-                          if (_isOtpSent) ...[
-                            const SizedBox(height: 16),
-                            Center(
-                              child: _secondsRemaining > 0
-                                  ? Text(
-                                      'Resend code in ${_secondsRemaining}s',
-                                      style: TextStyle(
-                                        color: Colors.grey.shade600,
-                                        fontSize: 13,
-                                      ),
-                                    )
-                                  : TextButton(
-                                      onPressed: _isLoading ? null : _sendOtp,
-                                      child: const Text('Resend Login Code'),
-                                    ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Verification codes expire in 10 minutes.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade500,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 20),
-                          Center(
-                            child: TextButton.icon(
-                              onPressed: () =>
-                                  Navigator.of(context)
-                                      .pushReplacementNamed('/login'),
-                              icon: const Icon(
-                                Icons.person_outline_rounded,
-                                size: 18,
-                              ),
-                              label: const Text('Login as Patient / User'),
-                              style: TextButton.styleFrom(
-                                foregroundColor: _primaryColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
-                ],
+                ),
               ),
             );
           },
         ),
       ),
     );
+  }
+
+  Widget _buildHeader(bool wide) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF10494D), Color(0xFF177579)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 8, top: 8),
+            child: BackButton(color: Colors.white, onPressed: _goBack),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              wide ? 36 : 24,
+              wide ? 40 : 4,
+              wide ? 36 : 24,
+              wide ? 48 : 24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: wide ? 68 : 48,
+                  height: wide ? 68 : 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0x24FFFFFF),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0x42FFFFFF)),
+                  ),
+                  child: Icon(
+                    Icons.medical_services_outlined,
+                    color: Colors.white,
+                    size: wide ? 32 : 24,
+                  ),
+                ),
+                SizedBox(height: wide ? 26 : 12),
+                Text(
+                  'Doctor Portal',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: wide ? 38 : 26,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Novtek Healthcare Assessment',
+                  style: TextStyle(color: Color(0xFFE0F2F1), height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _fieldDecoration(String label, String hint, IconData icon) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Color(0xFFCBDAD8)),
+    );
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon, color: _primaryColor),
+      filled: true,
+      fillColor: const Color(0xFFF6F9F9),
+      border: border,
+      enabledBorder: border,
+      disabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: const BorderSide(color: _primaryColor, width: 2),
+      ),
+      errorMaxLines: 3,
+    );
+  }
+
+  Widget _buildForm() {
+    return AutofillGroup(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _isOtpSent ? 'Check your email' : 'Doctor Login',
+              style: const TextStyle(
+                color: _inkColor,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _isOtpSent
+                  ? (_isRegisteredEmail
+                        ? 'Enter the code we sent to sign in.'
+                        : 'Enter the code we sent to continue setting up your account.')
+                  : 'Enter your email to receive a sign-in code.',
+              style: const TextStyle(color: _mutedColor, height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: _emailController,
+              readOnly: _isOtpSent || _isLoading,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              onFieldSubmitted: (_) {
+                if (!_isOtpSent) _sendOtp();
+              },
+              inputFormatters: [
+                FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                TextInputFormatter.withFunction(
+                  (_, value) => value.copyWith(text: value.text.toLowerCase()),
+                ),
+              ],
+              decoration: _fieldDecoration(
+                'Doctor email address',
+                'doctor@hospital.org',
+                Icons.mail_outline_rounded,
+              ),
+              validator: (value) {
+                final email = (value ?? '').trim();
+                if (email.isEmpty) return 'Enter your doctor email address';
+                if (!RegExp(r'^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$')
+                    .hasMatch(email)) {
+                  return 'Enter a valid email address';
+                }
+                return null;
+              },
+            ),
+            if (_isOtpSent) ...[
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: _isLoading ? null : _changeEmail,
+                  child: const Text('Change email'),
+                ),
+              ),
+              TextFormField(
+                controller: _otpController,
+                readOnly: _isLoading,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                onFieldSubmitted: (_) => _verifyOtp(),
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
+                decoration: _fieldDecoration(
+                  'Verification code',
+                  '6 digits',
+                  Icons.lock_outline_rounded,
+                ),
+                validator: (value) {
+                  if (value?.length != 6) {
+                    return 'Enter the 6-digit verification code';
+                  }
+                  return null;
+                },
+              ),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _isLoading
+                  ? null
+                  : (_isOtpSent ? _verifyOtp : _sendOtp),
+              style: FilledButton.styleFrom(
+                backgroundColor: _primaryColor,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 52),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: _isLoading
+                  ? const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: _primaryColor,
+                        semanticsLabel: 'Please wait',
+                      ),
+                    )
+                  : Text(
+                      _isOtpSent
+                          ? 'Verify and sign in'
+                          : 'Send verification code',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+            ),
+            if (_isOtpSent) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: _secondsRemaining > 0
+                    ? Text(
+                        'Resend code in ${_secondsRemaining}s',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: _mutedColor),
+                      )
+                    : TextButton(
+                        onPressed: _isLoading ? null : _sendOtp,
+                        child: const Text('Resend code'),
+                      ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Verification codes expire in 10 minutes.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _mutedColor, fontSize: 12),
+              ),
+            ],
+            const SizedBox(height: 18),
+            const Divider(height: 1, color: Color(0xFFE0EBE9)),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushReplacementNamed('/login'),
+                icon: const Icon(Icons.person_outline_rounded, size: 18),
+                label: const Text(
+                  'Sign in as a patient',
+                  textAlign: TextAlign.center,
+                ),
+                style: TextButton.styleFrom(foregroundColor: _primaryColor),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _changeEmail() {
+    _resendTimer?.cancel();
+    setState(() {
+      _isOtpSent = false;
+      _otpController.clear();
+      _secondsRemaining = 0;
+    });
   }
 }

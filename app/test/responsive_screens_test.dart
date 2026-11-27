@@ -54,6 +54,7 @@ void main() {
           );
           for (final route in [
             '/login',
+            '/doctor',
             '/profile-setup',
             '/path_selection',
             '/mental_health',
@@ -105,6 +106,35 @@ void main() {
               expect(verify.hitTestable(), findsOneWidget);
               tester.view.resetViewInsets();
               await tester.pumpAndSettle();
+            }
+            if (route == '/doctor') {
+              final sendCode = find.text('Send verification code');
+              await tester.enterText(
+                find.byType(TextFormField),
+                'doctor@example.invalid',
+              );
+              await tester.ensureVisible(sendCode);
+              await tester.tap(sendCode);
+              await tester.pumpAndSettle();
+
+              expect(find.text('Check your email'), findsOneWidget);
+              await tester.pump(const Duration(seconds: 4));
+              await tester.pumpAndSettle();
+              tester.view.viewInsets = const FakeViewPadding(bottom: 210);
+              await tester.pumpAndSettle();
+              final verify = find.text('Verify and sign in');
+              await tester.ensureVisible(verify);
+              expect(verify.hitTestable(), findsOneWidget);
+              expect(tester.takeException(), isNull, reason: 'Doctor keyboard');
+
+              tester.view.resetViewInsets();
+              await tester.pump(const Duration(seconds: 46));
+              await tester.pumpAndSettle();
+              final resend = find.text('Resend code');
+              await tester.ensureVisible(resend);
+              await tester.tap(resend);
+              await tester.pumpAndSettle();
+              expect(find.textContaining('Resend code in'), findsOneWidget);
             }
             if (route == '/home' || route == '/addiction') {
               for (final tab in ['View Progress', 'Account']) {
@@ -178,6 +208,7 @@ void main() {
         },
         () => MockClient((request) async {
           final json = switch (request.url.path) {
+            '/auth/send-otp' => '{"isRegistered":true}',
             '/user/profile' => '{"email":"test@example.invalid","profile":{"fullName":"Test User","ageGroup":"26-35","gender":"Prefer not to say","occupation":"Test","maritalStatus":"Single","postcode":"012345"}}',
             '/v1/surveys/status' => '{"stats":{"completedSurveys":3,"totalAnswers":23,"surveyDays":2},"detailed":{"unlocked":true},"initial":{"status":"COMPLETED"},"mental":{"status":"COMPLETED"},"standaloneMentalStatus":"COMPLETED"}',
             _ => '{}',
