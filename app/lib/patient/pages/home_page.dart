@@ -71,7 +71,8 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<HomeCubit, HomeState>(
+    final cubit = context.select((HomeCubit cubit) => cubit);
+    return BlocListener<HomeCubit, HomeState>(
       listenWhen: (previous, current) =>
           previous.error != current.error ||
           previous.signedOut != current.signedOut,
@@ -85,7 +86,12 @@ class HomePage extends StatelessWidget {
           Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
         }
       },
-      builder: (context, state) => _buildHome(context, state),
+      child: StreamBuilder<HomeState>(
+        key: ObjectKey(cubit),
+        stream: cubit.stream,
+        initialData: cubit.state,
+        builder: (context, snapshot) => _buildHome(context, snapshot.requireData),
+      ),
     );
   }
 

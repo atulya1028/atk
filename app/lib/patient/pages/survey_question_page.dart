@@ -44,7 +44,8 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<SurveyQuestionCubit, SurveyQuestionState>(
+    final cubit = context.select((SurveyQuestionCubit cubit) => cubit);
+    return BlocListener<SurveyQuestionCubit, SurveyQuestionState>(
       listenWhen: (previous, current) =>
           previous.page != current.page ||
           previous.error != current.error ||
@@ -67,7 +68,12 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
           );
         }
       },
-      builder: (context, state) => _buildSurvey(context, state),
+      child: StreamBuilder<SurveyQuestionState>(
+        key: ObjectKey(cubit),
+        stream: cubit.stream,
+        initialData: cubit.state,
+        builder: (context, snapshot) => _buildSurvey(context, snapshot.requireData),
+      ),
     );
   }
 

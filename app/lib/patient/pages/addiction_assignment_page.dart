@@ -239,7 +239,8 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<AddictionDashboardCubit, AddictionDashboardState>(
+    final cubit = context.select((AddictionDashboardCubit cubit) => cubit);
+    return BlocListener<AddictionDashboardCubit, AddictionDashboardState>(
       listenWhen: (previous, current) =>
           previous.error != current.error ||
           previous.signedOut != current.signedOut,
@@ -253,7 +254,12 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
           Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
         }
       },
-      builder: (context, state) => _buildDashboard(context, state),
+      child: StreamBuilder<AddictionDashboardState>(
+        key: ObjectKey(cubit),
+        stream: cubit.stream,
+        initialData: cubit.state,
+        builder: (context, snapshot) => _buildDashboard(context, snapshot.requireData),
+      ),
     );
   }
 

@@ -101,7 +101,8 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<LoginCubit, LoginState>(
+    final cubit = context.select((LoginCubit cubit) => cubit);
+    return BlocListener<LoginCubit, LoginState>(
       listener: (context, state) {
         final profileComplete = state.profileComplete;
         if (profileComplete != null) {
@@ -112,18 +113,24 @@ class _LoginPageState extends State<LoginPage> {
           );
         }
       },
-      builder: (context, state) {
-        final isFirst = ModalRoute.isFirstOf(context) ?? true;
-        return PopScope<Object?>(
-          canPop: !isFirst,
-          onPopInvokedWithResult: (didPop, result) {
-            if (!didPop && isFirst) {
-              Navigator.of(context).pushReplacementNamed('/intro');
-            }
-          },
-          child: _buildLogin(context, state),
-        );
-      },
+      child: StreamBuilder<LoginState>(
+        key: ObjectKey(cubit),
+        stream: cubit.stream,
+        initialData: cubit.state,
+        builder: (context, snapshot) {
+          final state = snapshot.requireData;
+          final isFirst = ModalRoute.isFirstOf(context) ?? true;
+          return PopScope<Object?>(
+            canPop: !isFirst,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop && isFirst) {
+                Navigator.of(context).pushReplacementNamed('/intro');
+              }
+            },
+            child: _buildLogin(context, state),
+          );
+        },
+      ),
     );
   }
 
@@ -158,9 +165,9 @@ class _LoginPageState extends State<LoginPage> {
                                   color: Colors.white,
                                   onPressed: () =>
                                       Navigator.pushReplacementNamed(
-                                    context,
-                                    '/intro',
-                                  ),
+                                        context,
+                                        '/intro',
+                                      ),
                                 ),
                               ),
                             ],
@@ -428,9 +435,8 @@ class _LoginPageState extends State<LoginPage> {
                               Center(
                                 child: TextButton(
                                   onPressed: () {
-                                    Navigator.of(
-                                      context,
-                                    ).pushReplacementNamed('/doctor');
+                                    Navigator.of(context)
+                                        .pushReplacementNamed('/doctor');
                                   },
                                   child: const Text.rich(
                                     TextSpan(

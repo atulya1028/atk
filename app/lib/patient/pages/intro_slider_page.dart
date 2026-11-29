@@ -25,7 +25,8 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
     _Slide(
       useLogo: true,
       title: 'Welcome to NovTek ATK',
-      text: 'Your companion on the journey to a healthier, addiction free life.',
+      text:
+          'Your companion on the journey to a healthier, addiction free life.',
     ),
     _Slide(
       icon: Icons.assignment_turned_in_rounded,
@@ -62,8 +63,13 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<IntroCubit, int>(
-      builder: (context, page) {
+    final cubit = context.select((IntroCubit cubit) => cubit);
+    return StreamBuilder<int>(
+      key: ObjectKey(cubit),
+      stream: cubit.stream,
+      initialData: cubit.state,
+      builder: (context, snapshot) {
+        final page = snapshot.requireData;
         final isLast = page == _slides.length - 1;
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFC),

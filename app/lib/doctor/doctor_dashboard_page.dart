@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'doctor_profile_setup_page.dart';
@@ -13,13 +15,20 @@ class DoctorDashboardPage extends StatefulWidget {
   State<DoctorDashboardPage> createState() => _DoctorDashboardPageState();
 }
 
+typedef _DashboardUpdate = ({_DashboardData? data, String? error});
+
+typedef _DashboardData = ({
+  Map<String, dynamic> doctor,
+  List<dynamic> matchingPatients,
+  List<dynamic> allPatients,
+  List<String> postcodes,
+});
+
 class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
-  Map<String, dynamic> _doctor = {};
-  bool _isLoading = true;
-  String? _error;
-  List<dynamic> _matchingPatients = [];
-  List<dynamic> _allPatients = [];
-  List<String> _doctorPincodes = [];
+  final _dashboard = StreamController<_DashboardUpdate>();
+  _DashboardData? _latestData;
+  int _requestId = 0;
+
   int _selectedFilterIndex = 0; // 0: Area, 1: Critical, 2: All
 
   static const Color _primaryColor = Color(0xFF197278);
@@ -28,68 +37,69 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialDoctor != null) {
-      _doctor = Map<String, dynamic>.from(widget.initialDoctor ?? {});
-    }
     _loadDashboardData();
   }
 
-  Future<void> _loadDashboardData() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _dashboard.close();
+    super.dispose();
+  }
 
+  Future<void> _loadDashboardData() async {
+    if (!mounted) return;
+    final requestId = ++_requestId;
     try {
       final result = await DoctorService.getPatients();
-      if (!mounted) return;
+      if (!mounted || requestId != _requestId) return;
 
       final isProfileComplete = (result['isProfileComplete'] as bool?) ?? true;
       if (!isProfileComplete) {
         final doc = (result['doctor'] as Map<String, dynamic>?) ?? {};
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (_) => DoctorProfileSetupPage(
-                email: doc['email']?.toString(),
-                doctorId: doc['id']?.toString(),
-              ),
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => DoctorProfileSetupPage(
+              email: doc['email']?.toString(),
+              doctorId: doc['id']?.toString(),
             ),
-          );
-          return;
-        }
+          ),
+        );
+        return;
       }
 
-      setState(() {
-        if (result['doctor'] != null && result['doctor'] is Map) {
-          _doctor = Map<String, dynamic>.from(result['doctor'] as Map);
-        }
-        _matchingPatients = (result['patients'] as List?) ?? [];
-        _allPatients = (result['allPatients'] as List?) ?? [];
-        _doctorPincodes = ((result['doctorPincodes'] as List?) ?? [])
-            .map((e) => e.toString())
-            .toList();
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-        _isLoading = false;
-      });
+      _latestData = (
+        doctor: (result['doctor'] as Map<String, dynamic>?) ??
+            _latestData?.doctor ?? widget.initialDoctor ?? const {},
+        matchingPatients: (result['patients'] as List?) ?? const [],
+        allPatients: (result['allPatients'] as List?) ?? const [],
+        postcodes: ((result['doctorPincodes'] as List?) ?? const [])
+            .map((pin) => pin.toString())
+            .toList(),
+      );
+      _dashboard.add((data: _latestData, error: null));
+    } catch (error) {
+      if (mounted && requestId == _requestId) {
+        _dashboard.add((
+          data: _latestData,
+          error: error.toString().replaceFirst('Exception: ', ''),
+        ));
+      }
     }
   }
 
-  Future<void> _showEditProfileDialog() async {
-    final nameCtrl = TextEditingController(text: (_doctor['fullName'] ?? _doctor['name'])?.toString() ?? '');
+  Future<void> _showEditProfileDialog(
+    Map<String, dynamic> doctor,
+    List<String> doctorPincodes,
+  ) async {
+    final nameCtrl = TextEditingController(text: (doctor['fullName'] ?? doctor['name'])?.toString() ?? '');
     final specCtrl = TextEditingController(
-      text: _doctor['specialization']?.toString() ?? 'General Practitioner',
+      text: doctor['specialization']?.toString() ?? 'General Practitioner',
     );
     final phoneCtrl = TextEditingController(
-      text: _doctor['phoneNumber']?.toString() ?? '',
+      text: doctor['phoneNumber']?.toString() ?? '',
     );
     final pinInputCtrl = TextEditingController();
-    final List<String> editPincodes = List<String>.from(_doctorPincodes);
+    final List<String> editPincodes = List<String>.from(doctorPincodes);
     String? pinError;
     final formKey = GlobalKey<FormState>();
 
@@ -408,8 +418,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     setState(() => _selectedFilterIndex = index);
   }
 
-  Widget _buildCategoryInfoBanner() {
-    final criticalCount = _allPatients.where((p) => p['isCriticalRisk'] == true).length;
+  Widget _buildCategoryInfoBanner(_DashboardData data) {
+    final (:allPatients, :matchingPatients, :postcodes, doctor: _) = data;
+    final criticalCount = allPatients.where((p) => p['isCriticalRisk'] == true).length;
     Color color;
     IconData icon;
     String title;
@@ -418,10 +429,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     if (_selectedFilterIndex == 0) {
       color = _primaryColor;
       icon = Icons.location_on_rounded;
-      title = 'Area Patients (${_matchingPatients.length})';
-      subtitle = _doctorPincodes.isEmpty
+      title = 'Area Patients (${matchingPatients.length})';
+      subtitle = postcodes.isEmpty
           ? 'Showing patients residing in your service postcodes. None currently configured.'
-          : 'Showing patients in your coverage area (${_doctorPincodes.join(', ')}). You have clinical oversight for these individuals.';
+          : 'Showing patients in your coverage area (${postcodes.join(', ')}). You have clinical oversight for these individuals.';
     } else if (_selectedFilterIndex == 1) {
       color = Colors.red.shade700;
       icon = Icons.warning_amber_rounded;
@@ -431,7 +442,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     } else {
       color = Colors.indigo;
       icon = Icons.people_outline;
-      title = 'All Patients (${_allPatients.length})';
+      title = 'All Patients (${allPatients.length})';
       subtitle =
           'Complete directory of all registered participants across all geographical zones and risk profiles.';
     }
@@ -481,24 +492,42 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     );
   }
 
-  List<dynamic> get _displayedPatients {
+  List<dynamic> _displayedPatients(_DashboardData data) {
+    final matchingPatients = data.matchingPatients;
+    final allPatients = data.allPatients;
     if (_selectedFilterIndex == 0) {
-      return _matchingPatients;
+      return matchingPatients;
     } else if (_selectedFilterIndex == 1) {
-      return _allPatients.where((p) => p['isCriticalRisk'] == true).toList();
+      return allPatients.where((p) => p['isCriticalRisk'] == true).toList();
     } else {
-      return _allPatients;
+      return allPatients;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final doctorName = _doctor['fullName'] ?? _doctor['name'] ?? 'Doctor';
-    final email = _doctor['email'] ?? '';
-    final specialization = _doctor['specialization'] ?? 'General Practitioner';
-    final phone = _doctor['phoneNumber'] ?? 'Not set';
+    return StreamBuilder<_DashboardUpdate>(
+      stream: _dashboard.stream,
+      builder: (context, snapshot) => _buildDashboard(snapshot.data),
+    );
+  }
 
-    final criticalCount = _allPatients.where((p) => p['isCriticalRisk'] == true).length;
+  Widget _buildDashboard(_DashboardUpdate? update) {
+    final data = update?.data ?? (
+      doctor: widget.initialDoctor ?? const <String, dynamic>{},
+      matchingPatients: const <dynamic>[],
+      allPatients: const <dynamic>[],
+      postcodes: const <String>[],
+    );
+    final (:doctor, :matchingPatients, :allPatients, :postcodes) = data;
+    final displayedPatients = _displayedPatients(data);
+    final error = update?.error;
+    final doctorName = doctor['fullName'] ?? doctor['name'] ?? 'Doctor';
+    final email = doctor['email'] ?? '';
+    final specialization = doctor['specialization'] ?? 'General Practitioner';
+    final phone = doctor['phoneNumber'] ?? 'Not set';
+
+    final criticalCount = allPatients.where((p) => p['isCriticalRisk'] == true).length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
@@ -589,7 +618,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                           ),
                         ),
                         IconButton(
-                          onPressed: _showEditProfileDialog,
+                          onPressed: () => _showEditProfileDialog(doctor, postcodes),
                           icon: const Icon(Icons.edit_outlined, color: Colors.white),
                           tooltip: 'Edit Profile',
                         ),
@@ -640,7 +669,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _doctorPincodes.isEmpty
+                    postcodes.isEmpty
                         ? Text(
                             'No postcodes configured. Tap edit to assign service areas.',
                             style: TextStyle(
@@ -651,7 +680,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                         : Wrap(
                             spacing: 8,
                             runSpacing: 6,
-                            children: _doctorPincodes.map((pin) {
+                            children: postcodes.map((pin) {
                               return Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -684,7 +713,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                   Expanded(
                     child: _MetricCard(
                       title: 'Area Patients',
-                      value: '${_matchingPatients.length}',
+                      value: '${matchingPatients.length}',
                       icon: Icons.location_on_outlined,
                       color: _primaryColor,
                       isSelected: _selectedFilterIndex == 0,
@@ -706,7 +735,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                   Expanded(
                     child: _MetricCard(
                       title: 'All Patients',
-                      value: '${_allPatients.length}',
+                      value: '${allPatients.length}',
                       icon: Icons.people_outline,
                       color: Colors.indigo,
                       isSelected: _selectedFilterIndex == 2,
@@ -719,7 +748,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
               const SizedBox(height: 16),
 
               // Category Explanatory Banner
-              _buildCategoryInfoBanner(),
+              _buildCategoryInfoBanner(data),
 
               const SizedBox(height: 20),
 
@@ -728,7 +757,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                 segments: [
                   ButtonSegment(
                     value: 0,
-                    label: Text('Area (${_matchingPatients.length})'),
+                    label: Text('Area (${matchingPatients.length})'),
                     icon: const Icon(Icons.near_me_outlined),
                   ),
                   ButtonSegment(
@@ -738,7 +767,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                   ),
                   ButtonSegment(
                     value: 2,
-                    label: Text('All (${_allPatients.length})'),
+                    label: Text('All (${allPatients.length})'),
                     icon: const Icon(Icons.list_alt_rounded),
                   ),
                 ],
@@ -750,14 +779,14 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
 
               const SizedBox(height: 16),
 
-              if (_isLoading) ...[
+              if (update == null) ...[
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
                   child: Center(
                     child: CircularProgressIndicator(color: _primaryColor),
                   ),
                 ),
-              ] else if (_error != null) ...[
+              ] else if (error != null) ...[
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -771,7 +800,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          _error ?? "",
+                          error,
                           style: TextStyle(color: Colors.red.shade900),
                         ),
                       ),
@@ -782,7 +811,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                     ],
                   ),
                 ),
-              ] else if (_displayedPatients.isEmpty) ...[
+              ] else if (displayedPatients.isEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 48),
                   child: Center(
@@ -806,10 +835,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                           ),
                           textAlign: TextAlign.center,
                         ),
-                        if (_selectedFilterIndex == 0 && _doctorPincodes.isEmpty) ...[
+                        if (_selectedFilterIndex == 0 && postcodes.isEmpty) ...[
                           const SizedBox(height: 8),
                           TextButton(
-                            onPressed: _showEditProfileDialog,
+                            onPressed: () => _showEditProfileDialog(doctor, postcodes),
                             child: const Text('Add your service postcodes'),
                           ),
                         ],
@@ -821,10 +850,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                 ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _displayedPatients.length,
+                  itemCount: displayedPatients.length,
                   separatorBuilder: (_, index) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final patient = _displayedPatients[index] as Map<String, dynamic>;
+                    final patient = displayedPatients[index] as Map<String, dynamic>;
                     return _PatientCard(
                       patient: patient,
                       primaryColor: _primaryColor,

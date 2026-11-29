@@ -1,3 +1,6 @@
+import 'package:atk/admin/admin_dashboard_page.dart';
+import 'package:atk/admin/admin_service.dart';
+import 'package:atk/doctor/doctor_dashboard_page.dart';
 import 'package:atk/main.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
@@ -12,6 +15,66 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('doctor dashboard renders data updates after refresh', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+    var requests = 0;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MaterialApp(home: DoctorDashboardPage()));
+        await tester.pumpAndSettle();
+        expect(find.text('Dr. Doctor 1'), findsOneWidget);
+        await tester.tap(find.byTooltip('Refresh'));
+        await tester.pumpAndSettle();
+        expect(find.text('Dr. Doctor 2'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        expect(request.url.path, '/doctor/patients');
+        requests++;
+        return http.Response('{"doctor":{"fullName":"Doctor $requests"}}', 200);
+      }),
+    );
+  });
+
+  testWidgets('admin dashboard stream shows an error and recovers on retry', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AdminService.signOut);
+    FlutterSecureStorage.setMockInitialValues({'atk_admin_token': 'test'});
+    var statsRequests = 0;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MaterialApp(home: AdminDashboardPage()));
+        await tester.pumpAndSettle();
+        expect(find.text('Statistics unavailable'), findsOneWidget);
+
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(find.text('Statistics unavailable'), findsNothing);
+        expect(find.text('Admin Tester (Super Admin)'), findsOneWidget);
+        expect(find.text('Doctors (0)'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/admin/stats' && ++statsRequests == 1) {
+          return http.Response('{"error":"Statistics unavailable"}', 500);
+        }
+        if (request.url.path == '/admin/profile') {
+          return http.Response('{"admin":{"fullName":"Admin Tester"}}', 200);
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
+
   const viewports = {
     'small phone': (Size(320, 568), 1.0),
     'landscape phone': (Size(568, 320), 1.0),

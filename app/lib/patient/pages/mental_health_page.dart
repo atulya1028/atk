@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atk/patient/pages/profile_page.dart';
 import 'package:atk/patient/widgets/patient_dashboard.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +18,39 @@ class MentalHealthPage extends StatefulWidget {
   State<MentalHealthPage> createState() => _MentalHealthPageState();
 }
 
+typedef _MentalDashboardState = ({
+  int? score,
+  int? initialScore,
+  String? name,
+  int completedSurveys,
+  int totalAnswers,
+  int daysActive,
+  bool openingAssessment,
+  String? assessmentStatus,
+  String? initialStatus,
+});
+
 class _MentalHealthPageState extends State<MentalHealthPage> {
+  final _updates = StreamController<_MentalDashboardState>();
+
+  _MentalDashboardState get _currentState => (
+    score: _score,
+    initialScore: _initialScore,
+    name: _name,
+    completedSurveys: _completedSurveys,
+    totalAnswers: _totalAnswers,
+    daysActive: _daysActive,
+    openingAssessment: _openingAssessment,
+    assessmentStatus: _assessmentStatus,
+    initialStatus: _initialStatus,
+  );
+
+  void _updateState(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    _updates.add(_currentState);
+  }
+
   static const Color ink = Color(0xFF283D3B);
   static const Color teal = Color(0xFF197278);
 
@@ -43,7 +77,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       final account = await ApiClient.getAccountProfile();
       final profile = account['profile'] as Map<String, dynamic>?;
       if (mounted) {
-        setState(
+        _updateState(
           () => _name = (profile?['fullName'] ?? account['email']) as String?,
         );
       }
@@ -57,7 +91,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       final status = await ApiClient.surveyStatus();
       final stats = status['stats'] as Map<String, dynamic>?;
       if (!mounted) return;
-      setState(() {
+      _updateState(() {
         _completedSurveys = stats?['completedSurveys'] as int? ?? 0;
         _totalAnswers = stats?['totalAnswers'] as int? ?? 0;
         _daysActive = stats?['surveyDays'] as int? ?? 0;
@@ -82,12 +116,12 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   }
 
   Future<void> _openInitialAssessment() async {
-    setState(() => _openingAssessment = true);
+    _updateState(() => _openingAssessment = true);
     try {
       final response = await ApiClient.startSurvey('INITIAL');
       if (!mounted) return;
       final args = SurveyArgs.fromJson(response);
-      setState(() => _initialStatus = 'IN_PROGRESS');
+      _updateState(() => _initialStatus = 'IN_PROGRESS');
       final completed = await Navigator.of(context).push<int>(
         MaterialPageRoute(
           builder: (_) => BlocProvider(
@@ -97,7 +131,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         ),
       );
       if (!mounted || completed == null) return;
-      setState(() {
+      _updateState(() {
         _initialStatus = 'COMPLETED';
         _initialScore = completed;
       });
@@ -124,17 +158,17 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _openingAssessment = false);
+      if (mounted) _updateState(() => _openingAssessment = false);
     }
   }
 
   Future<void> _openMentalAssessment() async {
-    setState(() => _openingAssessment = true);
+    _updateState(() => _openingAssessment = true);
     try {
       final response = await ApiClient.startSurvey('MENTAL_STANDALONE');
       if (!mounted) return;
       final args = SurveyArgs.fromJson(response);
-      setState(() => _assessmentStatus = 'IN_PROGRESS');
+      _updateState(() => _assessmentStatus = 'IN_PROGRESS');
       final completed = await Navigator.of(context).push<int>(
         MaterialPageRoute(
           builder: (_) => BlocProvider(
@@ -144,7 +178,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         ),
       );
       if (!mounted || completed == null) return;
-      setState(() {
+      _updateState(() {
         _assessmentStatus = 'COMPLETED';
         _score = completed;
         _tab = 1;
@@ -169,7 +203,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _openingAssessment = false);
+      if (mounted) _updateState(() => _openingAssessment = false);
     }
   }
 
@@ -410,8 +444,22 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   }
 
   @override
+  void dispose() {
+    _updates.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final status = switch (_assessmentStatus) {
+    return StreamBuilder<_MentalDashboardState>(
+      stream: _updates.stream,
+      initialData: _currentState,
+      builder: (context, snapshot) => _buildDashboard(context, snapshot.requireData),
+    );
+  }
+
+  Widget _buildDashboard(BuildContext context, _MentalDashboardState state) {
+    final status = switch (state.assessmentStatus) {
       'IN_PROGRESS' => 'In progress',
       'COMPLETED' => 'Completed',
       _ => 'Not started',
@@ -421,50 +469,50 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       onTabSelected: (tab) => setState(() => _tab = tab),
       color: teal,
       home: PatientDashboardHome(
-        name: _name,
+        name: state.name,
         category: 'Mental Health',
         categoryIcon: Icons.psychology,
-        completedSurveys: _completedSurveys,
-        totalAnswers: _totalAnswers,
-        surveyDays: _daysActive,
+        completedSurveys: state.completedSurveys,
+        totalAnswers: state.totalAnswers,
+        surveyDays: state.daysActive,
         daysLabel: 'Days Active',
         quote: 'One day at a time.',
         onLogout: _logout,
         actions: [
           DashboardActionTile(
             icon: Icons.assignment_turned_in,
-            title: _openingAssessment
+            title: state.openingAssessment
                 ? 'Opening assessment…'
-                : switch (_initialStatus) {
+                : switch (state.initialStatus) {
                     'IN_PROGRESS' => 'Resume Initial Assessment',
                     'COMPLETED' => 'Retake Initial Assessment',
                     _ => 'Start Initial Assessment',
                   },
-            description: _initialStatus == 'IN_PROGRESS'
+            description: state.initialStatus == 'IN_PROGRESS'
                 ? 'Continue where you left off.'
-                : _initialStatus == 'COMPLETED'
-                    ? 'Completed • Score: ${_initialScore ?? 0} pts'
+                : state.initialStatus == 'COMPLETED'
+                    ? 'Completed • Score: ${state.initialScore ?? 0} pts'
                     : 'Complete this first step in your journey.',
             color: const Color(0xFF4F46E5),
-            onTap: _openingAssessment ? null : _openInitialAssessment,
+            onTap: state.openingAssessment ? null : _openInitialAssessment,
           ),
           const SizedBox(height: 16),
           DashboardActionTile(
             icon: Icons.psychology_outlined,
-            title: _openingAssessment
+            title: state.openingAssessment
                 ? 'Opening assessment…'
-                : switch (_assessmentStatus) {
+                : switch (state.assessmentStatus) {
                     'IN_PROGRESS' => 'Resume Mental Assessment',
                     'COMPLETED' => 'Retake Mental Assessment',
                     _ => 'Start Mental Assessment',
                   },
-            description: _assessmentStatus == 'IN_PROGRESS'
+            description: state.assessmentStatus == 'IN_PROGRESS'
                 ? 'Continue where you left off.'
-                : _assessmentStatus == 'COMPLETED'
-                    ? 'Completed • Score: ${_score ?? 0} pts'
+                : state.assessmentStatus == 'COMPLETED'
+                    ? 'Completed • Score: ${state.score ?? 0} pts'
                     : 'Emotional balance, anxiety, stress, and wellbeing telemetry.',
             color: teal,
-            onTap: _openingAssessment ? null : _openMentalAssessment,
+            onTap: state.openingAssessment ? null : _openMentalAssessment,
           ),
         ],
       ),
@@ -478,13 +526,13 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
               color: Color(0xFF4F46E5),
             ),
             title: const Text('Initial Assessment'),
-            subtitle: Text(switch (_initialStatus) {
+            subtitle: Text(switch (state.initialStatus) {
               'IN_PROGRESS' => 'In progress',
               'COMPLETED' => 'Completed',
               _ => 'Not started',
             }),
             trailing:
-                _initialScore == null ? null : Text('$_initialScore points'),
+                state.initialScore == null ? null : Text('${state.initialScore} points'),
           ),
         ),
         const SizedBox(height: 12),
@@ -496,7 +544,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
             ),
             title: const Text('Mental Assessment'),
             subtitle: Text(status),
-            trailing: _score == null ? null : Text('$_score points'),
+            trailing: state.score == null ? null : Text('${state.score} points'),
           ),
         ),
       ]),

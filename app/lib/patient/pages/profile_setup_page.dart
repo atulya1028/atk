@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
@@ -12,7 +14,24 @@ class ProfileSetupPage extends StatefulWidget {
   State<ProfileSetupPage> createState() => _ProfileSetupPageState();
 }
 
+typedef _ProfileFormState = ({
+  bool isLoading,
+  bool isSaving,
+  String? loadError,
+});
+
 class _ProfileSetupPageState extends State<ProfileSetupPage> {
+  final _updates = StreamController<_ProfileFormState>();
+
+  _ProfileFormState get _currentState =>
+      (isLoading: _isLoading, isSaving: _isSaving, loadError: _loadError);
+
+  void _updateState(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    _updates.add(_currentState);
+  }
+
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = true;
   bool _isSaving = false;
@@ -56,6 +75,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
 
   @override
   void dispose() {
+    _updates.close();
     _nameController.dispose();
     _phoneController.dispose();
     _pinController.dispose();
@@ -64,7 +84,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   }
 
   Future<void> _loadProfile() async {
-    setState(() {
+    _updateState(() {
       _isLoading = true;
       _loadError = null;
     });
@@ -85,7 +105,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
             : 'Could not load your profile. Try again.';
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) _updateState(() => _isLoading = false);
     }
   }
 
@@ -96,7 +116,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
 
   Future<void> _submitProfile() async {
     if (_isSaving || !(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _isSaving = true);
+    _updateState(() => _isSaving = true);
     try {
       final phone = _phoneController.text.trim();
       await ApiClient.saveProfile({
@@ -132,7 +152,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) _updateState(() => _isSaving = false);
     }
   }
 
@@ -142,6 +162,15 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<_ProfileFormState>(
+      stream: _updates.stream,
+      initialData: _currentState,
+      builder: (context, snapshot) =>
+          _buildProfile(context, snapshot.requireData),
+    );
+  }
+
+  Widget _buildProfile(BuildContext context, _ProfileFormState state) {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -157,20 +186,20 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop && !widget.isEditing) _goToLogin();
         },
-        child: _isLoading
+        child: state.isLoading
             ? const Center(child: CircularProgressIndicator())
-            : _loadError != null
+            : state.loadError != null
             ? Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_loadError ?? ""),
+                    Text(state.loadError ?? ""),
                     TextButton(
-                      onPressed: _loadError == 'Please sign in again.'
+                      onPressed: state.loadError == 'Please sign in again.'
                           ? _goToLogin
                           : _loadProfile,
                       child: Text(
-                        _loadError == 'Please sign in again.'
+                        state.loadError == 'Please sign in again.'
                             ? 'Sign in'
                             : 'Retry',
                       ),
@@ -199,7 +228,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         const SizedBox(height: 24),
                         TextFormField(
                           maxLength: 30,
-                          enabled: !_isSaving,
+                          enabled: !state.isSaving,
                           controller: _nameController,
                           decoration: const InputDecoration(
                             labelText: 'Full Name',
@@ -230,7 +259,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                                 ),
                               )
                               .toList(),
-                          onChanged: _isSaving
+                          onChanged: state.isSaving
                               ? null
                               : (v) => setState(() => _selectedAgeGroup = v),
                           validator: (v) =>
@@ -239,7 +268,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         const SizedBox(height: 16),
                         TextFormField(
                           maxLength: 15,
-                          enabled: !_isSaving,
+                          enabled: !state.isSaving,
                           controller: _phoneController,
                           decoration: const InputDecoration(
                             labelText: 'Phone Number (Optional)',
@@ -257,7 +286,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         const SizedBox(height: 16),
                         TextFormField(
                           maxLength: 8,
-                          enabled: !_isSaving,
+                          enabled: !state.isSaving,
                           controller: _pinController,
                           decoration: const InputDecoration(
                             labelText: 'Pincode / Postcode (Mandatory)',
@@ -299,7 +328,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                                     DropdownMenuItem(value: g, child: Text(g)),
                               )
                               .toList(),
-                          onChanged: _isSaving
+                          onChanged: state.isSaving
                               ? null
                               : (v) => setState(() => _selectedGender = v),
                           validator: (v) =>
@@ -307,7 +336,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
-                          enabled: !_isSaving,
+                          enabled: !state.isSaving,
                           controller: _occupationController,
                           decoration: const InputDecoration(
                             labelText: 'Occupation (Mandatory)',
@@ -337,7 +366,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                                     ),
                                   )
                                   .toList(),
-                          onChanged: _isSaving
+                          onChanged: state.isSaving
                               ? null
                               : (v) =>
                                     setState(() => _selectedMaritalStatus = v),
@@ -347,8 +376,8 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         const SizedBox(height: 32),
                         ResponsiveAction(
                           child: FilledButton(
-                            onPressed: _isSaving ? null : _submitProfile,
-                            child: _isSaving
+                            onPressed: state.isSaving ? null : _submitProfile,
+                            child: state.isSaving
                                 ? const CircularProgressIndicator(
                                     color: Colors.white,
                                   )

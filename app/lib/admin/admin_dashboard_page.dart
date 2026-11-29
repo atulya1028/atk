@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'admin_service.dart';
@@ -23,7 +25,36 @@ class AdminDashboardPage extends StatefulWidget {
   State<AdminDashboardPage> createState() => _AdminDashboardPageState();
 }
 
+typedef _AdminDashboardState = ({
+  bool isLoading,
+  String? error,
+  Map<String, dynamic> profile,
+  int submissionCount,
+  int doctorCount,
+  int patientCount,
+  int logCount,
+});
+
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
+  final _updates = StreamController<_AdminDashboardState>();
+  int _loadRequest = 0;
+
+  _AdminDashboardState get _currentState => (
+    isLoading: _isLoading,
+    error: _error,
+    profile: _adminProfile,
+    submissionCount: _submissions.length,
+    doctorCount: _doctors.length,
+    patientCount: _patients.length,
+    logCount: _logs.length,
+  );
+
+  void _updateState(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    _updates.add(_currentState);
+  }
+
   // Navigation: 0: Dashboard, 1: Submissions, 2: Doctors, 3: Participants, 4: Analytics, 5: Survey Editor, 6: Audit Logs
   int _currentTab = 0;
   bool _isDrawerCollapsed = false;
@@ -73,18 +104,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Future<void> _loadAllData() async {
+    if (!mounted) return;
+    final request = ++_loadRequest;
     String? token;
     try {
       token = await AdminService.getToken();
     } catch (_) {}
+    if (!mounted || request != _loadRequest) return;
     if (token == null || token.isEmpty) {
-      if (mounted) {
-        Navigator.of(context).pushReplacementNamed('/admin');
-      }
+      Navigator.of(context).pushReplacementNamed('/admin');
       return;
     }
 
-    setState(() {
+    _updateState(() {
       _isLoading = true;
       _error = null;
     });
@@ -101,9 +133,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         AdminService.getSurveyEditor(category: _surveyEditorCategory).catchError((_) => <String, dynamic>{}),
       ]);
 
-      if (!mounted) return;
+      if (!mounted || request != _loadRequest) return;
 
-      setState(() {
+      _updateState(() {
         final statsData = results[0] as Map<String, dynamic>;
         _stats = (statsData['stats'] as Map<String, dynamic>?) ?? statsData;
         _segmentation = (statsData['segmentation'] as Map<String, dynamic>?) ?? {};
@@ -125,8 +157,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         _isLoading = false;
       });
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
+      if (!mounted || request != _loadRequest) return;
+      _updateState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
       });
@@ -136,7 +168,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<void> _loadAnalytics() async {
     try {
       final data = await AdminService.getAnalytics(category: _analyticsCategory);
-      if (mounted) setState(() => _analytics = data);
+      if (mounted) _updateState(() => _analytics = data);
     } catch (_) {}
   }
 
@@ -144,7 +176,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     try {
       final data = await AdminService.getSurveyEditor(category: _surveyEditorCategory);
       if (mounted) {
-        setState(() {
+        _updateState(() {
           _surveyEditor = data;
           final sections = (_surveyEditor['sections'] as List<dynamic>?) ?? [];
           if (sections.isNotEmpty && !sections.any((s) => s['id'] == _selectedSectionId)) {
@@ -560,7 +592,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       try {
         await AdminService.purgeLogs();
         if (!mounted) return;
-        setState(() => _logs = []);
+        _updateState(() => _logs = []);
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Audit logs purged.')));
       } catch (e) {
         if (!mounted) return;
@@ -573,7 +605,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // MAIN SCAFFOLD & RESPONSIVE BUILD
   // =========================================================================
   @override
+  void dispose() {
+    _updates.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return StreamBuilder<_AdminDashboardState>(
+      stream: _updates.stream,
+      initialData: _currentState,
+      builder: (context, snapshot) => _buildDashboard(context, snapshot.requireData),
+    );
+  }
+
+  Widget _buildDashboard(BuildContext context, _AdminDashboardState state) {
     final screenWidth = MediaQuery.of(context).size.width;
     final showSidebar = screenWidth >= 1000;
 
@@ -629,9 +675,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
-                _adminProfile['fullName'] != null && (_adminProfile['fullName'] as String).isNotEmpty
-                    ? '${_adminProfile['fullName']} (${_adminProfile['email'] ?? 'Super Admin'})'
-                    : (_adminProfile['email'] as String? ?? 'Novtek Admin'),
+                state.profile['fullName'] != null && (state.profile['fullName'] as String).isNotEmpty
+                    ? '${state.profile['fullName']} (${state.profile['email'] ?? 'Super Admin'})'
+                    : (state.profile['email'] as String? ?? 'Novtek Admin'),
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
               ),
             ),
@@ -649,16 +695,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ),
         ],
       ),
-      body: _isLoading
+      body: state.isLoading
           ? const Center(child: CircularProgressIndicator(color: _indigo600))
-          : _error != null
+          : state.error != null
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Icon(Icons.error_outline, size: 48, color: _rose600),
                       const SizedBox(height: 12),
-                      Text(_error ?? "", style: const TextStyle(color: _rose600), textAlign: TextAlign.center),
+                      Text(state.error ?? "", style: const TextStyle(color: _rose600), textAlign: TextAlign.center),
                       const SizedBox(height: 16),
                       FilledButton(onPressed: _loadAllData, child: const Text('Retry')),
                     ],
@@ -684,17 +730,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                 children: [
                                   _buildTopTabButton(0, 'Dashboard', Icons.dashboard_outlined),
                                   const SizedBox(width: 6),
-                                  _buildTopTabButton(1, 'Submissions (${_submissions.length})', Icons.assignment_outlined),
+                                  _buildTopTabButton(1, 'Submissions (${state.submissionCount})', Icons.assignment_outlined),
                                   const SizedBox(width: 6),
-                                  _buildTopTabButton(2, 'Doctors (${_doctors.length})', Icons.medical_services_outlined),
+                                  _buildTopTabButton(2, 'Doctors (${state.doctorCount})', Icons.medical_services_outlined),
                                   const SizedBox(width: 6),
-                                  _buildTopTabButton(3, 'Participants (${_patients.length})', Icons.people_outline),
+                                  _buildTopTabButton(3, 'Participants (${state.patientCount})', Icons.people_outline),
                                   const SizedBox(width: 6),
                                   _buildTopTabButton(4, 'Analytics & Trends', Icons.trending_up_rounded),
                                   const SizedBox(width: 6),
                                   _buildTopTabButton(5, 'Survey Editor', Icons.quiz_outlined),
                                   const SizedBox(width: 6),
-                                  _buildTopTabButton(6, 'Audit Logs (${_logs.length})', Icons.history_edu_outlined),
+                                  _buildTopTabButton(6, 'Audit Logs (${state.logCount})', Icons.history_edu_outlined),
                                   const SizedBox(width: 12),
                                   OutlinedButton.icon(
                                     onPressed: _openAwsDiagnosticsModal,
@@ -811,7 +857,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               mainAxisAlignment: _isDrawerCollapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
               children: [
                 if (!_isDrawerCollapsed)
-                  const NovtekBrandLockup(iconSize: 32, subtitle: 'CLINICAL ADMIN')
+                  const Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: NovtekBrandLockup(iconSize: 32, subtitle: 'CLINICAL ADMIN'),
+                    ),
+                  )
                 else
                   const NovtekLogoIcon(size: 28),
                 IconButton(
@@ -845,21 +897,24 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                 const SizedBox(height: 14),
                 _buildSidebarSection('CLOUD INFRASTRUCTURE'),
-                ListTile(
-                  dense: true,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  leading: const Icon(Icons.cloud_queue_rounded, color: _indigo600, size: 18),
-                  title: _isDrawerCollapsed
-                      ? null
-                      : const Text('AWS & Cloud Health', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _adminPrimary)),
-                  trailing: _isDrawerCollapsed
-                      ? null
-                      : Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: _emerald50, borderRadius: BorderRadius.circular(4)),
-                          child: const Text('Online', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _emerald600)),
-                        ),
-                  onTap: _openAwsDiagnosticsModal,
+                Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    leading: const Icon(Icons.cloud_queue_rounded, color: _indigo600, size: 18),
+                    title: _isDrawerCollapsed
+                        ? null
+                        : const Text('AWS & Cloud Health', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _adminPrimary)),
+                    trailing: _isDrawerCollapsed
+                        ? null
+                        : Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: _emerald50, borderRadius: BorderRadius.circular(4)),
+                            child: const Text('Online', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _emerald600)),
+                          ),
+                    onTap: _openAwsDiagnosticsModal,
+                  ),
                 ),
               ],
             ),

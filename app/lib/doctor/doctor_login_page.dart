@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/widgets/novtek_brand_widgets.dart';
+import '../patient/widgets/responsive_action.dart';
+import '../patient/widgets/responsive_content.dart';
 import 'doctor_dashboard_page.dart';
 import 'doctor_profile_setup_page.dart';
 import 'doctor_service.dart';
@@ -14,7 +17,29 @@ class DoctorLoginPage extends StatefulWidget {
   State<DoctorLoginPage> createState() => _DoctorLoginPageState();
 }
 
+typedef _DoctorLoginState = ({
+  bool isOtpSent,
+  bool isLoading,
+  bool isRegisteredEmail,
+  int secondsRemaining,
+});
+
 class _DoctorLoginPageState extends State<DoctorLoginPage> {
+  final _updates = StreamController<_DoctorLoginState>();
+
+  _DoctorLoginState get _currentState => (
+    isOtpSent: _isOtpSent,
+    isLoading: _isLoading,
+    isRegisteredEmail: _isRegisteredEmail,
+    secondsRemaining: _secondsRemaining,
+  );
+
+  void _updateState(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    _updates.add(_currentState);
+  }
+
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _otpController = TextEditingController();
@@ -25,12 +50,13 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   Timer? _resendTimer;
   int _secondsRemaining = 0;
 
-  static const Color _primaryColor = Color(0xFF197278);
-  static const Color _inkColor = Color(0xFF173332);
-  static const Color _mutedColor = Color(0xFF4F6463);
+  static const Color _primaryColor = Color(0xFF4F46E5);
+  static const Color _inkColor = Color(0xFF0F172A);
+  static const Color _mutedColor = Color(0xFF64748B);
 
   @override
   void dispose() {
+    _updates.close();
     _emailController.dispose();
     _otpController.dispose();
     _resendTimer?.cancel();
@@ -39,10 +65,10 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
 
   void _startResendTimer() {
     _resendTimer?.cancel();
-    setState(() => _secondsRemaining = 45);
+    _updateState(() => _secondsRemaining = 45);
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_secondsRemaining > 0) {
-        setState(() => _secondsRemaining--);
+        _updateState(() => _secondsRemaining--);
       } else {
         _resendTimer?.cancel();
       }
@@ -52,7 +78,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   Future<void> _sendOtp() async {
     if (_isLoading) return;
     if (!_isOtpSent && !(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _isLoading = true);
+    _updateState(() => _isLoading = true);
 
     try {
       final email = _emailController.text.trim().toLowerCase();
@@ -97,7 +123,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
         ),
       );
 
-      setState(() {
+      _updateState(() {
         _isRegisteredEmail = isRegistered;
         _isOtpSent = true;
       });
@@ -115,7 +141,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) _updateState(() => _isLoading = false);
     }
   }
 
@@ -124,7 +150,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     final otp = _otpController.text.trim();
     final email = _emailController.text.trim();
 
-    setState(() => _isLoading = true);
+    _updateState(() => _isLoading = true);
 
     try {
       final result = await DoctorService.verifyOtp(email, otp);
@@ -163,7 +189,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) _updateState(() => _isLoading = false);
     }
   }
 
@@ -178,54 +204,47 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<_DoctorLoginState>(
+      stream: _updates.stream,
+      initialData: _currentState,
+      builder: (context, snapshot) =>
+          _buildLogin(context, snapshot.requireData),
+    );
+  }
+
+  Widget _buildLogin(BuildContext context, _DoctorLoginState state) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEDF4F3),
+      backgroundColor: _inkColor,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, viewport) {
-            final wide = viewport.maxWidth >= 840;
-            final gutter = wide ? 32.0 : 16.0;
-            final form = Padding(
-              padding: EdgeInsets.all(wide ? 40 : 24),
-              child: _buildForm(),
-            );
-
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 16),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (viewport.maxHeight - 32).clamp(
-                    0.0,
-                    double.infinity,
+            final compact = viewport.maxHeight < 450;
+            return Column(
+              children: [
+                if (viewport.maxHeight >= 150)
+                  SizedBox(
+                    height: compact ? 56 : viewport.maxHeight * 0.4,
+                    child: _buildHeader(compact),
                   ),
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: wide ? 960 : 520),
-                    child: Material(
-                      color: Colors.white,
-                      elevation: 3,
-                      shadowColor: const Color(0x33173332),
-                      borderRadius: BorderRadius.circular(24),
-                      clipBehavior: Clip.antiAlias,
-                      child: wide
-                          ? IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(flex: 4, child: _buildHeader(wide)),
-                                  Expanded(flex: 5, child: Center(child: form)),
-                                ],
-                              ),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [_buildHeader(wide), form],
-                            ),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF5F7F6),
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(15),
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                      child: ResponsiveContent(
+                        maxWidth: 600,
+                        child: _buildForm(state),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             );
           },
         ),
@@ -233,64 +252,27 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     );
   }
 
-  Widget _buildHeader(bool wide) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF10494D), Color(0xFF177579)],
-        ),
-      ),
+  Widget _buildHeader(bool compact) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, compact ? 6 : 12, 24, compact ? 6 : 20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 8, top: 8),
-            child: BackButton(color: Colors.white, onPressed: _goBack),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              wide ? 36 : 24,
-              wide ? 40 : 4,
-              wide ? 36 : 24,
-              wide ? 48 : 24,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: wide ? 68 : 48,
-                  height: wide ? 68 : 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0x24FFFFFF),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0x42FFFFFF)),
-                  ),
-                  child: Icon(
-                    Icons.medical_services_outlined,
-                    color: Colors.white,
-                    size: wide ? 32 : 24,
-                  ),
-                ),
-                SizedBox(height: wide ? 26 : 12),
-                Text(
-                  'Doctor Portal',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: wide ? 38 : 26,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Novtek Healthcare Assessment',
-                  style: TextStyle(color: Color(0xFFE0F2F1), height: 1.4),
-                ),
-              ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox.square(
+              dimension: 44,
+              child: BackButton(color: Colors.white, onPressed: _goBack),
             ),
           ),
+          if (!compact) ...[
+            const Spacer(),
+            const CircleAvatar(
+              radius: 36,
+              backgroundColor: Color(0x1FFFFFFF),
+              child: NovtekLogoIcon(size: 48),
+            ),
+            const Spacer(),
+          ],
         ],
       ),
     );
@@ -298,15 +280,16 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
 
   InputDecoration _fieldDecoration(String label, String hint, IconData icon) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFCBDAD8)),
+      borderRadius: BorderRadius.circular(15),
+      borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
     );
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(icon, color: _primaryColor),
+      prefixIcon: Icon(icon, color: _mutedColor),
       filled: true,
-      fillColor: const Color(0xFFF6F9F9),
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       border: border,
       enabledBorder: border,
       disabledBorder: border,
@@ -317,7 +300,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     );
   }
 
-  Widget _buildForm() {
+  Widget _buildForm(_DoctorLoginState state) {
     return AutofillGroup(
       child: Form(
         key: _formKey,
@@ -326,34 +309,40 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _isOtpSent ? 'Check your email' : 'Doctor Login',
+              state.isOtpSent ? 'Check your email' : 'Doctor Login',
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 color: _inkColor,
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
                 height: 1.2,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              _isOtpSent
-                  ? (_isRegisteredEmail
+              state.isOtpSent
+                  ? (state.isRegisteredEmail
                         ? 'Enter the code we sent to sign in.'
                         : 'Enter the code we sent to continue setting up your account.')
                   : 'Enter your email to receive a sign-in code.',
-              style: const TextStyle(color: _mutedColor, height: 1.5),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _mutedColor,
+                fontSize: 15,
+                height: 1.5,
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 36),
             TextFormField(
               controller: _emailController,
-              readOnly: _isOtpSent || _isLoading,
+              readOnly: state.isOtpSent || state.isLoading,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
               autovalidateMode: AutovalidateMode.onUserInteraction,
               onFieldSubmitted: (_) {
-                if (!_isOtpSent) _sendOtp();
+                if (!state.isOtpSent) _sendOtp();
               },
               inputFormatters: [
                 FilteringTextInputFormatter.deny(RegExp(r'\s')),
@@ -376,17 +365,17 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 return null;
               },
             ),
-            if (_isOtpSent) ...[
+            if (state.isOtpSent) ...[
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
-                  onPressed: _isLoading ? null : _changeEmail,
+                  onPressed: state.isLoading ? null : _changeEmail,
                   child: const Text('Change email'),
                 ),
               ),
               TextFormField(
                 controller: _otpController,
-                readOnly: _isLoading,
+                readOnly: state.isLoading,
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.oneTimeCode],
@@ -409,51 +398,56 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 },
               ),
             ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _isLoading
-                  ? null
-                  : (_isOtpSent ? _verifyOtp : _sendOtp),
-              style: FilledButton.styleFrom(
-                backgroundColor: _primaryColor,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 52),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+            const SizedBox(height: 32),
+            ResponsiveAction(
+              child: FilledButton(
+                onPressed: state.isLoading
+                    ? null
+                    : (state.isOtpSent ? _verifyOtp : _sendOtp),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _primaryColor,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 56),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: _isLoading
-                  ? const SizedBox.square(
-                      dimension: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: _primaryColor,
-                        semanticsLabel: 'Please wait',
+                child: state.isLoading
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _primaryColor,
+                          semanticsLabel: 'Please wait',
+                        ),
+                      )
+                    : Text(
+                        state.isOtpSent
+                            ? 'Verify and sign in'
+                            : 'Send verification code',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    )
-                  : Text(
-                      _isOtpSent
-                          ? 'Verify and sign in'
-                          : 'Send verification code',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+              ),
             ),
-            if (_isOtpSent) ...[
+            if (state.isOtpSent) ...[
               const SizedBox(height: 12),
               Center(
-                child: _secondsRemaining > 0
+                child: state.secondsRemaining > 0
                     ? Text(
-                        'Resend code in ${_secondsRemaining}s',
+                        'Resend code in ${state.secondsRemaining}s',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: _mutedColor),
                       )
                     : TextButton(
-                        onPressed: _isLoading ? null : _sendOtp,
+                        onPressed: state.isLoading ? null : _sendOtp,
                         child: const Text('Resend code'),
                       ),
               ),
@@ -465,8 +459,6 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
               ),
             ],
             const SizedBox(height: 18),
-            const Divider(height: 1, color: Color(0xFFE0EBE9)),
-            const SizedBox(height: 8),
             Center(
               child: TextButton.icon(
                 onPressed: () =>
@@ -487,7 +479,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
 
   void _changeEmail() {
     _resendTimer?.cancel();
-    setState(() {
+    _updateState(() {
       _isOtpSent = false;
       _otpController.clear();
       _secondsRemaining = 0;

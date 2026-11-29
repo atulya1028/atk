@@ -105,8 +105,13 @@ class WellbeingCheckInScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<WellbeingCubit, WellbeingState>(
-      builder: (context, state) {
+    final cubit = context.select((WellbeingCubit cubit) => cubit);
+    return StreamBuilder<WellbeingState>(
+      key: ObjectKey(cubit),
+      stream: cubit.stream,
+      initialData: cubit.state,
+      builder: (context, snapshot) {
+        final state = snapshot.requireData;
         final responses = state.responses;
         final firstValue = responses[firstQuestion.responseKey];
         final secondValue = responses[secondQuestion.responseKey];

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'admin_service.dart';
@@ -9,7 +11,19 @@ class AdminLoginPage extends StatefulWidget {
   State<AdminLoginPage> createState() => _AdminLoginPageState();
 }
 
+typedef _AdminLoginState = ({bool loading, String? error});
+
 class _AdminLoginPageState extends State<AdminLoginPage> {
+  final _updates = StreamController<_AdminLoginState>();
+
+  _AdminLoginState get _currentState => (loading: _loading, error: _error);
+
+  void _updateState(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    _updates.add(_currentState);
+  }
+
   static const _background = Color(0xFFF5F7F8);
   static const _ink = Color(0xFF0F172A);
   static const _muted = Color(0xFF90A3BD);
@@ -34,6 +48,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   @override
   void dispose() {
+    _updates.close();
     _password.dispose();
     super.dispose();
   }
@@ -44,11 +59,11 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   Future<void> _submit() async {
     if (_loading) return;
     if (_password.text.isEmpty) {
-      setState(() => _error = 'Enter the master password.');
+      _updateState(() => _error = 'Enter the master password.');
       return;
     }
 
-    setState(() {
+    _updateState(() {
       _loading = true;
       _error = null;
     });
@@ -60,17 +75,26 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       }
     } catch (error) {
       if (mounted) {
-        setState(
+        _updateState(
           () => _error = error.toString().replaceFirst('Exception: ', ''),
         );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) _updateState(() => _loading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<_AdminLoginState>(
+      stream: _updates.stream,
+      initialData: _currentState,
+      builder: (context, snapshot) =>
+          _buildLogin(context, snapshot.requireData),
+    );
+  }
+
+  Widget _buildLogin(BuildContext context, _AdminLoginState state) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
       borderSide: const BorderSide(color: Color(0xFFDDE5F0)),
@@ -157,7 +181,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                   TextField(
                     controller: _password,
                     obscureText: true,
-                    readOnly: _loading,
+                    readOnly: state.loading,
                     autocorrect: false,
                     enableSuggestions: false,
                     textInputAction: TextInputAction.done,
@@ -178,7 +202,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       ),
                     ),
                   ),
-                  if (_error case final error?) ...[
+                  if (state.error case final error?) ...[
                     const SizedBox(height: 12),
                     Semantics(
                       liveRegion: true,
@@ -192,7 +216,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                   ],
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: _loading ? null : _submit,
+                    onPressed: state.loading ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _purple,
                       foregroundColor: Colors.white,
@@ -202,7 +226,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       ),
                       elevation: 4,
                     ),
-                    child: _loading
+                    child: state.loading
                         ? const Text('Authenticating…')
                         : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,

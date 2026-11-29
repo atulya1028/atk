@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'doctor_dashboard_page.dart';
@@ -17,7 +19,27 @@ class DoctorProfileSetupPage extends StatefulWidget {
   State<DoctorProfileSetupPage> createState() => _DoctorProfileSetupPageState();
 }
 
+typedef _RegistrationState = ({
+  bool isSaving,
+  String? pincodeError,
+  List<String> pincodes,
+});
+
 class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
+  final _updates = StreamController<_RegistrationState>();
+
+  _RegistrationState get _currentState => (
+    isSaving: _isSaving,
+    pincodeError: _pincodeError,
+    pincodes: List.unmodifiable(_pincodes),
+  );
+
+  void _updateState(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    _updates.add(_currentState);
+  }
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _specController = TextEditingController(text: 'General Practitioner');
@@ -42,6 +64,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
 
   @override
   void dispose() {
+    _updates.close();
     _nameController.dispose();
     _specController.dispose();
     _phoneController.dispose();
@@ -52,17 +75,17 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
   void _addPincode() {
     final rawInput = _pincodeInputController.text.trim();
     if (rawInput.isEmpty) {
-      setState(() => _pincodeError = 'Enter a pincode to add');
+      _updateState(() => _pincodeError = 'Enter a pincode to add');
       return;
     }
 
     if (rawInput.length < 2 || rawInput.length > 8) {
-      setState(() => _pincodeError = 'Pincode must be between 2 and 8 characters');
+      _updateState(() => _pincodeError = 'Pincode must be between 2 and 8 characters');
       return;
     }
 
     if (!RegExp(r'^[a-zA-Z0-9\s]{2,8}$').hasMatch(rawInput)) {
-      setState(() => _pincodeError = 'Pincode can only contain letters and numbers');
+      _updateState(() => _pincodeError = 'Pincode can only contain letters and numbers');
       return;
     }
 
@@ -72,11 +95,11 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
     );
 
     if (alreadyExists) {
-      setState(() => _pincodeError = 'Pincode "$normalized" has already been added');
+      _updateState(() => _pincodeError = 'Pincode "$normalized" has already been added');
       return;
     }
 
-    setState(() {
+    _updateState(() {
       _pincodes.add(normalized);
       _pincodeInputController.clear();
       _pincodeError = null;
@@ -84,7 +107,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
   }
 
   void _removePincode(int index) {
-    setState(() {
+    _updateState(() {
       _pincodes.removeAt(index);
       if (_pincodes.isEmpty) {
         _pincodeError = 'At least one service pincode is required';
@@ -96,13 +119,13 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
     final isFormValid = _formKey.currentState?.validate() ?? false;
 
     if (_pincodes.isEmpty) {
-      setState(() => _pincodeError = 'Please add at least one service pincode / coverage area');
+      _updateState(() => _pincodeError = 'Please add at least one service pincode / coverage area');
       return;
     }
 
     if (!isFormValid) return;
 
-    setState(() => _isSaving = true);
+    _updateState(() => _isSaving = true);
 
     try {
       final name = _nameController.text.trim();
@@ -163,12 +186,20 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) _updateState(() => _isSaving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<_RegistrationState>(
+      stream: _updates.stream,
+      initialData: _currentState,
+      builder: (context, snapshot) => _buildRegistration(context, snapshot.requireData),
+    );
+  }
+
+  Widget _buildRegistration(BuildContext context, _RegistrationState state) {
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(
@@ -425,7 +456,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        '${_pincodes.length} added',
+                        '${state.pincodes.length} added',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -486,10 +517,10 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                   ],
                 ),
 
-                if (_pincodeError != null) ...[
+                if (state.pincodeError != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    _pincodeError ?? "",
+                    state.pincodeError ?? "",
                     style: TextStyle(
                       color: Colors.red.shade700,
                       fontSize: 12,
@@ -501,7 +532,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                 const SizedBox(height: 12),
 
                 // Display added pincodes as chips
-                if (_pincodes.isEmpty)
+                if (state.pincodes.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
@@ -535,8 +566,8 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: List.generate(_pincodes.length, (index) {
-                        final pin = _pincodes[index];
+                      children: List.generate(state.pincodes.length, (index) {
+                        final pin = state.pincodes[index];
                         return Chip(
                           avatar: const CircleAvatar(
                             backgroundColor: _primaryColor,
@@ -568,8 +599,8 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
 
                 // Submit Button
                 ElevatedButton(
-                  onPressed: _isSaving ? null : _submitRegistration,
-                  child: _isSaving
+                  onPressed: state.isSaving ? null : _submitRegistration,
+                  child: state.isSaving
                       ? const SizedBox(
                           width: 22,
                           height: 22,
