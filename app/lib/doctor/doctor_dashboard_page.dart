@@ -543,10 +543,109 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
             tooltip: 'Refresh',
             onPressed: _loadDashboardData,
           ),
-          IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            tooltip: 'Sign out',
-            onPressed: _signOut,
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: PopupMenuButton<String>(
+              tooltip: 'Profile menu',
+              offset: const Offset(0, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              onSelected: (value) {
+                switch (value) {
+                  case 'profile':
+                    _showEditProfileDialog(doctor, postcodes);
+                  case 'logout':
+                    _signOut();
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem<String>(
+                  value: 'profile',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.person_outline_rounded,
+                        size: 19,
+                        color: _primaryColor,
+                      ),
+                      SizedBox(width: 10),
+                      Text('Edit Profile'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem<String>(
+                  value: 'logout',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.logout_rounded,
+                        size: 19,
+                        color: Color(0xFFE34F4F),
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Log out',
+                        style: TextStyle(
+                          color: Color(0xFFE34F4F),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 13,
+                      backgroundColor: _primaryColor.withValues(alpha: 0.14),
+                      child: Text(
+                        doctorName.isNotEmpty
+                            ? doctorName[0].toUpperCase()
+                            : 'D',
+                        style: const TextStyle(
+                          color: _primaryColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 130),
+                      child: Text(
+                        doctorName,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _secondaryColor,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: Color(0xFF64748B),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

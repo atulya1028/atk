@@ -671,23 +671,126 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
           ),
 
-          // Super Admin profile text
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                state.profile['fullName'] != null && (state.profile['fullName'] as String).isNotEmpty
-                    ? '${state.profile['fullName']} (${state.profile['email'] ?? 'Super Admin'})'
-                    : (state.profile['email'] as String? ?? 'Novtek Admin'),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-              ),
-            ),
-          ),
-
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: _adminPrimary),
             tooltip: 'Refresh Data',
             onPressed: _loadAllData,
+          ),
+
+          // Admin Profile Dropdown
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: PopupMenuButton<String>(
+              tooltip: 'Profile menu',
+              offset: const Offset(0, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              onSelected: (value) {
+                switch (value) {
+                  case 'diagnostics':
+                    _openAwsDiagnosticsModal();
+                  case 'refresh':
+                    _loadAllData();
+                  case 'logout':
+                    _signOut();
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem<String>(
+                  value: 'diagnostics',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.cloud_queue_rounded,
+                        size: 19,
+                        color: _indigo600,
+                      ),
+                      SizedBox(width: 10),
+                      Text('AWS Cloud Diagnostics'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'refresh',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.refresh_rounded,
+                        size: 19,
+                        color: _adminPrimary,
+                      ),
+                      SizedBox(width: 10),
+                      Text('Refresh Data'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem<String>(
+                  value: 'logout',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.logout_rounded,
+                        size: 19,
+                        color: _rose600,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Log out',
+                        style: TextStyle(
+                          color: _rose600,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 12,
+                      backgroundColor: _indigo600.withValues(alpha: 0.12),
+                      child: const Icon(
+                        Icons.admin_panel_settings_rounded,
+                        size: 14,
+                        color: _indigo600,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      state.profile['fullName'] != null &&
+                              (state.profile['fullName'] as String).isNotEmpty
+                          ? '${state.profile['fullName']} (${state.profile['email'] ?? 'Super Admin'})'
+                          : (state.profile['email'] as String? ?? 'Novtek Admin'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _adminPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: Colors.grey,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
