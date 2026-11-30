@@ -162,30 +162,18 @@ class PatientMobileAppBar extends StatelessWidget
 
   @override
   Widget build(BuildContext context) {
-    final canPop = ModalRoute.of(context)?.canPop ?? false;
     return AppBar(
       backgroundColor: Colors.white,
       foregroundColor: const Color(0xFF283D3B),
       elevation: 0,
       scrolledUnderElevation: 1,
       centerTitle: false,
-      leadingWidth: canPop ? 96 : null,
       leading: Builder(
-        builder: (ctx) {
-          final menuButton = IconButton(
-            icon: const Icon(Icons.menu_rounded),
-            tooltip: 'Open navigation menu',
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          );
-          if (!canPop) return menuButton;
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const BackButton(color: Color(0xFF283D3B)),
-              menuButton,
-            ],
-          );
-        },
+        builder: (ctx) => IconButton(
+          icon: const Icon(Icons.menu_rounded),
+          tooltip: 'Open navigation menu',
+          onPressed: () => Scaffold.of(ctx).openDrawer(),
+        ),
       ),
       title: Text(
         'Welcome, $firstName',
