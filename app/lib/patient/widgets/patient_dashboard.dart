@@ -247,106 +247,113 @@ class PatientMobileDrawer extends StatelessWidget {
       width: drawerWidth,
       backgroundColor: Colors.white,
       child: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.zero,
+        child: Column(
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-              decoration: BoxDecoration(
-                color: color,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
                 children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: Colors.white,
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            color: color,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                    decoration: BoxDecoration(color: color),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 24,
+                              backgroundColor: Colors.white,
+                              child: Text(
+                                initial,
+                                style: TextStyle(
+                                  color: color,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const NovtekLogoIcon(size: 32),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Welcome, $firstName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xE6FFFFFF),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < _tabs.length; i++)
+                    ListTile(
+                      selected: tab == i,
+                      selectedTileColor: color.withValues(alpha: 0.08),
+                      leading: Icon(
+                        _tabs[i].icon,
+                        color: tab == i ? color : const Color(0xFF475569),
                       ),
-                      const SizedBox(width: 12),
-                      const NovtekLogoIcon(size: 32),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Welcome, $firstName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      title: Text(
+                        _tabs[i].label,
+                        style: TextStyle(
+                          color: tab == i ? color : const Color(0xFF1E293B),
+                          fontWeight: tab == i
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        onTabSelected(i);
+                      },
                     ),
+                  const Divider(height: 24),
+                  ListTile(
+                    leading: Icon(Icons.swap_horiz_rounded, color: color),
+                    title: const Text('Switch Path'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.pushNamed(context, '/path_selection');
+                    },
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xE6FFFFFF),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
+                  ListTile(
+                    leading: Icon(Icons.person_outline_rounded, color: color),
+                    title: const Text('Edit Profile'),
+                    onTap: () async {
+                      final navigator = Navigator.of(context);
+                      navigator.pop();
+                      final saved = await navigator.push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => const ProfileSetupPage(isEditing: true),
+                        ),
+                      );
+                      if (saved == true) {
+                        onProfileUpdated?.call();
+                      }
+                    },
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            for (var i = 0; i < _tabs.length; i++)
-              ListTile(
-                selected: tab == i,
-                selectedTileColor: color.withValues(alpha: 0.08),
-                leading: Icon(
-                  _tabs[i].icon,
-                  color: tab == i ? color : const Color(0xFF475569),
-                ),
-                title: Text(
-                  _tabs[i].label,
-                  style: TextStyle(
-                    color: tab == i ? color : const Color(0xFF1E293B),
-                    fontWeight: tab == i ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  onTabSelected(i);
-                },
-              ),
-            const Divider(height: 24),
-            ListTile(
-              leading: Icon(Icons.swap_horiz_rounded, color: color),
-              title: const Text('Switch Path'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, '/path_selection');
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.person_outline_rounded, color: color),
-              title: const Text('Edit Profile'),
-              onTap: () async {
-                final navigator = Navigator.of(context);
-                navigator.pop();
-                final saved = await navigator.push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) => const ProfileSetupPage(isEditing: true),
-                  ),
-                );
-                if (saved == true) {
-                  onProfileUpdated?.call();
-                }
-              },
-            ),
+            const Divider(height: 1),
             ListTile(
               leading: const Icon(
                 Icons.logout_rounded,
