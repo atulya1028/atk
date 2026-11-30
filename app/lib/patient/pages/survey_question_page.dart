@@ -80,97 +80,193 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
   Widget _buildSurvey(BuildContext context, SurveyQuestionState state) {
     final cubit = context.read<SurveyQuestionCubit>();
     final items = cubit.items;
-    return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(60),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  '${cubit.percent}% Complete · '
-                  '${cubit.answeredCount}/${cubit.totalPages} answered',
-                  style: const TextStyle(
-                    color: _teal,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
+    final canGoBack = cubit.canGoBack;
+    final currentItem = (state.page >= 0 && state.page < items.length)
+        ? items[state.page]
+        : null;
+    final canGoForward =
+        cubit.canGoForward && currentItem?.kind != AnswerKind.number;
+    final isLastPage = state.page >= 0 && state.page == items.length - 1;
+    return PopScope<Object?>(
+      canPop: !canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && canGoBack) {
+          cubit.previousPage();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: _bg,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: state.page > 0 ? 'Previous question' : 'Back',
+            onPressed: state.busy
+                ? null
+                : () {
+                    if (canGoBack) {
+                      cubit.previousPage();
+                    } else {
+                      Navigator.pop(context);
+                    }
+                  },
+          ),
+          actions: [
+            if (state.page > 0)
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Save & exit',
+                onPressed: state.busy ? null : () => Navigator.pop(context),
+              ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(60),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    '${cubit.percent}% Complete · '
+                    '${cubit.answeredCount}/${cubit.totalPages} answered',
+                    style: const TextStyle(
+                      color: _teal,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: LinearProgressIndicator(
-                  value: cubit.progress,
-                  backgroundColor: Colors.grey[300],
-                  valueColor: const AlwaysStoppedAnimation<Color>(_teal),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: LinearProgressIndicator(
+                    value: cubit.progress,
+                    backgroundColor: Colors.grey[300],
+                    valueColor: const AlwaysStoppedAnimation<Color>(_teal),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
-      ),
-      body: state.page == -1
-          ? Center(
-              child: FilledButton(
-                onPressed: state.busy ? null : cubit.finish,
-                child: Text(state.busy ? 'Submitting…' : 'Finish assessment'),
-              ),
-            )
-          : PageView.builder(
-              controller: _controller,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: cubit.totalPages,
-              itemBuilder: (context, i) {
-                final item = items[i];
-                final Widget step;
-                if (item.kind == AnswerKind.number) {
-                  step = _NumberStep(
-                    item: item,
-                    initialValue: state.answers[item.id],
-                    enabled: !state.busy,
-                    error: state.numberError,
-                    onInvalid: (value) => cubit.validateNumber(item, value),
-                    onSubmit: (value) => cubit.answer(item, value),
-                  );
-                } else {
-                  step = _ChoiceStep(
-                    item: item,
-                    selected: state.answers[item.id],
-                    enabled: !state.busy,
-                    onPick: (value) => cubit.answer(item, value),
-                  );
-                }
-                final section = item.section;
-                if (widget.args.type != 'INITIAL' ||
-                    section == null ||
-                    section.isEmpty) {
-                  return step;
-                }
-                final sectionItems = items
-                    .where((question) => question.section == section)
-                    .toList();
-                final position = sectionItems.indexOf(item) + 1;
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Text(
-                        '$section · $position of ${sectionItems.length}',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleSmall,
+        body: state.page == -1
+            ? Center(
+                child: FilledButton(
+                  onPressed: state.busy ? null : cubit.finish,
+                  child: Text(state.busy ? 'Submitting…' : 'Finish assessment'),
+                ),
+              )
+            : Column(
+                children: [
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _controller,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: cubit.totalPages,
+                      itemBuilder: (context, i) {
+                        if (i >= items.length) return const SizedBox.shrink();
+                        final item = items[i];
+                        final Widget step;
+                        if (item.kind == AnswerKind.number) {
+                          step = _NumberStep(
+                            item: item,
+                            initialValue: state.answers[item.id],
+                            enabled: !state.busy,
+                            error: state.numberError,
+                            onInvalid: (value) =>
+                                cubit.validateNumber(item, value),
+                            onSubmit: (value) => cubit.answer(item, value),
+                          );
+                        } else {
+                          step = _ChoiceStep(
+                            item: item,
+                            selected: state.answers[item.id],
+                            enabled: !state.busy,
+                            onPick: (value) => cubit.answer(item, value),
+                          );
+                        }
+                        final section = item.section;
+                        if (widget.args.type != 'INITIAL' ||
+                            section == null ||
+                            section.isEmpty) {
+                          return step;
+                        }
+                        final sectionItems = items
+                            .where((question) => question.section == section)
+                            .toList();
+                        final position = sectionItems.indexOf(item) + 1;
+                        return Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                              child: Text(
+                                '$section · $position of ${sectionItems.length}',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            Expanded(child: step),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  if (canGoBack || canGoForward)
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (canGoBack)
+                              Flexible(
+                                child: OutlinedButton.icon(
+                                  onPressed: cubit.previousPage,
+                                  icon: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Previous'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _teal,
+                                    side: const BorderSide(color: _optionBorder),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            if (canGoForward)
+                              Flexible(
+                                child: FilledButton.icon(
+                                  onPressed: cubit.nextPage,
+                                  icon: Icon(
+                                    isLastPage
+                                        ? Icons.check_rounded
+                                        : Icons.arrow_forward_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(isLastPage ? 'Finish' : 'Next'),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _teal,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                    Expanded(child: step),
-                  ],
-                );
-              },
-            ),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -274,6 +370,18 @@ class _NumberStep extends StatefulWidget {
 
 class _NumberStepState extends State<_NumberStep> {
   late final _controller = TextEditingController(text: widget.initialValue);
+
+  @override
+  void didUpdateWidget(covariant _NumberStep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.initialValue != widget.initialValue) {
+      final nextText = widget.initialValue ?? '';
+      if (_controller.text != nextText) {
+        _controller.text = nextText;
+      }
+    }
+  }
 
   @override
   void dispose() {

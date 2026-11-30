@@ -47,13 +47,22 @@ class SurveyQuestionCubit extends Cubit<SurveyQuestionState> {
   SurveyQuestionCubit(this.args)
     : super(
         SurveyQuestionState(
-          page: _firstUnanswered(
+          page: _initialPage(
             _visibleItemsFor(args, args.answers),
             args.answers,
           ),
           answers: _pruneHiddenAnswers(args, args.answers),
         ),
       );
+
+  static int _initialPage(
+    List<SurveyItem> visible,
+    Map<String, String> answers,
+  ) {
+    if (visible.isEmpty) return -1;
+    final unanswered = _firstUnanswered(visible, answers);
+    return unanswered == -1 ? visible.length - 1 : unanswered;
+  }
 
   final SurveyArgs args;
 
@@ -205,6 +214,59 @@ class SurveyQuestionCubit extends Cubit<SurveyQuestionState> {
     answer(item, value.toString());
   }
 
+  bool get canGoBack => !state.busy && !state.completed && state.page > 0;
+
+  bool get canGoForward {
+    final currentItems = items;
+    if (state.busy ||
+        state.completed ||
+        state.page < 0 ||
+        state.page >= currentItems.length) {
+      return false;
+    }
+    return state.answers.containsKey(currentItems[state.page].id);
+  }
+
+  void previousPage() {
+    if (!canGoBack) return;
+    emit(
+      state.copyWith(
+        page: state.page - 1,
+        clearError: true,
+        clearNumberError: true,
+      ),
+    );
+  }
+
+  Future<void> nextPage() async {
+    final currentItems = items;
+    if (!canGoForward) return;
+    final nextIndex = state.page + 1;
+    if (nextIndex < currentItems.length) {
+      emit(
+        state.copyWith(
+          page: nextIndex,
+          clearError: true,
+          clearNumberError: true,
+        ),
+      );
+      return;
+    }
+    final remaining = _firstUnanswered(currentItems, state.answers);
+    if (remaining == -1) {
+      emit(state.copyWith(busy: true, clearError: true, clearNumberError: true));
+      await _complete();
+    } else {
+      emit(
+        state.copyWith(
+          page: remaining,
+          clearError: true,
+          clearNumberError: true,
+        ),
+      );
+    }
+  }
+
   Future<void> answer(SurveyItem item, String value) async {
     final currentItems = items;
     if (state.busy ||
@@ -243,15 +305,26 @@ class SurveyQuestionCubit extends Cubit<SurveyQuestionState> {
     try {
       await ApiClient.saveSurveyAnswers(args.id, apiAnswers);
       if (isClosed) return;
-      final nextPage = _firstUnanswered(nextVisible, prunedAnswers);
+      final answeredIndex = nextVisible.indexWhere((q) => q.id == item.id);
+      final remainingUnanswered = _firstUnanswered(nextVisible, prunedAnswers);
+      final int targetPage;
+      var shouldComplete = false;
+      if (answeredIndex >= 0 && answeredIndex + 1 < nextVisible.length) {
+        targetPage = answeredIndex + 1;
+      } else if (remainingUnanswered == -1) {
+        targetPage = answeredIndex >= 0 ? answeredIndex : state.page;
+        shouldComplete = true;
+      } else {
+        targetPage = remainingUnanswered;
+      }
       emit(
         state.copyWith(
           answers: prunedAnswers,
-          busy: nextPage == -1,
-          page: nextPage,
+          busy: shouldComplete,
+          page: targetPage,
         ),
       );
-      if (nextPage == -1) await _complete();
+      if (shouldComplete) await _complete();
     } on ApiException catch (error) {
       if (!isClosed) emit(state.copyWith(busy: false, error: error.message));
     } catch (_) {
