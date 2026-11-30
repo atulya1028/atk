@@ -532,6 +532,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const NovtekBrandLockup(iconSize: 28, subtitle: 'CLINICAL DOCTOR'),
         backgroundColor: Colors.white,
         foregroundColor: _secondaryColor,
