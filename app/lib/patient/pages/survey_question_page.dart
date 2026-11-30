@@ -84,9 +84,11 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
     final currentItem = (state.page >= 0 && state.page < items.length)
         ? items[state.page]
         : null;
-    final canGoForward =
-        cubit.canGoForward && currentItem?.kind != AnswerKind.number;
     final isLastPage = state.page >= 0 && state.page == items.length - 1;
+    final canGoForward =
+        cubit.canGoForward &&
+        !isLastPage &&
+        currentItem?.kind != AnswerKind.number;
     return PopScope<Object?>(
       canPop: !canGoBack,
       onPopInvokedWithResult: (didPop, _) {
@@ -166,6 +168,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                             initialValue: state.answers[item.id],
                             enabled: !state.busy,
                             error: state.numberError,
+                            submitLabel: i == items.length - 1 ? 'Submit' : 'Next',
                             onInvalid: (value) =>
                                 cubit.validateNumber(item, value),
                             onSubmit: (value) => cubit.answer(item, value),
@@ -236,13 +239,11 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                               Flexible(
                                 child: FilledButton.icon(
                                   onPressed: cubit.nextPage,
-                                  icon: Icon(
-                                    isLastPage
-                                        ? Icons.check_rounded
-                                        : Icons.arrow_forward_rounded,
+                                  icon: const Icon(
+                                    Icons.arrow_forward_rounded,
                                     size: 18,
                                   ),
-                                  label: Text(isLastPage ? 'Finish' : 'Next'),
+                                  label: const Text('Next'),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: _teal,
                                     foregroundColor: Colors.white,
@@ -347,6 +348,7 @@ class _NumberStep extends StatefulWidget {
     required this.error,
     required this.onInvalid,
     required this.onSubmit,
+    this.submitLabel = 'Next',
   });
 
   final SurveyItem item;
@@ -355,6 +357,7 @@ class _NumberStep extends StatefulWidget {
   final String? error;
   final ValueChanged<String> onInvalid;
   final ValueChanged<String> onSubmit;
+  final String submitLabel;
 
   @override
   State<_NumberStep> createState() => _NumberStepState();
@@ -432,7 +435,10 @@ class _NumberStepState extends State<_NumberStep> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text('Next', style: TextStyle(fontSize: 16)),
+                    child: Text(
+                      widget.submitLabel,
+                      style: const TextStyle(fontSize: 16),
+                    ),
                   ),
                 ),
               ],
