@@ -377,6 +377,12 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         ResponsiveAction(
                           child: FilledButton(
                             onPressed: state.isSaving ? null : _submitProfile,
+                                  style: FilledButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 16,
+                                    ),
+                                  ),
                             child: state.isSaving
                                 ? const CircularProgressIndicator(
                                     color: Colors.white,
@@ -385,7 +391,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                                     widget.isEditing
                                         ? 'Save Changes'
                                         : 'Save & Continue',
-                                  ),
+                                  )
                           ),
                         ),
                       ],
