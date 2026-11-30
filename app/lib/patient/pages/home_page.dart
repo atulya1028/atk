@@ -64,8 +64,6 @@ class HomePage extends StatelessWidget {
           ? null
           : PatientMobileAppBar(
               firstName: firstName,
-              color: HomePage._teal,
-              onLogout: () => _logout(context),
             ),
       drawer: isWide
           ? null

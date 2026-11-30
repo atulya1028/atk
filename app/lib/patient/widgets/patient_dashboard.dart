@@ -149,13 +149,9 @@ class PatientMobileAppBar extends StatelessWidget
   const PatientMobileAppBar({
     super.key,
     required this.firstName,
-    required this.color,
-    required this.onLogout,
   });
 
   final String firstName;
-  final Color color;
-  final VoidCallback onLogout;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -184,13 +180,6 @@ class PatientMobileAppBar extends StatelessWidget
           fontWeight: FontWeight.w700,
         ),
       ),
-      actions: [
-        IconButton(
-          tooltip: 'Sign out',
-          onPressed: onLogout,
-          icon: const Icon(Icons.logout_rounded, color: Color(0xFFE34F4F)),
-        ),
-      ],
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(1),
         child: Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
@@ -402,8 +391,6 @@ class PatientDashboard extends StatelessWidget {
           ? null
           : PatientMobileAppBar(
               firstName: firstName,
-              color: color,
-              onLogout: onLogout,
             ),
       drawer: isWide
           ? null
