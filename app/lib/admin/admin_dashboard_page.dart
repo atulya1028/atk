@@ -634,6 +634,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Row(
           children: [
             const Icon(Icons.shield_rounded, color: _indigo600, size: 24),
@@ -687,11 +688,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             icon: const Icon(Icons.refresh_rounded, color: _adminPrimary),
             tooltip: 'Refresh Data',
             onPressed: _loadAllData,
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout_rounded, color: _rose600),
-            tooltip: 'Sign Out',
-            onPressed: _signOut,
           ),
         ],
       ),
