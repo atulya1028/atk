@@ -101,26 +101,18 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: state.page > 0 ? 'Previous question' : 'Back',
+            icon: const Icon(Icons.home_rounded),
+            tooltip: 'Back to dashboard',
             onPressed: state.busy
                 ? null
                 : () {
-                    if (canGoBack) {
-                      cubit.previousPage();
-                    } else {
+                    if (Navigator.canPop(context)) {
                       Navigator.pop(context);
+                    } else {
+                      Navigator.pushReplacementNamed(context, '/home');
                     }
                   },
           ),
-          actions: [
-            if (state.page > 0)
-              IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: 'Save & exit',
-                onPressed: state.busy ? null : () => Navigator.pop(context),
-              ),
-          ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(60),
             child: Column(
