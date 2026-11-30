@@ -10,6 +10,7 @@ class AddictionDashboardState {
     this.surveyDays = 0,
     this.initialDone = false,
     this.initialInProgress = false,
+    this.initialHasSubstanceUse,
     this.initialScore,
     this.mentalDone = false,
     this.mentalInProgress = false,
@@ -30,6 +31,7 @@ class AddictionDashboardState {
   final int surveyDays;
   final bool initialDone;
   final bool initialInProgress;
+  final bool? initialHasSubstanceUse;
   final int? initialScore;
   final bool mentalDone;
   final bool mentalInProgress;
@@ -50,6 +52,7 @@ class AddictionDashboardState {
     int? surveyDays,
     bool? initialDone,
     bool? initialInProgress,
+    bool? initialHasSubstanceUse,
     int? initialScore,
     bool? mentalDone,
     bool? mentalInProgress,
@@ -70,6 +73,8 @@ class AddictionDashboardState {
     surveyDays: surveyDays ?? this.surveyDays,
     initialDone: initialDone ?? this.initialDone,
     initialInProgress: initialInProgress ?? this.initialInProgress,
+    initialHasSubstanceUse:
+        initialHasSubstanceUse ?? this.initialHasSubstanceUse,
     initialScore: initialScore ?? this.initialScore,
     mentalDone: mentalDone ?? this.mentalDone,
     mentalInProgress: mentalInProgress ?? this.mentalInProgress,
@@ -103,19 +108,29 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
 
   Future<void> loadSurveyStatus() async {
     try {
-      final data = await ApiClient.surveyStatus();
+      final statusFuture = ApiClient.surveyStatus();
+      final accountFuture = ApiClient.getAccountProfile().catchError(
+        (_) => <String, dynamic>{},
+      );
+      final data = await statusFuture;
+      final account = await accountFuture;
       if (isClosed) return;
       final initial = data['initial'] as Map<String, dynamic>?;
       final mental = data['mental'] as Map<String, dynamic>?;
       final detailed = data['detailed'] as Map<String, dynamic>?;
       final detailedLatest = detailed?['latest'] as Map<String, dynamic>?;
       final stats = data['stats'] as Map<String, dynamic>;
+      final profile = account['profile'] as Map<String, dynamic>?;
+      final resolvedName =
+          (profile?['fullName'] ?? account['email']) as String?;
       emit(
         state.copyWith(
+          name: resolvedName,
           initialDone:
               initial?['hasCompleted'] == true ||
               initial?['status'] == 'COMPLETED',
           initialInProgress: initial?['status'] == 'IN_PROGRESS',
+          initialHasSubstanceUse: initial?['hasSubstanceUse'] as bool?,
           initialScore: initial?['score'] as int?,
           mentalDone: mental?['status'] == 'COMPLETED',
           mentalInProgress: mental?['status'] == 'IN_PROGRESS',

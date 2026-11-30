@@ -20,6 +20,8 @@ class SurveyItem {
     this.min,
     this.max,
     this.section,
+    this.sectionSlug,
+    this.logic,
   });
 
   final String id;
@@ -34,6 +36,8 @@ class SurveyItem {
   final int? min;
   final int? max;
   final String? section;
+  final String? sectionSlug;
+  final String? logic;
 }
 
 const _yesNo = ['Yes', 'No'];

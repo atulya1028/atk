@@ -4,6 +4,7 @@ import 'package:atk/patient/services/api_client.dart';
 class HomeState {
   const HomeState({
     this.selectedTab = 0,
+    this.name,
     this.completedSurveys,
     this.totalAnswers,
     this.surveyDays,
@@ -14,6 +15,7 @@ class HomeState {
   });
 
   final int selectedTab;
+  final String? name;
   final int? completedSurveys;
   final int? totalAnswers;
   final int? surveyDays;
@@ -24,6 +26,7 @@ class HomeState {
 
   HomeState copyWith({
     int? selectedTab,
+    String? name,
     int? completedSurveys,
     int? totalAnswers,
     int? surveyDays,
@@ -34,6 +37,7 @@ class HomeState {
     bool? signedOut,
   }) => HomeState(
     selectedTab: selectedTab ?? this.selectedTab,
+    name: name ?? this.name,
     completedSurveys: completedSurveys ?? this.completedSurveys,
     totalAnswers: totalAnswers ?? this.totalAnswers,
     surveyDays: surveyDays ?? this.surveyDays,
@@ -53,25 +57,37 @@ class HomeCubit extends Cubit<HomeState> {
   Future<void> loadSurveyStats() async {
     emit(state.copyWith(loading: true, clearError: true));
     try {
-      final data = await ApiClient.surveyStatus();
+      final statusFuture = ApiClient.surveyStatus();
+      final accountFuture = ApiClient.getAccountProfile().catchError(
+        (_) => <String, dynamic>{},
+      );
+      final data = await statusFuture;
+      final account = await accountFuture;
+      if (isClosed) return;
       final stats = data['stats'] as Map<String, dynamic>;
+      final profile = account['profile'] as Map<String, dynamic>?;
+      final resolvedName =
+          (profile?['fullName'] ?? account['email']) as String?;
       emit(
         state.copyWith(
           loading: false,
+          name: resolvedName,
           completedSurveys: stats['completedSurveys'] as int,
           totalAnswers: stats['totalAnswers'] as int,
           surveyDays: stats['surveyDays'] as int,
         ),
       );
     } on ApiException catch (error) {
-      emit(state.copyWith(loading: false, error: error.message));
+      if (!isClosed) emit(state.copyWith(loading: false, error: error.message));
     } catch (_) {
-      emit(
-        state.copyWith(
-          loading: false,
-          error: 'Could not load your survey progress.',
-        ),
-      );
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            loading: false,
+            error: 'Could not load your survey progress.',
+          ),
+        );
+      }
     }
   }
 

@@ -6,9 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'profile_setup_page.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.onLogout});
+  const ProfileScreen({
+    super.key,
+    required this.onLogout,
+    this.onProfileUpdated,
+  });
 
   final VoidCallback onLogout;
+  final VoidCallback? onProfileUpdated;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -32,7 +37,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           builder: (_) => const ProfileSetupPage(isEditing: true),
         ),
       );
-      if (mounted && saved == true) _reload();
+      if (mounted && saved == true) {
+        _reload();
+        widget.onProfileUpdated?.call();
+      }
     } catch (_) {}
   }
 

@@ -32,11 +32,8 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
     cubit.setOpeningSurvey(true);
     try {
       final score = await _takeSurvey(type);
-      if (score != null && mounted) {
-        await _showScoreDialog(type, score);
-        if (type == 'INITIAL' && score > 30 && mounted) {
-          Navigator.pushNamed(context, '/mental_health');
-        }
+      if (type == 'INITIAL' && score != null && score > 30 && mounted) {
+        await _takeSurvey('MENTAL');
       }
     } on ApiException catch (error) {
       if (mounted) {
@@ -67,153 +64,6 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
         if (!cubit.isClosed) cubit.setOpeningSurvey(false);
       }
     }
-  }
-
-  Future<void> _showScoreDialog(String type, int score) async {
-    final title = switch (type) {
-      'INITIAL' => 'Initial Assessment Complete',
-      'DETAILED' => 'Detailed Assessment Complete',
-      'MENTAL' || 'MENTAL_STANDALONE' => 'Mental Health Assessment Complete',
-      _ => 'Assessment Complete',
-    };
-    final shouldProceedToMental = type == 'INITIAL' && score > 30;
-    final isStage3Unlocked = score >= 30;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: _primary.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_circle_rounded,
-                color: _primary,
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: _dark,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Your assessment responses have been evaluated.',
-              style: TextStyle(color: Colors.grey, fontSize: 13),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              decoration: BoxDecoration(
-                color: _primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _primary.withValues(alpha: 0.2)),
-              ),
-              child: Column(
-                children: [
-                  const Text(
-                    'CLINICAL SCORE',
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.bold,
-                      color: _primary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '$score',
-                    style: const TextStyle(
-                      fontSize: 42,
-                      fontWeight: FontWeight.w900,
-                      color: _dark,
-                    ),
-                  ),
-                  Text(
-                    'points',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (type == 'INITIAL')
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isStage3Unlocked
-                      ? const Color(0xFFE8F5E9)
-                      : const Color(0xFFFFF3E0),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      isStage3Unlocked
-                          ? Icons.lock_open_rounded
-                          : Icons.info_outline,
-                      color: isStage3Unlocked
-                          ? const Color(0xFF2E7D32)
-                          : const Color(0xFFE65100),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        shouldProceedToMental
-                            ? 'Score > 30: Proceeding to Mental Assessment...'
-                            : isStage3Unlocked
-                            ? 'Score >= 30: Stage 3 Detailed Assessment is unlocked!'
-                            : 'Assessment recorded.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isStage3Unlocked
-                              ? const Color(0xFF1B5E20)
-                              : const Color(0xFFBF360C),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: FilledButton.styleFrom(
-              backgroundColor: _primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              shouldProceedToMental
-                  ? 'Proceed to Mental Assessment'
-                  : 'View Dashboard',
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<int?> _takeSurvey(String type) async {
@@ -271,7 +121,11 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
       home: _homeTab(state),
       progress: _progressTab(state),
       account: state.tab == 2
-          ? ProfileScreen(onLogout: _logout)
+          ? ProfileScreen(
+              onLogout: _logout,
+              onProfileUpdated: () =>
+                  context.read<AddictionDashboardCubit>().loadSurveyStatus(),
+            )
           : const SizedBox.shrink(),
     );
   }
@@ -286,80 +140,76 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
     daysLabel: 'Days Active',
     quote: 'One day at a time.',
     onLogout: _logout,
-    actions: [
-      ..._assessmentActions(state),
+    actions: _assessmentActions(state),
+  );
+
+  List<Widget> _assessmentActions(AddictionDashboardState state) {
+    final suppressMental =
+        state.initialDone &&
+        state.initialHasSubstanceUse == false &&
+        (state.initialScore ?? 0) <= 30;
+    final showMental =
+        !suppressMental &&
+        ((state.initialHasSubstanceUse ?? false) ||
+            (state.initialScore ?? 0) > 30 ||
+            state.mentalDone ||
+            state.mentalInProgress);
+
+    return [
+      DashboardActionTile(
+        icon: Icons.assignment_turned_in,
+        title: state.initialInProgress
+            ? 'Resume Initial Assessment'
+            : state.initialDone
+            ? 'Retake Initial Assessment'
+            : 'Start Initial Assessment',
+        description: state.initialInProgress
+            ? 'Continue where you left off.'
+            : state.initialDone
+            ? 'Completed • Score: ${state.initialScore ?? 0} pts ${state.detailedUnlocked ? "(Stage 3 Unlocked)" : ""}'
+            : 'Complete this first step in your journey.',
+        color: _primary,
+        onTap: () => _openSurvey('INITIAL'),
+      ),
+      if (showMental) ...[
+        const SizedBox(height: 16),
+        DashboardActionTile(
+          icon: Icons.psychology_outlined,
+          title: state.mentalInProgress
+              ? 'Resume Mental Assessment'
+              : state.mentalDone
+              ? 'Retake Mental Assessment'
+              : 'Start Mental Assessment',
+          description: state.mentalInProgress
+              ? 'Continue where you left off.'
+              : state.mentalDone
+              ? 'Completed • Score: ${state.mentalScore ?? 0} pts'
+              : 'Complete a short mental health check-in.',
+          color: _dark,
+          onTap: () =>
+              _openSurvey(state.initialDone ? 'MENTAL' : 'MENTAL_STANDALONE'),
+        ),
+      ],
       if (state.detailedUnlocked) ...[
         const SizedBox(height: 16),
         DashboardActionTile(
-          icon: Icons.analytics_rounded,
+          icon: Icons.assignment_outlined,
           title: state.detailedInProgress
               ? 'Resume Detailed Assessment'
               : state.detailedDone
               ? 'Retake Detailed Assessment'
               : 'Start Detailed Assessment',
-          description: state.detailedDone
-              ? 'Completed • Score: ${state.detailedScore ?? 0} pts'
-              : state.detailedInProgress
+          description: state.detailedInProgress
               ? 'Continue where you left off.'
-              : 'Unlocked! Begin your thorough evaluation.',
-          color: _dark,
+              : state.detailedDone
+              ? 'Completed • Score: ${state.detailedScore ?? 0} pts'
+              : 'Clinical addiction evaluation for deep behavioral profiling.',
+          color: const Color(0xFF0284C7),
           onTap: () => _openSurvey('DETAILED'),
         ),
       ],
-    ],
-  );
-
-  List<Widget> _assessmentActions(AddictionDashboardState state) => [
-    DashboardActionTile(
-      icon: Icons.assignment_turned_in,
-      title: state.initialInProgress
-          ? 'Resume Initial Assessment'
-          : state.initialDone
-          ? 'Retake Initial Assessment'
-          : 'Start Initial Assessment',
-      description: state.initialInProgress
-          ? 'Continue where you left off.'
-          : state.initialDone
-          ? 'Completed • Score: ${state.initialScore ?? 0} pts ${state.detailedUnlocked ? "(Stage 3 Unlocked)" : ""}'
-          : 'Complete this first step in your journey.',
-      color: _primary,
-      onTap: () => _openSurvey('INITIAL'),
-    ),
-    const SizedBox(height: 16),
-    DashboardActionTile(
-      icon: Icons.psychology_outlined,
-      title: state.mentalInProgress
-          ? 'Resume Mental Assessment'
-          : state.mentalDone
-          ? 'Retake Mental Assessment'
-          : 'Start Mental Assessment',
-      description: state.mentalInProgress
-          ? 'Continue where you left off.'
-          : state.mentalDone
-          ? 'Completed • Score: ${state.mentalScore ?? 0} pts'
-          : 'Complete a short mental health check-in.',
-      color: _dark,
-      onTap: () => _openSurvey(state.initialDone ? 'MENTAL' : 'MENTAL_STANDALONE'),
-    ),
-    if (state.detailedUnlocked) ...[
-      const SizedBox(height: 16),
-      DashboardActionTile(
-        icon: Icons.assignment_outlined,
-        title: state.detailedInProgress
-            ? 'Resume Detailed Assessment'
-            : state.detailedDone
-            ? 'Retake Detailed Assessment'
-            : 'Start Detailed Assessment',
-        description: state.detailedInProgress
-            ? 'Continue where you left off.'
-            : state.detailedDone
-            ? 'Completed • Score: ${state.detailedScore ?? 0} pts'
-            : 'Clinical addiction evaluation for deep behavioral profiling.',
-        color: const Color(0xFF0284C7),
-        onTap: () => _openSurvey('DETAILED'),
-      ),
-    ],
-  ];
+    ];
+  }
 
   Widget _progressTab(AddictionDashboardState state) {
     return ResponsiveContent(

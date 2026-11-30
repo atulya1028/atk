@@ -1,4 +1,5 @@
 import 'package:atk/patient/pages/profile_page.dart';
+import 'package:atk/patient/widgets/patient_dashboard.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/home_cubit.dart';
@@ -14,47 +15,6 @@ class HomePage extends StatelessWidget {
   static const _ink = Color(0xFF283D3B);
   static const _muted = Color(0xFF777D7C);
   static const _canvas = Color(0xFFF7F8F9);
-
-  String get _firstName {
-    if (email.trim().isEmpty) return 'Participant';
-    String raw = email.trim();
-    if (raw.contains('@')) raw = raw.split('@').first;
-    final parts = raw.split(RegExp(r'[._+\-\s]'));
-    String candidate = parts.first.replaceAll(RegExp(r'\d'), '');
-    final camelMatch = RegExp(r'^([a-zA-Z]+?)(?=[A-Z])').firstMatch(candidate);
-    if (camelMatch != null && camelMatch.group(1)!.isNotEmpty) {
-      candidate = camelMatch.group(1)!;
-    }
-    final lower = candidate.toLowerCase();
-    const commonSuffixes = [
-      'agrawal',
-      'agarwal',
-      'jaipur',
-      'kumar',
-      'singh',
-      'sharma',
-      'gupta',
-      'patel',
-      'verma',
-      'yadav',
-      'shah',
-      'jain',
-      'mehta',
-      'joshi',
-    ];
-    for (final suffix in commonSuffixes) {
-      if (lower.length > suffix.length && lower.endsWith(suffix)) {
-        final prefix = lower.substring(0, lower.length - suffix.length);
-        if (prefix.length >= 3) {
-          candidate = prefix;
-          break;
-        }
-      }
-    }
-    if (lower.startsWith('atulya')) candidate = 'atulya';
-    if (candidate.isEmpty) return 'Participant';
-    return '${candidate[0].toUpperCase()}${candidate.substring(1).toLowerCase()}';
-  }
 
   Future<void> _logout(BuildContext context) async {
     try {
@@ -105,7 +65,11 @@ class HomePage extends StatelessWidget {
             _dashboard(context, state),
             _progressTab(context, state),
             state.selectedTab == 2
-                ? ProfileScreen(onLogout: () => _logout(context))
+                ? ProfileScreen(
+                    onLogout: () => _logout(context),
+                    onProfileUpdated: () =>
+                        context.read<HomeCubit>().loadSurveyStats(),
+                  )
                 : const SizedBox.shrink(),
           ],
         ),
@@ -147,7 +111,10 @@ class HomePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _Header(
-                    name: _firstName,
+                    name: formatPatientFirstName(
+                      state.name,
+                      fallbackEmail: email,
+                    ),
                     onAssessment: () => _openAssessment(context),
                     onLogout: () => _logout(context),
                     wide: wide,

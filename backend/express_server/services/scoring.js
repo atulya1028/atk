@@ -74,6 +74,141 @@ export const isAnswerValid = (question, value) => {
   return value >= 0 && value < question.options.length;
 };
 
+const LOGIC_RULES = [
+  {
+    pattern: /past substance use\?\s*=\s*yes/i,
+    questionId: "36",
+    expected: "yes",
+  },
+  {
+    pattern: /recently reduced or stopped drinking\s*=\s*yes/i,
+    questionId: "52",
+    expected: "yes",
+  },
+  {
+    pattern: /withdrawal symptoms\s*=\s*yes/i,
+    questionId: "62",
+    expected: "yes",
+  },
+  {
+    pattern: /ever needed medical help\s*=\s*yes/i,
+    questionId: "58",
+    expected: "yes",
+  },
+  {
+    pattern: /past treatment for substance use\?\s*=\s*yes/i,
+    questionId: "37",
+    expected: "yes",
+  },
+];
+
+export const getSelectedOptionLabel = (question, rawAnswer) => {
+  if (!question || rawAnswer == null) return "";
+  if (typeof rawAnswer === "string") return rawAnswer.trim().toLowerCase();
+  if (Number.isInteger(rawAnswer) && question.options?.[rawAnswer]) {
+    return String(question.options[rawAnswer].label || "")
+      .trim()
+      .toLowerCase();
+  }
+  return "";
+};
+
+/**
+ * Evaluates a question's `logic` rule against the current answers map and optional patient context.
+ */
+export const visibleQuestionsForAnswers = (
+  questions,
+  answers = {},
+  context = {},
+) => {
+  if (!Array.isArray(questions) || !questions.length) return [];
+  const byId = new Map(questions.map((q) => [String(q.id), q]));
+  const memo = new Map();
+
+  const isVisible = (question, visiting = new Set()) => {
+    const qid = String(question.id);
+    if (memo.has(qid)) return memo.get(qid);
+    if (visiting.has(qid)) return true;
+
+    const logic = String(question.logic || "").trim();
+    if (!logic || /^always show$/i.test(logic)) {
+      memo.set(qid, true);
+      return true;
+    }
+
+    visiting.add(qid);
+    let visible = true;
+
+    for (const rule of LOGIC_RULES) {
+      if (rule.pattern.test(logic)) {
+        const dep = byId.get(rule.questionId);
+        if (!dep) {
+          visible = false;
+          break;
+        }
+        if (!isVisible(dep, visiting)) {
+          visible = false;
+          break;
+        }
+        const label = getSelectedOptionLabel(
+          dep,
+          answers[dep.id] ?? answers[String(dep.id)],
+        );
+        if (label !== rule.expected) {
+          visible = false;
+          break;
+        }
+      }
+    }
+
+    if (visible && /gender\s*=\s*female/i.test(logic)) {
+      const genderQuestion = byId.get("2");
+      if (genderQuestion) {
+        const label = getSelectedOptionLabel(
+          genderQuestion,
+          answers[genderQuestion.id] ?? answers[String(genderQuestion.id)],
+        );
+        visible = label === "female";
+      } else if (context.gender) {
+        visible = String(context.gender).trim().toLowerCase() === "female";
+      }
+    }
+
+    visiting.delete(qid);
+    memo.set(qid, visible);
+    return visible;
+  };
+
+  return questions.filter((question) => isVisible(question));
+};
+
+export const pruneHiddenAnswers = (questions, answers = {}, context = {}) => {
+  const visibleIds = new Set(
+    visibleQuestionsForAnswers(questions, answers, context).map((q) =>
+      String(q.id),
+    ),
+  );
+  const pruned = {};
+  for (const [key, value] of Object.entries(answers || {})) {
+    if (visibleIds.has(String(key))) {
+      pruned[key] = value;
+    }
+  }
+  return pruned;
+};
+
+export const hasSubstanceUseAnswer = (questions, answers = {}) => {
+  const q36 = (questions || []).find((q) => String(q.id) === "36");
+  const raw = answers?.["36"] ?? answers?.[36];
+  if (raw == null) return null;
+  if (q36) {
+    const label = getSelectedOptionLabel(q36, raw);
+    if (label === "yes") return true;
+    if (label === "no") return false;
+  }
+  return raw === 0 ? true : raw === 1 ? false : null;
+};
+
 const SEVERE_YES_KEYWORDS = [
   "harming yourself",
   "ending your life",

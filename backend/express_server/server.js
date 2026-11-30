@@ -22,12 +22,15 @@ import {
   hashToken,
 } from "./middleware/auth.js";
 import {
+  hasSubstanceUseAnswer,
   isAnswerValid,
   mentalSurveyTypes,
+  pruneHiddenAnswers,
   publicSurveyQuestions,
   questionsForType,
   surveyScore,
   surveyTypes,
+  visibleQuestionsForAnswers,
 } from "./services/scoring.js";
 
 const app = express();
@@ -617,6 +620,17 @@ const surveyAnswersSchema = z.object({
   answers: z.record(z.string(), z.number().int()),
 });
 
+const getPatientGender = async (userId) => {
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      patient: { select: { gender: true } },
+      profile: { select: { gender: true } },
+    },
+  });
+  return account?.patient?.gender ?? account?.profile?.gender ?? null;
+};
+
 app.get(
   "/v1/surveys/status",
   authenticate,
@@ -632,6 +646,10 @@ app.get(
     const completedInitial = rows
       .filter((row) => row.type === "INITIAL" && row.completedAt)
       .sort((a, b) => b.completedAt - a.completedAt)[0];
+    const initialQuestions = initial ? await questionsForType("INITIAL") : [];
+    const initialAnswers = initial
+      ? restoreInitialAnswers(initial.answers)
+      : null;
     const surveyDays = new Set();
     let completedSurveys = 0;
     let totalAnswers = 0;
@@ -658,6 +676,10 @@ app.get(
             id: initial.id,
             status: initial.completedAt ? "COMPLETED" : "IN_PROGRESS",
             hasCompleted: Boolean(completedInitial),
+            hasSubstanceUse: hasSubstanceUseAnswer(
+              initialQuestions,
+              initialAnswers,
+            ),
             score: initial.score,
             answers: initial.answers,
           }
@@ -749,9 +771,11 @@ app.post(
         .filter((question) => isAnswerValid(question, saved[question.id]))
         .map((question) => [question.id, saved[question.id]]),
     );
+    const patientGender = await getPatientGender(req.user.sub);
     res.json({
       id: submission.id,
       type: submission.type,
+      patientGender,
       answers,
       questions: publicSurveyQuestions(questions),
     });
@@ -785,9 +809,14 @@ app.put(
       return res
         .status(400)
         .json({ error: "Check your survey answers and try again." });
+    const gender = await getPatientGender(req.user.sub);
+    const cleanedAnswers =
+      submission.type === "INITIAL"
+        ? pruneHiddenAnswers(questions, parsed.data.answers, { gender })
+        : parsed.data.answers;
     const result = await prisma.surveySubmission.updateMany({
       where: { id: req.params.id, userId: req.user.sub, completedAt: null },
-      data: { answers: parsed.data.answers },
+      data: { answers: cleanedAnswers },
     });
     if (!result.count)
       return res
@@ -808,28 +837,45 @@ app.post(
       return res
         .status(404)
         .json({ error: "This survey draft was not found." });
+    const questions = await questionsForType(submission.type);
     if (submission.completedAt)
-      return res.json({ score: submission.score, unlockScore: 30 });
+      return res.json({
+        score: submission.score,
+        unlockScore: 30,
+        hasSubstanceUse: hasSubstanceUseAnswer(questions, submission.answers),
+      });
     const answers =
       submission.type === "INITIAL"
         ? restoreInitialAnswers(submission.answers)
         : submission.answers;
-    const questions = await questionsForType(submission.type);
+    const gender = await getPatientGender(req.user.sub);
+    const visibleQuestions =
+      submission.type === "INITIAL"
+        ? visibleQuestionsForAnswers(questions, answers, { gender })
+        : questions;
     if (
-      !questions.length ||
-      questions.some(
+      !visibleQuestions.length ||
+      visibleQuestions.some(
         (question) => !isAnswerValid(question, answers[question.id]),
       )
     )
       return res
         .status(400)
         .json({ error: "Answer every question before finishing." });
-    const score = surveyScore(submission.type, answers, questions);
+    const cleanAnswers =
+      submission.type === "INITIAL"
+        ? pruneHiddenAnswers(questions, answers, { gender })
+        : answers;
+    const score = surveyScore(submission.type, cleanAnswers, visibleQuestions);
     await prisma.surveySubmission.update({
       where: { id: submission.id },
-      data: { score, completedAt: new Date() },
+      data: { answers: cleanAnswers, score, completedAt: new Date() },
     });
-    res.json({ score, unlockScore: 30 });
+    res.json({
+      score,
+      unlockScore: 30,
+      hasSubstanceUse: hasSubstanceUseAnswer(questions, cleanAnswers),
+    });
   }),
 );
 

@@ -47,13 +47,134 @@ class SurveyQuestionCubit extends Cubit<SurveyQuestionState> {
   SurveyQuestionCubit(this.args)
     : super(
         SurveyQuestionState(
-          page: _firstUnanswered(args.questions, args.answers),
-          answers: Map<String, String>.of(args.answers),
+          page: _firstUnanswered(
+            _visibleItemsFor(args, args.answers),
+            args.answers,
+          ),
+          answers: _pruneHiddenAnswers(args, args.answers),
         ),
       );
 
   final SurveyArgs args;
-  List<SurveyItem> get items => args.questions;
+
+  static final _logicDependencies = <({RegExp pattern, String questionId, String expected})>[
+    (
+      pattern: RegExp(r'past substance use\?\s*=\s*yes', caseSensitive: false),
+      questionId: '36',
+      expected: 'yes',
+    ),
+    (
+      pattern: RegExp(
+        r'recently reduced or stopped drinking\s*=\s*yes',
+        caseSensitive: false,
+      ),
+      questionId: '52',
+      expected: 'yes',
+    ),
+    (
+      pattern: RegExp(r'withdrawal symptoms\s*=\s*yes', caseSensitive: false),
+      questionId: '62',
+      expected: 'yes',
+    ),
+    (
+      pattern: RegExp(
+        r'ever needed medical help\s*=\s*yes',
+        caseSensitive: false,
+      ),
+      questionId: '58',
+      expected: 'yes',
+    ),
+    (
+      pattern: RegExp(
+        r'past treatment for substance use\?\s*=\s*yes',
+        caseSensitive: false,
+      ),
+      questionId: '37',
+      expected: 'yes',
+    ),
+  ];
+
+  static final _alwaysShowPattern = RegExp(
+    r'^always show$',
+    caseSensitive: false,
+  );
+  static final _femaleGenderPattern = RegExp(
+    r'gender\s*=\s*female',
+    caseSensitive: false,
+  );
+
+  static List<SurveyItem> _visibleItemsFor(
+    SurveyArgs args,
+    Map<String, String> answers,
+  ) {
+    if (args.type != 'INITIAL') return args.questions;
+    final byId = {for (final q in args.questions) q.id: q};
+    final memo = <String, bool>{};
+
+    bool isVisible(SurveyItem question, Set<String> visiting) {
+      final cached = memo[question.id];
+      if (cached != null) return cached;
+      if (visiting.contains(question.id)) return true;
+
+      final logic = (question.logic ?? '').trim();
+      if (logic.isEmpty || _alwaysShowPattern.hasMatch(logic)) {
+        memo[question.id] = true;
+        return true;
+      }
+
+      visiting.add(question.id);
+      var visible = true;
+
+      for (final depRule in _logicDependencies) {
+        if (depRule.pattern.hasMatch(logic)) {
+          final dep = byId[depRule.questionId];
+          if (dep == null || !isVisible(dep, visiting)) {
+            visible = false;
+            break;
+          }
+          final answer = (answers[dep.id] ?? '').trim().toLowerCase();
+          if (answer != depRule.expected) {
+            visible = false;
+            break;
+          }
+        }
+      }
+
+      if (visible && _femaleGenderPattern.hasMatch(logic)) {
+        final genderQuestion = byId['2'];
+        if (genderQuestion != null) {
+          visible = (answers[genderQuestion.id] ?? '').trim().toLowerCase() ==
+              'female';
+        } else if (args.patientGender != null &&
+            args.patientGender!.trim().isNotEmpty) {
+          visible = args.patientGender!.trim().toLowerCase() == 'female';
+        }
+      }
+
+      visiting.remove(question.id);
+      memo[question.id] = visible;
+      return visible;
+    }
+
+    return args.questions
+        .where((question) => isVisible(question, <String>{}))
+        .toList();
+  }
+
+  static Map<String, String> _pruneHiddenAnswers(
+    SurveyArgs args,
+    Map<String, String> answers,
+  ) {
+    final visibleIds = _visibleItemsFor(args, answers)
+        .map((question) => question.id)
+        .toSet();
+    return {
+      for (final entry in answers.entries)
+        if (visibleIds.contains(entry.key)) entry.key: entry.value,
+    };
+  }
+
+  List<SurveyItem> get items => _visibleItemsFor(args, state.answers);
   int get totalPages => items.length;
   int get answeredCount =>
       items.where((item) => state.answers.containsKey(item.id)).length;
@@ -85,10 +206,12 @@ class SurveyQuestionCubit extends Cubit<SurveyQuestionState> {
   }
 
   Future<void> answer(SurveyItem item, String value) async {
+    final currentItems = items;
     if (state.busy ||
         state.completed ||
         state.page < 0 ||
-        items[state.page].id != item.id) {
+        state.page >= currentItems.length ||
+        currentItems[state.page].id != item.id) {
       return;
     }
     final answerValue = item.kind == AnswerKind.number
@@ -105,9 +228,11 @@ class SurveyQuestionCubit extends Cubit<SurveyQuestionState> {
     emit(state.copyWith(busy: true, clearError: true, clearNumberError: true));
     final updatedAnswers = Map<String, String>.of(state.answers)
       ..[item.id] = value;
+    final nextVisible = _visibleItemsFor(args, updatedAnswers);
+    final prunedAnswers = _pruneHiddenAnswers(args, updatedAnswers);
     final apiAnswers = <String, int>{};
-    for (final question in items) {
-      final answer = updatedAnswers[question.id];
+    for (final question in nextVisible) {
+      final answer = prunedAnswers[question.id];
       if (answer != null) {
         apiAnswers[question.id] = question.kind == AnswerKind.number
             ? int.parse(answer)
@@ -118,10 +243,10 @@ class SurveyQuestionCubit extends Cubit<SurveyQuestionState> {
     try {
       await ApiClient.saveSurveyAnswers(args.id, apiAnswers);
       if (isClosed) return;
-      final nextPage = _firstUnanswered(items, updatedAnswers);
+      final nextPage = _firstUnanswered(nextVisible, prunedAnswers);
       emit(
         state.copyWith(
-          answers: updatedAnswers,
+          answers: prunedAnswers,
           busy: nextPage == -1,
           page: nextPage,
         ),

@@ -6,12 +6,14 @@ class SurveyArgs {
     required this.type,
     required this.questions,
     this.answers = const {},
+    this.patientGender,
   });
 
   final String id;
   final String type;
   final List<SurveyItem> questions;
   final Map<String, String> answers;
+  final String? patientGender;
 
   factory SurveyArgs.fromJson(Map<String, dynamic> json) {
     final rawQuestions = json['questions'];
@@ -50,6 +52,10 @@ class SurveyArgs {
         max: raw['max'] as int?,
         concern: raw['concern'] as String?,
         section: raw['section'] is String ? raw['section'] as String : null,
+        sectionSlug: raw['sectionSlug'] is String
+            ? raw['sectionSlug'] as String
+            : null,
+        logic: raw['logic'] is String ? raw['logic'] as String : null,
       );
     }).toList();
 
@@ -90,6 +96,9 @@ class SurveyArgs {
       type: type,
       questions: questions,
       answers: answers,
+      patientGender: json['patientGender'] is String
+          ? json['patientGender'] as String
+          : null,
     );
   }
 }
