@@ -118,8 +118,11 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
       tab: state.tab,
       onTabSelected: context.read<AddictionDashboardCubit>().selectTab,
       color: _primary,
+      name: state.name,
       title: 'Addiction Assessment',
       onLogout: _logout,
+      onProfileUpdated: () =>
+          context.read<AddictionDashboardCubit>().loadSurveyStatus(),
       home: _homeTab(state),
       progress: _progressTab(state),
       account: state.tab == 2

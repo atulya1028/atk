@@ -57,17 +57,27 @@ class HomePage extends StatelessWidget {
 
   Widget _buildHome(BuildContext context, HomeState state) {
     final isWide = MediaQuery.sizeOf(context).width >= kPatientWideBreakpoint;
+    final firstName = formatPatientFirstName(state.name, fallbackEmail: email);
     return Scaffold(
       backgroundColor: HomePage._canvas,
       appBar: isWide
           ? null
           : PatientMobileAppBar(
-              title: 'Novtek ATK',
+              firstName: firstName,
+              color: HomePage._teal,
+              onLogout: () => _logout(context),
+            ),
+      drawer: isWide
+          ? null
+          : PatientMobileDrawer(
+              firstName: firstName,
+              subtitle: 'Clinical Assessment',
               tab: state.selectedTab,
               onTabSelected: context.read<HomeCubit>().selectTab,
               color: HomePage._teal,
               onLogout: () => _logout(context),
-              showBrandLeading: true,
+              onProfileUpdated: () =>
+                  context.read<HomeCubit>().loadSurveyStats(),
             ),
       body: SafeArea(
         child: IndexedStack(

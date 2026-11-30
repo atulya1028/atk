@@ -148,29 +148,17 @@ class PatientMobileAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   const PatientMobileAppBar({
     super.key,
-    required this.title,
-    required this.tab,
-    required this.onTabSelected,
+    required this.firstName,
     required this.color,
     required this.onLogout,
-    this.showBrandLeading = false,
   });
 
-  final String title;
-  final int tab;
-  final ValueChanged<int> onTabSelected;
+  final String firstName;
   final Color color;
   final VoidCallback onLogout;
-  final bool showBrandLeading;
-
-  static const _tabs = [
-    (icon: Icons.home_rounded, label: 'Home'),
-    (icon: Icons.list_alt_rounded, label: 'View Progress'),
-    (icon: Icons.account_box_rounded, label: 'Account'),
-  ];
 
   @override
-  Size get preferredSize => const Size.fromHeight(104);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -181,16 +169,26 @@ class PatientMobileAppBar extends StatelessWidget
       elevation: 0,
       scrolledUnderElevation: 1,
       centerTitle: false,
-      leading: canPop
-          ? const BackButton(color: Color(0xFF283D3B))
-          : showBrandLeading
-          ? const Padding(
-              padding: EdgeInsets.all(10),
-              child: NovtekLogoIcon(size: 28),
-            )
-          : null,
+      leadingWidth: canPop ? 96 : null,
+      leading: Builder(
+        builder: (ctx) {
+          final menuButton = IconButton(
+            icon: const Icon(Icons.menu_rounded),
+            tooltip: 'Open navigation menu',
+            onPressed: () => Scaffold.of(ctx).openDrawer(),
+          );
+          if (!canPop) return menuButton;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const BackButton(color: Color(0xFF283D3B)),
+              menuButton,
+            ],
+          );
+        },
+      ),
       title: Text(
-        title,
+        'Welcome, $firstName',
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           color: Color(0xFF283D3B),
@@ -205,62 +203,168 @@ class PatientMobileAppBar extends StatelessWidget
           icon: const Icon(Icons.logout_rounded, color: Color(0xFFE34F4F)),
         ),
       ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(48),
-        child: Container(
-          decoration: const BoxDecoration(
-            border: Border(
-              top: BorderSide(color: Color(0xFFEAEFEF)),
-              bottom: BorderSide(color: Color(0xFFE2E8F0)),
-            ),
-          ),
-          height: 48,
-          child: Row(
-            children: [
-              for (var i = 0; i < _tabs.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onTabSelected(i),
-                    child: Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: tab == i ? color : Colors.transparent,
-                            width: 2.5,
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+      ),
+    );
+  }
+}
+
+class PatientMobileDrawer extends StatelessWidget {
+  const PatientMobileDrawer({
+    super.key,
+    required this.firstName,
+    required this.subtitle,
+    required this.tab,
+    required this.onTabSelected,
+    required this.color,
+    required this.onLogout,
+    this.onProfileUpdated,
+  });
+
+  final String firstName;
+  final String subtitle;
+  final int tab;
+  final ValueChanged<int> onTabSelected;
+  final Color color;
+  final VoidCallback onLogout;
+  final VoidCallback? onProfileUpdated;
+
+  static const _tabs = [
+    (icon: Icons.home_rounded, label: 'Home'),
+    (icon: Icons.list_alt_rounded, label: 'View Progress'),
+    (icon: Icons.account_box_rounded, label: 'Account'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final drawerWidth = (screenWidth * 0.78).clamp(240.0, 304.0);
+    final initial = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'P';
+
+    return Drawer(
+      width: drawerWidth,
+      backgroundColor: Colors.white,
+      child: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+              decoration: BoxDecoration(
+                color: color,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 24,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          initial,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _tabs[i].icon,
-                              size: 17,
-                              color: tab == i ? color : Colors.grey.shade600,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              _tabs[i].label,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: tab == i
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: tab == i ? color : Colors.grey.shade700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      const SizedBox(width: 12),
+                      const NovtekLogoIcon(size: 32),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Welcome, $firstName',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xE6FFFFFF),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < _tabs.length; i++)
+              ListTile(
+                selected: tab == i,
+                selectedTileColor: color.withValues(alpha: 0.08),
+                leading: Icon(
+                  _tabs[i].icon,
+                  color: tab == i ? color : const Color(0xFF475569),
                 ),
-            ],
-          ),
+                title: Text(
+                  _tabs[i].label,
+                  style: TextStyle(
+                    color: tab == i ? color : const Color(0xFF1E293B),
+                    fontWeight: tab == i ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  onTabSelected(i);
+                },
+              ),
+            const Divider(height: 24),
+            ListTile(
+              leading: Icon(Icons.swap_horiz_rounded, color: color),
+              title: const Text('Switch Path'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, '/path_selection');
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.person_outline_rounded, color: color),
+              title: const Text('Edit Profile'),
+              onTap: () async {
+                final navigator = Navigator.of(context);
+                navigator.pop();
+                final saved = await navigator.push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => const ProfileSetupPage(isEditing: true),
+                  ),
+                );
+                if (saved == true) {
+                  onProfileUpdated?.call();
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.logout_rounded,
+                color: Color(0xFFE34F4F),
+              ),
+              title: const Text(
+                'Log out',
+                style: TextStyle(
+                  color: Color(0xFFE34F4F),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                onLogout();
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -277,7 +381,9 @@ class PatientDashboard extends StatelessWidget {
     required this.progress,
     required this.account,
     required this.onLogout,
+    this.name,
     this.title = 'Novtek ATK',
+    this.onProfileUpdated,
   });
 
   final int tab;
@@ -287,21 +393,33 @@ class PatientDashboard extends StatelessWidget {
   final Widget progress;
   final Widget account;
   final VoidCallback onLogout;
+  final String? name;
   final String title;
+  final VoidCallback? onProfileUpdated;
 
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= kPatientWideBreakpoint;
+    final firstName = formatPatientFirstName(name);
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       appBar: isWide
           ? null
           : PatientMobileAppBar(
-              title: title,
+              firstName: firstName,
+              color: color,
+              onLogout: onLogout,
+            ),
+      drawer: isWide
+          ? null
+          : PatientMobileDrawer(
+              firstName: firstName,
+              subtitle: title,
               tab: tab,
               onTabSelected: onTabSelected,
               color: color,
               onLogout: onLogout,
+              onProfileUpdated: onProfileUpdated,
             ),
       body: SafeArea(
         child: IndexedStack(index: tab, children: [home, progress, account]),

@@ -90,7 +90,8 @@ class AddictionDashboardState {
 }
 
 class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
-  AddictionDashboardCubit() : super(const AddictionDashboardState());
+  AddictionDashboardCubit()
+    : super(AddictionDashboardState(name: ApiClient.cachedDisplayName));
 
   void selectTab(int index) => emit(state.copyWith(tab: index));
   void setOpeningSurvey(bool opening) =>

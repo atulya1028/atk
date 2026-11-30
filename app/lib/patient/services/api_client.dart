@@ -12,6 +12,9 @@ class ApiClient {
 
   static const _configuredBaseUrl = String.fromEnvironment('ATK_API_URL');
   static String? _customBaseUrl;
+  static String? _cachedDisplayName;
+
+  static String? get cachedDisplayName => _cachedDisplayName;
 
   static String get baseUrl => _baseUrl;
 
@@ -157,7 +160,12 @@ class ApiClient {
       await AppStorage.delete(key: 'atk_refresh_token');
     }
     await AppStorage.write(key: 'atk_access_token', value: accessToken);
+    _cachedDisplayName = email.trim();
     final user = result['user'] as Map<String, dynamic>?;
+    final fullName = user?['fullName'] as String?;
+    if (fullName != null && fullName.trim().isNotEmpty) {
+      _cachedDisplayName = fullName.trim();
+    }
     return (result['isProfileComplete'] ?? user?['isProfileComplete']) as bool? ??
         false;
   }
@@ -186,8 +194,19 @@ class ApiClient {
     }
   }
 
-  static Future<Map<String, dynamic>> getAccountProfile() =>
-      _request('/user/profile', method: 'GET', authenticated: true);
+  static Future<Map<String, dynamic>> getAccountProfile() async {
+    final data = await _request('/user/profile', method: 'GET', authenticated: true);
+    final profile = data['profile'] as Map<String, dynamic>?;
+    final fullName = profile?['fullName'] as String?;
+    final email = data['email'] as String?;
+    final resolved = (fullName != null && fullName.trim().isNotEmpty)
+        ? fullName.trim()
+        : (email != null && email.trim().isNotEmpty ? email.trim() : null);
+    if (resolved != null) {
+      _cachedDisplayName = resolved;
+    }
+    return data;
+  }
 
   static Future<Map<String, dynamic>?> getProfile() async =>
       (await getAccountProfile())['profile'] as Map<String, dynamic>?;
@@ -199,6 +218,10 @@ class ApiClient {
       body: profile,
       authenticated: true,
     );
+    final fullName = profile['fullName'] as String?;
+    if (fullName != null && fullName.trim().isNotEmpty) {
+      _cachedDisplayName = fullName.trim();
+    }
   }
 
   static Future<Map<String, dynamic>> surveyStatus() =>
@@ -256,6 +279,7 @@ class ApiClient {
     } catch (_) {
       // Always clear the local session, even if the API is unavailable.
     } finally {
+      _cachedDisplayName = null;
       await AppStorage.delete(key: 'atk_access_token');
       await AppStorage.delete(key: 'atk_refresh_token');
     }

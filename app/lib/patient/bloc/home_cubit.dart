@@ -49,7 +49,7 @@ class HomeState {
 }
 
 class HomeCubit extends Cubit<HomeState> {
-  HomeCubit() : super(const HomeState());
+  HomeCubit() : super(HomeState(name: ApiClient.cachedDisplayName));
 
   void selectTab(int index) => emit(state.copyWith(selectedTab: index));
   void clearError() => emit(state.copyWith(clearError: true));

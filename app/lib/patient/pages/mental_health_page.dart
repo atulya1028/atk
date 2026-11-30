@@ -59,7 +59,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   int? _score;
   int? _initialScore;
   bool? _initialHasSubstanceUse;
-  String? _name;
+  String? _name = ApiClient.cachedDisplayName;
   int _completedSurveys = 0;
   int _totalAnswers = 0;
   int _daysActive = 0;
@@ -240,8 +240,10 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       tab: _tab,
       onTabSelected: (tab) => setState(() => _tab = tab),
       color: teal,
+      name: state.name,
       title: 'Mental Health',
       onLogout: _logout,
+      onProfileUpdated: _loadName,
       home: PatientDashboardHome(
         name: state.name,
         category: 'Mental Health',

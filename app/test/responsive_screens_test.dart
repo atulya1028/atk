@@ -201,7 +201,11 @@ void main() {
             }
             if (route == '/home' || route == '/addiction') {
               for (final tab in ['View Progress', 'Account']) {
-                await tester.tap(find.text(tab));
+                if (size.width < 760) {
+                  await tester.tap(find.byTooltip('Open navigation menu'));
+                  await tester.pumpAndSettle();
+                }
+                await tester.tap(find.text(tab).last);
                 await tester.pumpAndSettle();
                 expect(tester.takeException(), isNull, reason: '$route $tab');
               }
