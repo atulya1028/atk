@@ -240,6 +240,8 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       tab: _tab,
       onTabSelected: (tab) => setState(() => _tab = tab),
       color: teal,
+      title: 'Mental Health',
+      onLogout: _logout,
       home: PatientDashboardHome(
         name: state.name,
         category: 'Mental Health',
@@ -250,6 +252,8 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         daysLabel: 'Days Active',
         quote: 'One day at a time.',
         onLogout: _logout,
+        onOpenAccount: () => setState(() => _tab = 2),
+        onProfileUpdated: _loadName,
         actions: [
           DashboardActionTile(
             icon: Icons.assignment_turned_in,

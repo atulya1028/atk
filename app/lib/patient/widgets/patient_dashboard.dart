@@ -1,5 +1,271 @@
+import 'package:atk/common/widgets/novtek_brand_widgets.dart';
+import 'package:atk/patient/pages/profile_setup_page.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
+
+const double kPatientWideBreakpoint = 760;
+
+class PatientProfileMenu extends StatelessWidget {
+  const PatientProfileMenu({
+    super.key,
+    required this.firstName,
+    required this.color,
+    required this.onLogout,
+    this.onOpenAccount,
+    this.onProfileUpdated,
+  });
+
+  final String firstName;
+  final Color color;
+  final VoidCallback onLogout;
+  final VoidCallback? onOpenAccount;
+  final VoidCallback? onProfileUpdated;
+
+  Future<void> _openEditProfile(BuildContext context) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const ProfileSetupPage(isEditing: true),
+      ),
+    );
+    if (saved == true) {
+      onProfileUpdated?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'P';
+    return PopupMenuButton<String>(
+      tooltip: 'Profile menu',
+      offset: const Offset(0, 48),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (value) {
+        switch (value) {
+          case 'profile':
+            _openEditProfile(context);
+          case 'account':
+            onOpenAccount?.call();
+          case 'logout':
+            onLogout();
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem<String>(
+          value: 'profile',
+          child: Row(
+            children: [
+              Icon(Icons.person_outline_rounded, size: 19, color: color),
+              const SizedBox(width: 10),
+              const Text('Edit Profile'),
+            ],
+          ),
+        ),
+        if (onOpenAccount != null)
+          PopupMenuItem<String>(
+            value: 'account',
+            child: Row(
+              children: [
+                Icon(Icons.account_circle_outlined, size: 19, color: color),
+                const SizedBox(width: 10),
+                const Text('Account'),
+              ],
+            ),
+          ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'logout',
+          child: Row(
+            children: [
+              Icon(Icons.logout_rounded, size: 19, color: Color(0xFFE34F4F)),
+              SizedBox(width: 10),
+              Text(
+                'Log out',
+                style: TextStyle(
+                  color: Color(0xFFE34F4F),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color(0xFFDCE5E5)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A000000),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 14,
+              backgroundColor: color.withValues(alpha: 0.14),
+              child: Text(
+                initial,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: Text(
+                firstName,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF283D3B),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: Color(0xFF5A6B69),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class PatientMobileAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  const PatientMobileAppBar({
+    super.key,
+    required this.title,
+    required this.tab,
+    required this.onTabSelected,
+    required this.color,
+    required this.onLogout,
+    this.showBrandLeading = false,
+  });
+
+  final String title;
+  final int tab;
+  final ValueChanged<int> onTabSelected;
+  final Color color;
+  final VoidCallback onLogout;
+  final bool showBrandLeading;
+
+  static const _tabs = [
+    (icon: Icons.home_rounded, label: 'Home'),
+    (icon: Icons.list_alt_rounded, label: 'View Progress'),
+    (icon: Icons.account_box_rounded, label: 'Account'),
+  ];
+
+  @override
+  Size get preferredSize => const Size.fromHeight(104);
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = ModalRoute.of(context)?.canPop ?? false;
+    return AppBar(
+      backgroundColor: Colors.white,
+      foregroundColor: const Color(0xFF283D3B),
+      elevation: 0,
+      scrolledUnderElevation: 1,
+      centerTitle: false,
+      leading: canPop
+          ? const BackButton(color: Color(0xFF283D3B))
+          : showBrandLeading
+          ? const Padding(
+              padding: EdgeInsets.all(10),
+              child: NovtekLogoIcon(size: 28),
+            )
+          : null,
+      title: Text(
+        title,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: Color(0xFF283D3B),
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      actions: [
+        IconButton(
+          tooltip: 'Sign out',
+          onPressed: onLogout,
+          icon: const Icon(Icons.logout_rounded, color: Color(0xFFE34F4F)),
+        ),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(48),
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(
+              top: BorderSide(color: Color(0xFFEAEFEF)),
+              bottom: BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+          ),
+          height: 48,
+          child: Row(
+            children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => onTabSelected(i),
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: tab == i ? color : Colors.transparent,
+                            width: 2.5,
+                          ),
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _tabs[i].icon,
+                              size: 17,
+                              color: tab == i ? color : Colors.grey.shade600,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _tabs[i].label,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: tab == i
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: tab == i ? color : Colors.grey.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class PatientDashboard extends StatelessWidget {
   const PatientDashboard({
@@ -10,6 +276,8 @@ class PatientDashboard extends StatelessWidget {
     required this.home,
     required this.progress,
     required this.account,
+    required this.onLogout,
+    this.title = 'Novtek ATK',
   });
 
   final int tab;
@@ -18,35 +286,49 @@ class PatientDashboard extends StatelessWidget {
   final Widget home;
   final Widget progress;
   final Widget account;
+  final VoidCallback onLogout;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= kPatientWideBreakpoint;
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
+      appBar: isWide
+          ? null
+          : PatientMobileAppBar(
+              title: title,
+              tab: tab,
+              onTabSelected: onTabSelected,
+              color: color,
+              onLogout: onLogout,
+            ),
       body: SafeArea(
         child: IndexedStack(index: tab, children: [home, progress, account]),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: tab,
-        onTap: onTabSelected,
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: color,
-        unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.list_alt_rounded),
-            label: 'View Progress',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.account_box_rounded),
-            label: 'Account',
-          ),
-        ],
-      ),
+      bottomNavigationBar: isWide
+          ? BottomNavigationBar(
+              currentIndex: tab,
+              onTap: onTabSelected,
+              type: BottomNavigationBarType.fixed,
+              selectedItemColor: color,
+              unselectedItemColor: Colors.grey,
+              items: const [
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.home_rounded),
+                  label: 'Home',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.list_alt_rounded),
+                  label: 'View Progress',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.account_box_rounded),
+                  label: 'Account',
+                ),
+              ],
+            )
+          : null,
     );
   }
 }
@@ -202,6 +484,8 @@ class PatientDashboardHome extends StatelessWidget {
     required this.onLogout,
     required this.actions,
     this.daysLabel = 'Survey Days',
+    this.onOpenAccount,
+    this.onProfileUpdated,
   });
 
   static const _primary = Color(0xFF197278);
@@ -218,10 +502,13 @@ class PatientDashboardHome extends StatelessWidget {
   final String quote;
   final VoidCallback onLogout;
   final List<Widget> actions;
+  final VoidCallback? onOpenAccount;
+  final VoidCallback? onProfileUpdated;
 
   @override
   Widget build(BuildContext context) {
     final first = formatPatientFirstName(name);
+    final isWide = MediaQuery.sizeOf(context).width >= kPatientWideBreakpoint;
     return ResponsiveContent(
       maxWidth: 1400,
       child: ListView(
@@ -230,7 +517,7 @@ class PatientDashboardHome extends StatelessWidget {
           // ---- header ----
           Row(
             children: [
-              if (ModalRoute.of(context)?.canPop ?? false)
+              if (isWide && (ModalRoute.of(context)?.canPop ?? false))
                 const BackButton(color: _dark),
               const CircleAvatar(
                 radius: 28,
@@ -264,20 +551,14 @@ class PatientDashboardHome extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0x1AF44336),
-                  borderRadius: BorderRadius.circular(10),
+              if (isWide)
+                PatientProfileMenu(
+                  firstName: first,
+                  color: _primary,
+                  onLogout: onLogout,
+                  onOpenAccount: onOpenAccount,
+                  onProfileUpdated: onProfileUpdated,
                 ),
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.logout_rounded,
-                    color: Color(0xFFEF5350),
-                  ),
-                  onPressed: onLogout,
-                  tooltip: 'Log out',
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 28),

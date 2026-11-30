@@ -56,8 +56,19 @@ class HomePage extends StatelessWidget {
   }
 
   Widget _buildHome(BuildContext context, HomeState state) {
+    final isWide = MediaQuery.sizeOf(context).width >= kPatientWideBreakpoint;
     return Scaffold(
       backgroundColor: HomePage._canvas,
+      appBar: isWide
+          ? null
+          : PatientMobileAppBar(
+              title: 'Novtek ATK',
+              tab: state.selectedTab,
+              onTabSelected: context.read<HomeCubit>().selectTab,
+              color: HomePage._teal,
+              onLogout: () => _logout(context),
+              showBrandLeading: true,
+            ),
       body: SafeArea(
         child: IndexedStack(
           index: state.selectedTab,
@@ -74,26 +85,28 @@ class HomePage extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: state.selectedTab,
-        backgroundColor: Colors.white,
-        onDestinationSelected: context.read<HomeCubit>().selectTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined),
-            label: 'View Progress',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_circle_outlined),
-            label: 'Account',
-          ),
-        ],
-      ),
+      bottomNavigationBar: isWide
+          ? NavigationBar(
+              selectedIndex: state.selectedTab,
+              backgroundColor: Colors.white,
+              onDestinationSelected: context.read<HomeCubit>().selectTab,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.fact_check_outlined),
+                  label: 'View Progress',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.account_circle_outlined),
+                  label: 'Account',
+                ),
+              ],
+            )
+          : null,
     );
   }
 
@@ -117,6 +130,10 @@ class HomePage extends StatelessWidget {
                     ),
                     onAssessment: () => _openAssessment(context),
                     onLogout: () => _logout(context),
+                    onOpenAccount: () =>
+                        context.read<HomeCubit>().selectTab(2),
+                    onProfileUpdated: () =>
+                        context.read<HomeCubit>().loadSurveyStats(),
                     wide: wide,
                   ),
                   const SizedBox(height: 34),
@@ -214,12 +231,16 @@ class _Header extends StatelessWidget {
     required this.name,
     required this.onAssessment,
     required this.onLogout,
+    required this.onOpenAccount,
+    required this.onProfileUpdated,
     required this.wide,
   });
 
   final String name;
   final VoidCallback onAssessment;
   final VoidCallback onLogout;
+  final VoidCallback onOpenAccount;
+  final VoidCallback onProfileUpdated;
   final bool wide;
 
   @override
@@ -298,16 +319,14 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        IconButton.filledTonal(
-          tooltip: 'Sign out',
-          onPressed: onLogout,
-          style: IconButton.styleFrom(
-            backgroundColor: const Color(0xFFFFEBEB),
-            foregroundColor: const Color(0xFFE34F4F),
-            fixedSize: const Size(44, 44),
+        if (wide)
+          PatientProfileMenu(
+            firstName: name,
+            color: HomePage._teal,
+            onLogout: onLogout,
+            onOpenAccount: onOpenAccount,
+            onProfileUpdated: onProfileUpdated,
           ),
-          icon: const Icon(Icons.logout_rounded, size: 20),
-        ),
       ],
     );
   }

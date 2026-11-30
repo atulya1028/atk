@@ -118,6 +118,8 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
       tab: state.tab,
       onTabSelected: context.read<AddictionDashboardCubit>().selectTab,
       color: _primary,
+      title: 'Addiction Assessment',
+      onLogout: _logout,
       home: _homeTab(state),
       progress: _progressTab(state),
       account: state.tab == 2
@@ -140,6 +142,9 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
     daysLabel: 'Days Active',
     quote: 'One day at a time.',
     onLogout: _logout,
+    onOpenAccount: () => context.read<AddictionDashboardCubit>().selectTab(2),
+    onProfileUpdated: () =>
+        context.read<AddictionDashboardCubit>().loadSurveyStatus(),
     actions: _assessmentActions(state),
   );
 
