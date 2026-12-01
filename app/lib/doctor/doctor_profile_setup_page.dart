@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../patient/widgets/responsive_content.dart';
 import 'doctor_dashboard_page.dart';
 import 'doctor_service.dart';
 
@@ -211,10 +212,15 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Form(
-            key: _formKey,
-            child: Column(
+          padding: EdgeInsets.symmetric(
+            horizontal: MediaQuery.sizeOf(context).width < 400 ? 16 : 24,
+            vertical: 20,
+          ),
+          child: ResponsiveContent(
+            maxWidth: 680,
+            child: Form(
+              key: _formKey,
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Header banner
@@ -291,12 +297,15 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                             children: [
                               const Icon(Icons.verified, color: Colors.lightGreenAccent, size: 16),
                               const SizedBox(width: 8),
-                              Text(
-                                widget.email ?? "",
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                              Flexible(
+                                child: Text(
+                                  widget.email ?? "",
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
@@ -438,7 +447,10 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                 const SizedBox(height: 24),
 
                 // Multiple Service Pincodes Section
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     const Text(
                       'Service Pincodes / Coverage *',
@@ -448,7 +460,6 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                         color: _secondaryColor,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
@@ -612,11 +623,14 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                       : const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              'Complete Doctor Registration',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: Text(
+                                'Complete Doctor Registration',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             SizedBox(width: 8),
@@ -626,6 +640,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                 ),
                 const SizedBox(height: 24),
               ],
+            ),
             ),
           ),
         ),

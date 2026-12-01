@@ -227,22 +227,28 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Text(
-                            'Service Pincodes / Coverage',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${editPincodes.length} added',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: _primaryColor,
-                              fontWeight: FontWeight.bold,
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text(
+                              'Service Pincodes / Coverage',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                             ),
-                          ),
-                        ],
+                            Text(
+                              '${editPincodes.length} added',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _primaryColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -772,11 +778,14 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                               size: 16,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              phone,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                fontSize: 13,
+                            Flexible(
+                              child: Text(
+                                phone,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                           ],
@@ -1241,12 +1250,15 @@ class _InfoBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: effectiveColor),
           const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: effectiveColor,
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: effectiveColor,
+              ),
             ),
           ),
         ],

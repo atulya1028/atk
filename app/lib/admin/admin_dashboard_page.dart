@@ -406,20 +406,30 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           children: [
                             const Text('Container & System Telemetry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                             const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Memory Heap: ${memory['heapUsedMB'] ?? 48} MB / ${memory['heapTotalMB'] ?? 92} MB', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                Text('Uptime: $uptimeHrs hrs', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                              ],
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                alignment: WrapAlignment.spaceBetween,
+                                children: [
+                                  Text('Memory Heap: ${memory['heapUsedMB'] ?? 48} MB / ${memory['heapTotalMB'] ?? 92} MB', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  Text('Uptime: $uptimeHrs hrs', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Node Engine: ${_diagnosticsData['nodeVersion'] ?? 'v20.x'}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                Text('Security: TLS 1.3 / Encrypted', style: const TextStyle(fontSize: 12, color: _emerald600, fontWeight: FontWeight.bold)),
-                              ],
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                alignment: WrapAlignment.spaceBetween,
+                                children: [
+                                  Text('Node Engine: ${_diagnosticsData['nodeVersion'] ?? 'v20.x'}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  const Text('Security: TLS 1.3 / Encrypted', style: TextStyle(fontSize: 12, color: _emerald600, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -427,15 +437,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       const SizedBox(height: 12),
 
                       // Totals
-                      Row(
+                      _responsiveKpiGrid(
+                        wideCols: 4,
+                        wideBreakpoint: 420,
+                        mainAxisExtent: 68,
                         children: [
-                          Expanded(child: _buildMiniCounter('Total Users', '${counts['users'] ?? _patients.length}')),
-                          const SizedBox(width: 8),
-                          Expanded(child: _buildMiniCounter('Submissions', '${counts['submissions'] ?? _submissions.length}')),
-                          const SizedBox(width: 8),
-                          Expanded(child: _buildMiniCounter('Audit Events', '${counts['logs'] ?? _logs.length}')),
-                          const SizedBox(width: 8),
-                          Expanded(child: _buildMiniCounter('Survey Qs', '${counts['questions'] ?? 69}')),
+                          _buildMiniCounter('Total Users', '${counts['users'] ?? _patients.length}'),
+                          _buildMiniCounter('Submissions', '${counts['submissions'] ?? _submissions.length}'),
+                          _buildMiniCounter('Audit Events', '${counts['logs'] ?? _logs.length}'),
+                          _buildMiniCounter('Survey Qs', '${counts['questions'] ?? 69}'),
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -878,194 +888,218 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final collapsed = !isDrawer && _isDrawerCollapsed;
     final isShort = MediaQuery.sizeOf(context).height < 480;
 
+    final headerWidget = Container(
+      height: isShort ? 54 : 64,
+      padding: EdgeInsets.symmetric(horizontal: collapsed ? 8 : 14),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
+      child: Row(
+        mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+        children: [
+          if (!collapsed)
+            const Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: NovtekBrandLockup(iconSize: 32, subtitle: 'CLINICAL ADMIN'),
+              ),
+            )
+          else
+            const NovtekLogoIcon(size: 22),
+          IconButton(
+            style: collapsed
+                ? IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(24, 24),
+                    padding: EdgeInsets.zero,
+                  )
+                : null,
+            icon: Icon(
+              isDrawer
+                  ? Icons.close_rounded
+                  : (collapsed ? Icons.chevron_right_rounded : Icons.chevron_left_rounded),
+              size: 18,
+              color: Colors.grey,
+            ),
+            onPressed: isDrawer
+                ? () => Navigator.of(context).pop()
+                : () => setState(() => _isDrawerCollapsed = !_isDrawerCollapsed),
+            tooltip: isDrawer
+                ? 'Close menu'
+                : (collapsed ? 'Expand sidebar' : 'Collapse sidebar'),
+          ),
+        ],
+      ),
+    );
+
+    final navItems = <Widget>[
+      _buildSidebarSection('CLINICAL OPERATIONS', collapsed: collapsed),
+      _buildSidebarNavTile(
+        label: 'Dashboard',
+        icon: Icons.dashboard_outlined,
+        isSelected: _currentTab == 0,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        onSelect: () => setState(() => _currentTab = 0),
+      ),
+      _buildSidebarNavTile(
+        label: 'Submissions (${state.submissionCount})',
+        icon: Icons.assignment_outlined,
+        isSelected: _currentTab == 1,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        onSelect: () => setState(() => _currentTab = 1),
+      ),
+      _buildSidebarNavTile(
+        label: 'Doctors (${state.doctorCount})',
+        icon: Icons.medical_services_outlined,
+        isSelected: _currentTab == 2,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        onSelect: () => setState(() => _currentTab = 2),
+      ),
+
+      SizedBox(height: isShort ? 8 : 14),
+      _buildSidebarSection('POPULATION HEALTH', collapsed: collapsed),
+      _buildSidebarNavTile(
+        label: 'Participants (${state.patientCount})',
+        icon: Icons.people_outline,
+        isSelected: _currentTab == 3,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        onSelect: () => setState(() => _currentTab = 3),
+      ),
+      _buildSidebarNavTile(
+        label: 'Analytics & Trends',
+        icon: Icons.trending_up_rounded,
+        isSelected: _currentTab == 4,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        onSelect: () => setState(() => _currentTab = 4),
+      ),
+
+      SizedBox(height: isShort ? 8 : 14),
+      _buildSidebarSection('SYSTEM & GOVERNANCE', collapsed: collapsed),
+      _buildSidebarNavTile(
+        label: 'Survey Editor',
+        icon: Icons.quiz_outlined,
+        isSelected: _currentTab == 5,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        onSelect: () => setState(() => _currentTab = 5),
+      ),
+      _buildSidebarNavTile(
+        label: 'Audit Logs (${state.logCount})',
+        icon: Icons.history_edu_outlined,
+        isSelected: _currentTab == 6,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        onSelect: () => setState(() => _currentTab = 6),
+      ),
+
+      SizedBox(height: isShort ? 8 : 14),
+      _buildSidebarSection('CLOUD INFRASTRUCTURE', collapsed: collapsed),
+      _buildSidebarNavTile(
+        label: 'AWS & Cloud Health',
+        icon: Icons.cloud_queue_rounded,
+        iconColor: _indigo600,
+        isSelected: false,
+        collapsed: collapsed,
+        isDrawer: isDrawer,
+        badge: 'Live',
+        badgeColor: _emerald50,
+        badgeTextColor: _emerald600,
+        onSelect: _openAwsDiagnosticsModal,
+      ),
+    ];
+
+    final footerWidget = Container(
+      padding: EdgeInsets.all(isShort ? 8 : 12),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
+      child: collapsed
+          ? Tooltip(
+              message: state.profile['fullName'] as String? ?? 'Novtek Admin',
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
+                alignment: Alignment.center,
+                child: const Text('SA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
+              ),
+            )
+          : Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
+                  alignment: Alignment.center,
+                  child: const Text('SA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        state.profile['fullName'] as String? ?? 'Novtek Admin',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _adminPrimary),
+                      ),
+                      Text(
+                        state.profile['email'] as String? ?? 'Super Admin',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 9, color: _emerald600),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+
     return Container(
       width: isDrawer ? double.infinity : (collapsed ? 76 : 248),
       decoration: BoxDecoration(
         color: Colors.white,
         border: isDrawer ? null : Border(right: BorderSide(color: Colors.grey.shade200)),
       ),
-      child: Column(
-        children: [
-          // Branding Header
-          Container(
-            height: isShort ? 54 : 64,
-            padding: EdgeInsets.symmetric(horizontal: collapsed ? 8 : 14),
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
-            child: Row(
-              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
-              children: [
-                if (!collapsed)
-                  const Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: NovtekBrandLockup(iconSize: 32, subtitle: 'CLINICAL ADMIN'),
+      child: isShort
+          ? SingleChildScrollView(
+              primary: false,
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  headerWidget,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: navItems,
                     ),
-                  )
-                else
-                  const NovtekLogoIcon(size: 22),
-                IconButton(
-                  style: collapsed
-                      ? IconButton.styleFrom(
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          minimumSize: const Size(24, 24),
-                          padding: EdgeInsets.zero,
-                        )
-                      : null,
-                  icon: Icon(
-                    isDrawer
-                        ? Icons.close_rounded
-                        : (collapsed ? Icons.chevron_right_rounded : Icons.chevron_left_rounded),
-                    size: 18,
-                    color: Colors.grey,
                   ),
-                  onPressed: isDrawer
-                      ? () => Navigator.of(context).pop()
-                      : () => setState(() => _isDrawerCollapsed = !_isDrawerCollapsed),
-                  tooltip: isDrawer
-                      ? 'Close menu'
-                      : (collapsed ? 'Expand sidebar' : 'Collapse sidebar'),
+                  footerWidget,
+                ],
+              ),
+            )
+          : Column(
+              children: [
+                headerWidget,
+                Expanded(
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: navItems,
+                    ),
+                  ),
                 ),
+                footerWidget,
               ],
             ),
-          ),
-
-          // Navigation Links
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.symmetric(vertical: isShort ? 8 : 12, horizontal: 8),
-              children: [
-                _buildSidebarSection('CLINICAL OPERATIONS', collapsed: collapsed),
-                _buildSidebarNavTile(
-                  label: 'Dashboard',
-                  icon: Icons.dashboard_outlined,
-                  isSelected: _currentTab == 0,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  onSelect: () => setState(() => _currentTab = 0),
-                ),
-                _buildSidebarNavTile(
-                  label: 'Submissions (${state.submissionCount})',
-                  icon: Icons.assignment_outlined,
-                  isSelected: _currentTab == 1,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  onSelect: () => setState(() => _currentTab = 1),
-                ),
-                _buildSidebarNavTile(
-                  label: 'Doctors (${state.doctorCount})',
-                  icon: Icons.medical_services_outlined,
-                  isSelected: _currentTab == 2,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  onSelect: () => setState(() => _currentTab = 2),
-                ),
-
-                SizedBox(height: isShort ? 8 : 14),
-                _buildSidebarSection('POPULATION HEALTH', collapsed: collapsed),
-                _buildSidebarNavTile(
-                  label: 'Participants (${state.patientCount})',
-                  icon: Icons.people_outline,
-                  isSelected: _currentTab == 3,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  onSelect: () => setState(() => _currentTab = 3),
-                ),
-                _buildSidebarNavTile(
-                  label: 'Analytics & Trends',
-                  icon: Icons.trending_up_rounded,
-                  isSelected: _currentTab == 4,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  onSelect: () => setState(() => _currentTab = 4),
-                ),
-
-                SizedBox(height: isShort ? 8 : 14),
-                _buildSidebarSection('SYSTEM & GOVERNANCE', collapsed: collapsed),
-                _buildSidebarNavTile(
-                  label: 'Survey Editor',
-                  icon: Icons.quiz_outlined,
-                  isSelected: _currentTab == 5,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  onSelect: () => setState(() => _currentTab = 5),
-                ),
-                _buildSidebarNavTile(
-                  label: 'Audit Logs (${state.logCount})',
-                  icon: Icons.history_edu_outlined,
-                  isSelected: _currentTab == 6,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  onSelect: () => setState(() => _currentTab = 6),
-                ),
-
-                SizedBox(height: isShort ? 8 : 14),
-                _buildSidebarSection('CLOUD INFRASTRUCTURE', collapsed: collapsed),
-                _buildSidebarNavTile(
-                  label: 'AWS & Cloud Health',
-                  icon: Icons.cloud_queue_rounded,
-                  iconColor: _indigo600,
-                  isSelected: false,
-                  collapsed: collapsed,
-                  isDrawer: isDrawer,
-                  badge: 'Live',
-                  badgeColor: _emerald50,
-                  badgeTextColor: _emerald600,
-                  onSelect: _openAwsDiagnosticsModal,
-                ),
-              ],
-            ),
-          ),
-
-          // Footer Profile Card
-          Container(
-            padding: EdgeInsets.all(isShort ? 8 : 12),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
-            child: collapsed
-                ? Tooltip(
-                    message: state.profile['fullName'] as String? ?? 'Novtek Admin',
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
-                      alignment: Alignment.center,
-                      child: const Text('SA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
-                    ),
-                  )
-                : Row(
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
-                        alignment: Alignment.center,
-                        child: const Text('SA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              state.profile['fullName'] as String? ?? 'Novtek Admin',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _adminPrimary),
-                            ),
-                            Text(
-                              state.profile['email'] as String? ?? 'Super Admin',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 9, color: _emerald600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1259,11 +1293,23 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     double wideBreakpoint = 900,
     double mainAxisExtent = 114,
   }) {
+    final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
     return LayoutBuilder(
       builder: (context, constraints) {
         final cols = constraints.maxWidth >= wideBreakpoint
             ? wideCols
             : (constraints.maxWidth >= 480 ? 2 : 1);
+        if (cols == 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                children[i],
+              ],
+            ],
+          );
+        }
         return GridView.builder(
           itemCount: children.length,
           shrinkWrap: true,
@@ -1272,7 +1318,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             crossAxisCount: cols,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            mainAxisExtent: mainAxisExtent,
+            mainAxisExtent: mainAxisExtent * textScale,
           ),
           itemBuilder: (_, index) => children[index],
         );
@@ -1411,29 +1457,52 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        children: [
-                          Container(
+                      child: LayoutBuilder(
+                        builder: (_, constraints) {
+                          final badgeIcon = Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(color: isCritical ? _rose50 : Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
                             child: Icon(isCritical ? Icons.warning_rounded : Icons.assignment_outlined, size: 16, color: isCritical ? _rose600 : Colors.grey.shade700),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(sub['patientName'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
-                                Text('${sub['email'] ?? ''} • Stage: ${sub['type'] ?? 'INITIAL'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                              ],
-                            ),
-                          ),
-                          Container(
+                          );
+                          final detailsCol = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(sub['patientName'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
+                              Text('${sub['email'] ?? ''} • Stage: ${sub['type'] ?? 'INITIAL'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                            ],
+                          );
+                          final scorePill = Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(color: isCritical ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
                             child: Text('Score: $score ${isCritical ? '(CRITICAL)' : ''}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isCritical ? _rose600 : _emerald600)),
-                          ),
-                        ],
+                          );
+
+                          if (constraints.maxWidth < 460) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    badgeIcon,
+                                    const SizedBox(width: 12),
+                                    Expanded(child: detailsCol),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                scorePill,
+                              ],
+                            );
+                          }
+
+                          return Row(
+                            children: [
+                              badgeIcon,
+                              const SizedBox(width: 12),
+                              Expanded(child: detailsCol),
+                              scorePill,
+                            ],
+                          );
+                        },
                       ),
                     );
                   },
@@ -1980,11 +2049,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         _responsiveSectionHeader(
           title: 'CLINICIANS & DOCTORS',
           subtitle: 'MANAGE REGISTERED CLINICAL PRACTITIONERS & GEOGRAPHIC COVERAGE PINCODES',
-          trailing: FilledButton.icon(
+          trailing: FilledButton(
             onPressed: () => _openAddDoctorDialog(),
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Add Clinician'),
             style: FilledButton.styleFrom(backgroundColor: _indigo600),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.add, size: 16),
+                SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Add Clinician',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -2180,22 +2260,26 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           child: const Icon(Icons.people_alt_outlined, size: 16, color: Color(0xFF64748B)),
                         ),
                         const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '$assignedCount Patients',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: _adminPrimary,
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$assignedCount Patients',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: _adminPrimary,
+                                ),
                               ),
-                            ),
-                            const Text(
-                              'In Coverage Area',
-                              style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
-                            ),
-                          ],
+                              const Text(
+                                'In Coverage Area',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     );
@@ -2616,111 +2700,115 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         const SizedBox(height: 28),
 
                         // Dialog Action Buttons
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF64748B),
-                                side: const BorderSide(color: Color(0xFFCBD5E1)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                              ),
-                              onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
-                              child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                            ),
-                            const SizedBox(width: 12),
-                            Container(
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [_indigo600, Color(0xFF4338CA)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: _indigo600.withValues(alpha: 0.35),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  foregroundColor: Colors.white,
-                                  shadowColor: Colors.transparent,
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.end,
+                            children: [
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF64748B),
+                                  side: const BorderSide(color: Color(0xFFCBD5E1)),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                                 ),
-                                onPressed: isSubmitting
-                                    ? null
-                                    : () async {
-                                        final fullName = nameCtrl.text.trim();
-                                        final email = emailCtrl.text.trim().toLowerCase();
-                                        if (fullName.length < 2) {
-                                          setDialogState(() => dialogError = 'Please enter a valid full name (at least 2 characters).');
-                                          return;
-                                        }
-                                        if (doctor == null && (!email.contains('@') || !email.contains('.'))) {
-                                          setDialogState(() => dialogError = 'Please enter a valid email address.');
-                                          return;
-                                        }
-
-                                        setDialogState(() {
-                                          isSubmitting = true;
-                                          dialogError = null;
-                                        });
-
-                                        final scaffoldMessenger = ScaffoldMessenger.of(context);
-                                        final navigator = Navigator.of(ctx);
-
-                                        try {
-                                          if (doctor == null) {
-                                            await AdminService.createDoctor(
-                                              fullName: fullName,
-                                              email: email,
-                                              specialization: specCtrl.text.trim(),
-                                              servicePincode: pinCtrl.text.trim(),
-                                              phoneNumber: phoneCtrl.text.trim(),
-                                            );
-                                          } else {
-                                            await AdminService.updateDoctor(
-                                              doctor['id'] as String,
-                                              fullName: fullName,
-                                              specialization: specCtrl.text.trim(),
-                                              servicePincode: pinCtrl.text.trim(),
-                                              phoneNumber: phoneCtrl.text.trim(),
-                                            );
+                                onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                                child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                              Container(
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [_indigo600, Color(0xFF4338CA)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: _indigo600.withValues(alpha: 0.35),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    foregroundColor: Colors.white,
+                                    shadowColor: Colors.transparent,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                                  ),
+                                  onPressed: isSubmitting
+                                      ? null
+                                      : () async {
+                                          final fullName = nameCtrl.text.trim();
+                                          final email = emailCtrl.text.trim().toLowerCase();
+                                          if (fullName.length < 2) {
+                                            setDialogState(() => dialogError = 'Please enter a valid full name (at least 2 characters).');
+                                            return;
                                           }
-                                          if (ctx.mounted) navigator.pop();
-                                          if (mounted) {
-                                            scaffoldMessenger.showSnackBar(
-                                              SnackBar(
-                                                content: Text(doctor == null ? 'Clinician added successfully.' : 'Clinician updated successfully.'),
-                                                backgroundColor: _emerald600,
-                                              ),
-                                            );
-                                            _loadAllData();
+                                          if (doctor == null && (!email.contains('@') || !email.contains('.'))) {
+                                            setDialogState(() => dialogError = 'Please enter a valid email address.');
+                                            return;
                                           }
-                                        } catch (e) {
+
                                           setDialogState(() {
-                                            isSubmitting = false;
-                                            dialogError = e.toString().replaceFirst('Exception: ', '');
+                                            isSubmitting = true;
+                                            dialogError = null;
                                           });
-                                        }
-                                      },
-                                icon: isSubmitting
-                                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                    : const Icon(Icons.check_circle_outline_rounded, size: 18),
-                                label: Text(
-                                  doctor == null ? 'Save Clinician' : 'Update Clinician',
-                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+
+                                          final scaffoldMessenger = ScaffoldMessenger.of(context);
+                                          final navigator = Navigator.of(ctx);
+
+                                          try {
+                                            if (doctor == null) {
+                                              await AdminService.createDoctor(
+                                                fullName: fullName,
+                                                email: email,
+                                                specialization: specCtrl.text.trim(),
+                                                servicePincode: pinCtrl.text.trim(),
+                                                phoneNumber: phoneCtrl.text.trim(),
+                                              );
+                                            } else {
+                                              await AdminService.updateDoctor(
+                                                doctor['id'] as String,
+                                                fullName: fullName,
+                                                specialization: specCtrl.text.trim(),
+                                                servicePincode: pinCtrl.text.trim(),
+                                                phoneNumber: phoneCtrl.text.trim(),
+                                              );
+                                            }
+                                            if (ctx.mounted) navigator.pop();
+                                            if (mounted) {
+                                              scaffoldMessenger.showSnackBar(
+                                                SnackBar(
+                                                  content: Text(doctor == null ? 'Clinician added successfully.' : 'Clinician updated successfully.'),
+                                                  backgroundColor: _emerald600,
+                                                ),
+                                              );
+                                              _loadAllData();
+                                            }
+                                          } catch (e) {
+                                            setDialogState(() {
+                                              isSubmitting = false;
+                                              dialogError = e.toString().replaceFirst('Exception: ', '');
+                                            });
+                                          }
+                                        },
+                                  icon: isSubmitting
+                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                      : const Icon(Icons.check_circle_outline_rounded, size: 18),
+                                  label: Text(
+                                    doctor == null ? 'Save Clinician' : 'Update Clinician',
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -3199,13 +3287,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Icon(Icons.circle, color: color, size: 10),
-              const SizedBox(width: 8),
-              Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: color)),
-            ],
+          Expanded(
+            child: Row(
+              children: [
+                Icon(Icons.circle, color: color, size: 10),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: color),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 8),
           Text(count, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: color)),
         ],
       ),
@@ -3582,8 +3679,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         backgroundColor: Colors.white,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3647,50 +3744,54 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF64748B),
-                        side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF64748B),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: isCritical ? _rose600 : _indigo600,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                      ),
-                      onPressed: () async {
-                        final val = int.tryParse(ctrl.text.trim());
-                        if (val != null) {
-                          try {
-                            await AdminService.saveSurveySettings({key: val});
-                            if (ctx.mounted) Navigator.of(ctx).pop();
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Threshold setting updated successfully.')),
-                              );
-                            }
-                            _loadSurveyEditor();
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                SnackBar(content: Text('Error updating threshold: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                              );
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: isCritical ? _rose600 : _indigo600,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                        ),
+                        onPressed: () async {
+                          final val = int.tryParse(ctrl.text.trim());
+                          if (val != null) {
+                            try {
+                              await AdminService.saveSurveySettings({key: val});
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Threshold setting updated successfully.')),
+                                );
+                              }
+                              _loadSurveyEditor();
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(content: Text('Error updating threshold: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
+                                );
+                              }
                             }
                           }
-                        }
-                      },
-                      child: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                  ],
+                        },
+                        child: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -3713,8 +3814,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         backgroundColor: Colors.white,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
-          child: Padding(
-            padding: const EdgeInsets.all(26),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3779,52 +3880,56 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF64748B),
-                        side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF64748B),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _indigo600,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                      ),
-                      onPressed: () async {
-                        try {
-                          await AdminService.saveSurveySettings({
-                            'emailTemplate': {
-                              'subject': subjCtrl.text.trim(),
-                              'bodyHtml': bodyCtrl.text.trim(),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _indigo600,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                        ),
+                        onPressed: () async {
+                          try {
+                            await AdminService.saveSurveySettings({
+                              'emailTemplate': {
+                                'subject': subjCtrl.text.trim(),
+                                'bodyHtml': bodyCtrl.text.trim(),
+                              }
+                            });
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Follow-up email template saved successfully.')),
+                              );
                             }
-                          });
-                          if (ctx.mounted) Navigator.of(ctx).pop();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Follow-up email template saved successfully.')),
-                            );
+                            _loadSurveyEditor();
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(content: Text('Error saving template: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
+                              );
+                            }
                           }
-                          _loadSurveyEditor();
-                        } catch (e) {
-                          if (ctx.mounted) {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              SnackBar(content: Text('Error saving template: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                            );
-                          }
-                        }
-                      },
-                      child: const Text('Save Template', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                  ],
+                        },
+                        child: const Text('Save Template', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -3843,8 +3948,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         backgroundColor: Colors.white,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 500),
-          child: Padding(
-            padding: const EdgeInsets.all(26),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3895,53 +4000,57 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF64748B),
-                        side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF64748B),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _indigo600,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                      ),
-                      onPressed: () async {
-                        if (textCtrl.text.trim().isNotEmpty) {
-                          try {
-                            await AdminService.saveQuestion({
-                              'sectionId': sectionId,
-                              'text': textCtrl.text.trim(),
-                              'type': 'select',
-                            });
-                            if (ctx.mounted) Navigator.of(ctx).pop();
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Question added successfully.')),
-                              );
-                              _loadSurveyEditor();
-                            }
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                SnackBar(content: Text('Error adding question: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                              );
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _indigo600,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                        ),
+                        onPressed: () async {
+                          if (textCtrl.text.trim().isNotEmpty) {
+                            try {
+                              await AdminService.saveQuestion({
+                                'sectionId': sectionId,
+                                'text': textCtrl.text.trim(),
+                                'type': 'select',
+                              });
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Question added successfully.')),
+                                );
+                                _loadSurveyEditor();
+                              }
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(content: Text('Error adding question: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
+                                );
+                              }
                             }
                           }
-                        }
-                      },
-                      child: const Text('Add Question', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                  ],
+                        },
+                        child: const Text('Add Question', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

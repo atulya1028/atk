@@ -133,6 +133,95 @@ void main() {
   };
 
   for (final entry in viewports.entries) {
+    testWidgets('populated doctor and admin portals fit a ${entry.key}', (
+      tester,
+    ) async {
+      final (size, textScale) = entry.value;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(AdminService.signOut);
+      FlutterSecureStorage.setMockInitialValues({
+        'atk_access_token': 'test',
+        'atk_admin_token': 'test',
+      });
+
+      await http.runWithClient(
+        () async {
+          // Doctor Dashboard with populated patient list & segmented tabs
+          await tester.pumpWidget(const MaterialApp(home: DoctorDashboardPage()));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'Doctor populated');
+          for (final seg in ['Critical', 'All', 'Area']) {
+            await tester.ensureVisible(find.textContaining(seg).first);
+            await tester.tap(find.textContaining(seg).first);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: 'Doctor seg $seg');
+          }
+
+          // Admin Dashboard across all 7 tabs + AWS Cloud Diagnostics dialog
+          await tester.pumpWidget(const MaterialApp(home: AdminDashboardPage()));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'Admin overview');
+
+          final tabs = [
+            'Submissions (1)',
+            'Doctors (1)',
+            'Participants (1)',
+            'Analytics & Trends',
+            'Survey Editor',
+            'Audit Logs (1)',
+            'AWS & Cloud Health',
+          ];
+          for (final label in tabs) {
+            if (size.width < 1000) {
+              await tester.tap(find.byTooltip('Open navigation menu'));
+              await tester.pumpAndSettle();
+            }
+            final target = find.text(label);
+            await tester.ensureVisible(target);
+            await tester.pumpAndSettle();
+            await tester.tap(target);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: 'Admin tab $label');
+          }
+          final closeDiag = find.text('Close Diagnostics');
+          await tester.ensureVisible(closeDiag);
+          await tester.tap(closeDiag);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'Admin close diag');
+        },
+        () => MockClient((request) async {
+          final json = switch (request.url.path) {
+            '/doctor/patients' =>
+              '{"doctor":{"fullName":"Clinician One","specialization":"Psychiatry","email":"doc@clinic.org","phoneNumber":"+447700900123","servicePincode":"302017, SW1A1AA"},"patients":[{"fullName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017","ageGroup":"26-35","gender":"Male","surveyCategory":"Addiction","submissions":[{"score":55,"type":"DETAILED"}]}]}',
+            '/admin/profile' =>
+              '{"admin":{"fullName":"Admin Tester","email":"admin@test.invalid"}}',
+            '/admin/stats' =>
+              '{"stats":{"totalUsers":12,"initialSurveyCompleted":8,"detailedSurveyCompleted":4,"active7d":5,"active30d":10,"maleCount":7,"femaleCount":5}}',
+            '/admin/submissions' =>
+              '{"submissions":[{"id":"s1","patientName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017","type":"DETAILED","score":55,"createdAt":"2026-12-01","answers":{"Q1":"Often"}}]}',
+            '/admin/doctors' =>
+              '{"doctors":[{"id":"d1","fullName":"Clinician One","email":"doc@clinic.org","specialization":"Psychiatry","servicePincode":"302017, 302018","assignedPatientsCount":3}]}',
+            '/admin/patients' =>
+              '{"patients":[{"userId":"p1","fullName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017","gender":"Male"}]}',
+            '/admin/logs' =>
+              '{"logs":[{"action":"LOGIN","createdAt":"2026-12-01 10:00","details":"Admin signed in from web console"}]}',
+            '/admin/analytics' =>
+              '{"totalCompletedSubmissions":10,"criticalAlertsCount":2,"funnel":[{"stage":"Registered","count":12,"pct":100}],"riskDistribution":[{"count":6},{"count":2},{"count":2}],"topPincodes":[{"pincode":"302017","totalSubmissions":5,"criticalCount":2,"criticalRate":40}]}',
+            '/admin/survey-editor' =>
+              '{"settings":{"threshold":30,"criticalValue":50},"sections":[{"id":1,"title":"Substance Use","questions":[{"text":"How often did you experience cravings?","type":"select"}]}]}',
+            _ => '{}',
+          };
+          return http.Response(json, 200);
+        }),
+      );
+    });
+  }
+
+  for (final entry in viewports.entries) {
     testWidgets('screens fit a ${entry.key}', (tester) async {
       final (size, textScale) = entry.value;
       tester.view.devicePixelRatio = 1;
@@ -167,6 +256,8 @@ void main() {
           for (final route in [
             '/login',
             '/doctor',
+            '/doctor-setup',
+            '/admin',
             '/profile-setup',
             '/path_selection',
             '/mental_health',
