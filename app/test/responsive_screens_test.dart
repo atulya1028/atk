@@ -75,6 +75,55 @@ void main() {
     );
   });
 
+  testWidgets('admin dashboard moves navigation choices into responsive sidebar', (
+    tester,
+  ) async {
+    Future<void> verifyAtSize(Size size) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      addTearDown(AdminService.signOut);
+      FlutterSecureStorage.setMockInitialValues({'atk_admin_token': 'test'});
+
+      await http.runWithClient(
+        () async {
+          await tester.pumpWidget(const MaterialApp(home: AdminDashboardPage()));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'Admin $size');
+
+          if (size.width < 1000) {
+            expect(find.text('Doctors (0)'), findsNothing);
+            await tester.tap(find.byTooltip('Open navigation menu'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: 'Drawer $size');
+          } else {
+            await tester.tap(find.byTooltip('Collapse sidebar'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: 'Collapsed $size');
+            await tester.tap(find.byTooltip('Expand sidebar'));
+            await tester.pumpAndSettle();
+          }
+
+          expect(find.text('Doctors (0)'), findsOneWidget);
+          await tester.tap(find.text('Doctors (0)'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'Doctors tab $size');
+          expect(find.text('CLINICIANS & DOCTORS'), findsOneWidget);
+        },
+        () => MockClient((request) async {
+          if (request.url.path == '/admin/profile') {
+            return http.Response('{"admin":{"fullName":"Admin Tester"}}', 200);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+    }
+
+    for (final size in const [Size(320, 568), Size(568, 320), Size(768, 1024), Size(1440, 900)]) {
+      await verifyAtSize(size);
+    }
+  });
+
   const viewports = {
     'small phone': (Size(320, 568), 1.0),
     'landscape phone': (Size(568, 320), 1.0),

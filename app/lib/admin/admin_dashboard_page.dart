@@ -633,8 +633,26 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
+      drawer: showSidebar
+          ? null
+          : Drawer(
+              width: (screenWidth * 0.78).clamp(250.0, 290.0),
+              backgroundColor: Colors.white,
+              child: SafeArea(
+                child: _buildSidebar(state, isDrawer: true),
+              ),
+            ),
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        leading: showSidebar
+            ? null
+            : Builder(
+                builder: (ctx) => IconButton(
+                  icon: const Icon(Icons.menu_rounded, color: _adminPrimary),
+                  tooltip: 'Open navigation menu',
+                  onPressed: () => Scaffold.of(ctx).openDrawer(),
+                ),
+              ),
         title: Row(
           children: [
             const Icon(Icons.shield_rounded, color: _indigo600, size: 24),
@@ -655,40 +673,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         backgroundColor: Colors.white,
         elevation: 1,
         actions: [
-          if (screenWidth >= 760)
-            // Live Cloud Pill
-            InkWell(
-              onTap: _openAwsDiagnosticsModal,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: _emerald50,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _emerald600.withValues(alpha: 0.3)),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.circle, color: _emerald600, size: 8),
-                    SizedBox(width: 6),
-                    Text(
-                      'AWS Cloud: Live',
-                      style: TextStyle(
-                        color: _emerald600,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: _adminPrimary),
             tooltip: 'Refresh Data',
@@ -843,67 +827,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Desktop Left Sidebar
-                    if (showSidebar) _buildSidebar(),
+                    if (showSidebar) _buildSidebar(state),
 
                     // Main Content Area
                     Expanded(
-                      child: Column(
-                        children: [
-                          // Top Navigation Tabs (ALL 7 TABS ALWAYS VISIBLE)
-                          Container(
-                            color: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  _buildTopTabButton(0, 'Dashboard', Icons.dashboard_outlined),
-                                  const SizedBox(width: 6),
-                                  _buildTopTabButton(1, 'Submissions (${state.submissionCount})', Icons.assignment_outlined),
-                                  const SizedBox(width: 6),
-                                  _buildTopTabButton(2, 'Doctors (${state.doctorCount})', Icons.medical_services_outlined),
-                                  const SizedBox(width: 6),
-                                  _buildTopTabButton(3, 'Participants (${state.patientCount})', Icons.people_outline),
-                                  const SizedBox(width: 6),
-                                  _buildTopTabButton(4, 'Analytics & Trends', Icons.trending_up_rounded),
-                                  const SizedBox(width: 6),
-                                  _buildTopTabButton(5, 'Survey Editor', Icons.quiz_outlined),
-                                  const SizedBox(width: 6),
-                                  _buildTopTabButton(6, 'Audit Logs (${state.logCount})', Icons.history_edu_outlined),
-                                  const SizedBox(width: 12),
-                                  OutlinedButton.icon(
-                                    onPressed: _openAwsDiagnosticsModal,
-                                    icon: const Icon(Icons.cloud_queue_rounded, size: 14, color: _indigo600),
-                                    label: const Text('AWS Cloud Health', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _indigo600)),
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      side: const BorderSide(color: _indigo600),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                      child: RefreshIndicator(
+                        onRefresh: _loadAllData,
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.all(screenWidth < 600 ? 14 : 20),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1280),
+                              child: _buildActiveTabContent(),
                             ),
                           ),
-                          const Divider(height: 1),
-
-                          // Active Content Body
-                          Expanded(
-                            child: RefreshIndicator(
-                              onRefresh: _loadAllData,
-                              child: SingleChildScrollView(
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                padding: const EdgeInsets.all(20),
-                                child: Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 1280),
-                                    child: _buildActiveTabContent(),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ],
@@ -933,60 +872,30 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // =========================================================================
-  // TOP TAB BUTTON
+  // LEFT SIDEBAR (DESKTOP RAIL & MOBILE/TABLET DRAWER)
   // =========================================================================
-  Widget _buildTopTabButton(int index, String label, IconData icon) {
-    final isSelected = _currentTab == index;
-    return Material(
-      color: isSelected ? _adminPrimary : Colors.grey.shade100,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        onTap: () => setState(() => _currentTab = index),
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: isSelected ? Colors.white : Colors.grey.shade700),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? Colors.white : Colors.grey.shade800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildSidebar(_AdminDashboardState state, {bool isDrawer = false}) {
+    final collapsed = !isDrawer && _isDrawerCollapsed;
+    final isShort = MediaQuery.sizeOf(context).height < 480;
 
-  // =========================================================================
-  // LEFT SIDEBAR (EZY-ZIP REPLICA)
-  // =========================================================================
-  Widget _buildSidebar() {
     return Container(
-      width: _isDrawerCollapsed ? 76 : 240,
+      width: isDrawer ? double.infinity : (collapsed ? 76 : 248),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(right: BorderSide(color: Colors.grey.shade200)),
+        border: isDrawer ? null : Border(right: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Column(
         children: [
           // Branding Header
           Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            height: isShort ? 54 : 64,
+            padding: EdgeInsets.symmetric(horizontal: collapsed ? 8 : 14),
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
             child: Row(
-              mainAxisAlignment: _isDrawerCollapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
               children: [
-                if (!_isDrawerCollapsed)
-                  const Flexible(
+                if (!collapsed)
+                  const Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
@@ -994,11 +903,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     ),
                   )
                 else
-                  const NovtekLogoIcon(size: 28),
+                  const NovtekLogoIcon(size: 22),
                 IconButton(
-                  icon: Icon(_isDrawerCollapsed ? Icons.chevron_right_rounded : Icons.chevron_left_rounded, size: 18, color: Colors.grey),
-                  onPressed: () => setState(() => _isDrawerCollapsed = !_isDrawerCollapsed),
-                  tooltip: _isDrawerCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
+                  style: collapsed
+                      ? IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(24, 24),
+                          padding: EdgeInsets.zero,
+                        )
+                      : null,
+                  icon: Icon(
+                    isDrawer
+                        ? Icons.close_rounded
+                        : (collapsed ? Icons.chevron_right_rounded : Icons.chevron_left_rounded),
+                    size: 18,
+                    color: Colors.grey,
+                  ),
+                  onPressed: isDrawer
+                      ? () => Navigator.of(context).pop()
+                      : () => setState(() => _isDrawerCollapsed = !_isDrawerCollapsed),
+                  tooltip: isDrawer
+                      ? 'Close menu'
+                      : (collapsed ? 'Expand sidebar' : 'Collapse sidebar'),
                 ),
               ],
             ),
@@ -1007,43 +933,85 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           // Navigation Links
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              padding: EdgeInsets.symmetric(vertical: isShort ? 8 : 12, horizontal: 8),
               children: [
-                _buildSidebarSection('CLINICAL OPERATIONS'),
-                _buildSidebarItem(0, 'Dashboard', Icons.dashboard_outlined),
-                _buildSidebarItem(1, 'Submissions & Triage', Icons.assignment_outlined, badge: '${_submissions.length} New', badgeColor: _amber50, badgeTextColor: _amber600),
-                _buildSidebarItem(2, 'Doctors & Clinicians', Icons.medical_services_outlined, badge: '${_doctors.length}', badgeColor: _indigo50, badgeTextColor: _indigo600),
+                _buildSidebarSection('CLINICAL OPERATIONS', collapsed: collapsed),
+                _buildSidebarNavTile(
+                  label: 'Dashboard',
+                  icon: Icons.dashboard_outlined,
+                  isSelected: _currentTab == 0,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  onSelect: () => setState(() => _currentTab = 0),
+                ),
+                _buildSidebarNavTile(
+                  label: 'Submissions (${state.submissionCount})',
+                  icon: Icons.assignment_outlined,
+                  isSelected: _currentTab == 1,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  onSelect: () => setState(() => _currentTab = 1),
+                ),
+                _buildSidebarNavTile(
+                  label: 'Doctors (${state.doctorCount})',
+                  icon: Icons.medical_services_outlined,
+                  isSelected: _currentTab == 2,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  onSelect: () => setState(() => _currentTab = 2),
+                ),
 
-                const SizedBox(height: 14),
-                _buildSidebarSection('POPULATION HEALTH'),
-                _buildSidebarItem(3, 'Participants', Icons.people_outline, badge: '${_patients.length}', badgeColor: Colors.grey.shade100, badgeTextColor: Colors.grey.shade700),
-                _buildSidebarItem(4, 'Analytics & Trends', Icons.trending_up_rounded),
+                SizedBox(height: isShort ? 8 : 14),
+                _buildSidebarSection('POPULATION HEALTH', collapsed: collapsed),
+                _buildSidebarNavTile(
+                  label: 'Participants (${state.patientCount})',
+                  icon: Icons.people_outline,
+                  isSelected: _currentTab == 3,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  onSelect: () => setState(() => _currentTab = 3),
+                ),
+                _buildSidebarNavTile(
+                  label: 'Analytics & Trends',
+                  icon: Icons.trending_up_rounded,
+                  isSelected: _currentTab == 4,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  onSelect: () => setState(() => _currentTab = 4),
+                ),
 
-                const SizedBox(height: 14),
-                _buildSidebarSection('SYSTEM & GOVERNANCE'),
-                _buildSidebarItem(5, 'Survey Editor', Icons.quiz_outlined),
-                _buildSidebarItem(6, 'Audit Logs', Icons.history_edu_outlined),
+                SizedBox(height: isShort ? 8 : 14),
+                _buildSidebarSection('SYSTEM & GOVERNANCE', collapsed: collapsed),
+                _buildSidebarNavTile(
+                  label: 'Survey Editor',
+                  icon: Icons.quiz_outlined,
+                  isSelected: _currentTab == 5,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  onSelect: () => setState(() => _currentTab = 5),
+                ),
+                _buildSidebarNavTile(
+                  label: 'Audit Logs (${state.logCount})',
+                  icon: Icons.history_edu_outlined,
+                  isSelected: _currentTab == 6,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  onSelect: () => setState(() => _currentTab = 6),
+                ),
 
-                const SizedBox(height: 14),
-                _buildSidebarSection('CLOUD INFRASTRUCTURE'),
-                Material(
-                  type: MaterialType.transparency,
-                  child: ListTile(
-                    dense: true,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    leading: const Icon(Icons.cloud_queue_rounded, color: _indigo600, size: 18),
-                    title: _isDrawerCollapsed
-                        ? null
-                        : const Text('AWS & Cloud Health', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _adminPrimary)),
-                    trailing: _isDrawerCollapsed
-                        ? null
-                        : Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: _emerald50, borderRadius: BorderRadius.circular(4)),
-                            child: const Text('Online', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _emerald600)),
-                          ),
-                    onTap: _openAwsDiagnosticsModal,
-                  ),
+                SizedBox(height: isShort ? 8 : 14),
+                _buildSidebarSection('CLOUD INFRASTRUCTURE', collapsed: collapsed),
+                _buildSidebarNavTile(
+                  label: 'AWS & Cloud Health',
+                  icon: Icons.cloud_queue_rounded,
+                  iconColor: _indigo600,
+                  isSelected: false,
+                  collapsed: collapsed,
+                  isDrawer: isDrawer,
+                  badge: 'Live',
+                  badgeColor: _emerald50,
+                  badgeTextColor: _emerald600,
+                  onSelect: _openAwsDiagnosticsModal,
                 ),
               ],
             ),
@@ -1051,12 +1019,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
           // Footer Profile Card
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(isShort ? 8 : 12),
             decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
-            child: _isDrawerCollapsed
-                ? IconButton(
-                    icon: const Icon(Icons.logout_rounded, color: _rose600, size: 18),
-                    onPressed: _signOut,
+            child: collapsed
+                ? Tooltip(
+                    message: state.profile['fullName'] as String? ?? 'Novtek Admin',
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
+                      alignment: Alignment.center,
+                      child: const Text('SA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
+                    ),
                   )
                 : Row(
                     children: [
@@ -1072,14 +1046,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_adminProfile['fullName'] as String? ?? 'Novtek Admin', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _adminPrimary)),
-                            Text(_adminProfile['email'] as String? ?? 'atulyaagrawaljaipur@gmail.com', style: const TextStyle(fontSize: 9, color: _emerald600)),
+                            Text(
+                              state.profile['fullName'] as String? ?? 'Novtek Admin',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _adminPrimary),
+                            ),
+                            Text(
+                              state.profile['email'] as String? ?? 'Super Admin',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 9, color: _emerald600),
+                            ),
                           ],
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.logout_rounded, size: 16, color: Colors.grey),
-                        onPressed: _signOut,
                       ),
                     ],
                   ),
@@ -1089,8 +1069,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  Widget _buildSidebarSection(String title) {
-    if (_isDrawerCollapsed) return const Divider(height: 14);
+  Widget _buildSidebarSection(String title, {required bool collapsed}) {
+    if (collapsed) return const Divider(height: 14);
     return Padding(
       padding: const EdgeInsets.only(left: 8, bottom: 4, top: 4),
       child: Text(
@@ -1100,39 +1080,60 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  Widget _buildSidebarItem(int index, String label, IconData icon, {String? badge, Color? badgeColor, Color? badgeTextColor}) {
-    final isSelected = _currentTab == index;
-    return Material(
-      color: isSelected ? _indigo50 : Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        onTap: () => setState(() => _currentTab = index),
+  Widget _buildSidebarNavTile({
+    required String label,
+    required IconData icon,
+    required bool isSelected,
+    required bool collapsed,
+    required bool isDrawer,
+    required VoidCallback onSelect,
+    Color? iconColor,
+    String? badge,
+    Color? badgeColor,
+    Color? badgeTextColor,
+  }) {
+    return Tooltip(
+      message: collapsed ? label : '',
+      child: Material(
+        color: isSelected ? _indigo50 : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: isSelected ? _indigo600 : Colors.grey.shade600),
-              if (!_isDrawerCollapsed) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                      color: isSelected ? _indigo600 : Colors.grey.shade800,
+        child: InkWell(
+          onTap: () {
+            if (isDrawer) Navigator.of(context).pop();
+            onSelect();
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(
+              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: [
+                Icon(icon, size: 18, color: iconColor ?? (isSelected ? _indigo600 : Colors.grey.shade600)),
+                if (!collapsed) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                        color: isSelected ? _indigo600 : Colors.grey.shade800,
+                      ),
                     ),
                   ),
-                ),
-                if (badge != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: badgeColor ?? Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
-                    child: Text(badge, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: badgeTextColor ?? Colors.grey.shade700)),
-                  ),
+                  if (badge != null) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: badgeColor ?? Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
+                      child: Text(badge, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: badgeTextColor ?? Colors.grey.shade700)),
+                    ),
+                  ],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -1375,10 +1376,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Text('RECENT SUBMISSIONS & ASSESSMENTS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _adminPrimary)),
-                  TextButton.icon(
+                  TextButton(
                     onPressed: () => setState(() => _currentTab = 1),
-                    icon: const Text('View All Submissions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _indigo600)),
-                    label: const Icon(Icons.arrow_forward_rounded, size: 14, color: _indigo600),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'View All Submissions',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _indigo600),
+                          ),
+                        ),
+                        SizedBox(width: 6),
+                        Icon(Icons.arrow_forward_rounded, size: 14, color: _indigo600),
+                      ],
+                    ),
                   ),
                 ],
               ),
