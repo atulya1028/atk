@@ -7,6 +7,7 @@ import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
 
 import 'survey_questions.dart';
+import '../../common/widgets/lottie_progress_widgets.dart';
 
 /// Survey flow: one API-provided question per page, resuming at the first
 /// unanswered question.
@@ -120,15 +121,29 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    '${cubit.percent}% Complete · '
-                    '${cubit.answeredCount}/${cubit.totalPages} answered',
-                    style: const TextStyle(
-                      color: _teal,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      LottieProgressRing(
+                        progress: cubit.progress,
+                        size: 22,
+                        color: _teal,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${cubit.percent}% Complete · '
+                          '${cubit.answeredCount}/${cubit.totalPages} answered',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _teal,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Padding(
@@ -148,7 +163,16 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
             ? Center(
                 child: FilledButton(
                   onPressed: state.busy ? null : cubit.finish,
-                  child: Text(state.busy ? 'Submitting…' : 'Finish assessment'),
+                  child: state.busy
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            LottieLoadingIndicator(size: 20, color: Colors.white),
+                            SizedBox(width: 8),
+                            Text('Submitting…'),
+                          ],
+                        )
+                      : const Text('Finish assessment'),
                 ),
               )
             : Column(

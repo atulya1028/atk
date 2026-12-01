@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'doctor_profile_setup_page.dart';
 import 'doctor_service.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
+import '../common/widgets/lottie_progress_widgets.dart';
 
 class DoctorDashboardPage extends StatefulWidget {
   const DoctorDashboardPage({super.key, this.initialDoctor});
@@ -391,13 +392,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                         },
                   style: FilledButton.styleFrom(backgroundColor: _primaryColor),
                   child: isSaving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
+                      ? const LottieLoadingIndicator(
+                          size: 20,
+                          color: Colors.white,
                         )
                       : const Text('Save'),
                 ),
@@ -577,12 +574,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
         actions: [
           IconButton(
             icon: (update?.isRefreshing ?? false)
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: _primaryColor,
-                    ),
+                ? const LottieLoadingIndicator(
+                    size: 22,
+                    color: _primaryColor,
                   )
                 : const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',
@@ -968,11 +962,12 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
 
               const SizedBox(height: 16),
 
-              if (update == null) ...[
+              if (update == null || (update.isRefreshing && update.data == null)) ...[
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: CircularProgressIndicator(color: _primaryColor),
+                  padding: EdgeInsets.symmetric(vertical: 28),
+                  child: LottieLoadingView(
+                    message: 'Loading patient records...',
+                    color: _primaryColor,
                   ),
                 ),
               ] else if (error != null) ...[

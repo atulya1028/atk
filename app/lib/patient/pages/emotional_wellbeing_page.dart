@@ -2,6 +2,7 @@ import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/wellbeing_cubit.dart';
+import 'package:atk/common/widgets/lottie_progress_widgets.dart';
 import 'package:atk/patient/widgets/submit_wellbeing_check_in.dart';
 
 class EmotionalWellbeingPage extends StatelessWidget {
@@ -85,6 +86,12 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
+                              const LottieProgressRing(
+                                progress: 0.25,
+                                size: 20,
+                                color: teal,
+                              ),
+                              const SizedBox(width: 6),
                               Text(
                                 '01 / 04',
                                 style: TextStyle(

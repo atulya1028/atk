@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'admin_service.dart';
 import 'csv_exporter.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
+import '../common/widgets/lottie_progress_widgets.dart';
 
 const Color _adminPrimary = Color(0xFF0F172A); // Slate 900
 const Color _indigo600 = Color(0xFF4F46E5);
@@ -357,7 +358,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               width: double.infinity,
                               child: OutlinedButton.icon(
                                 icon: _isSendingTestEmail
-                                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                    ? const LottieLoadingIndicator(size: 16, color: _indigo600)
                                     : const Icon(Icons.send_rounded, size: 14),
                                 label: Text(_isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
                                 style: OutlinedButton.styleFrom(
@@ -819,7 +820,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         ],
       ),
       body: state.isLoading
-          ? const Center(child: CircularProgressIndicator(color: _indigo600))
+          ? const LottieLoadingView(
+              message: 'Loading clinical console...',
+              color: _indigo600,
+            )
           : state.error != null
               ? Center(
                   child: Column(
@@ -2799,7 +2803,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                           }
                                         },
                                   icon: isSubmitting
-                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                      ? const LottieLoadingIndicator(size: 20, color: Colors.white)
                                       : const Icon(Icons.check_circle_outline_rounded, size: 18),
                                   label: Text(
                                     doctor == null ? 'Save Clinician' : 'Update Clinician',

@@ -1,3 +1,4 @@
+import 'package:atk/common/widgets/lottie_progress_widgets.dart';
 import 'package:atk/patient/bloc/wellbeing_cubit.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
@@ -149,6 +150,12 @@ class WellbeingCheckInScaffold extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        LottieProgressRing(
+                          progress: progress,
+                          size: 20,
+                          color: teal,
+                        ),
+                        const SizedBox(width: 6),
                         Text(
                           stepLabel,
                           style: const TextStyle(

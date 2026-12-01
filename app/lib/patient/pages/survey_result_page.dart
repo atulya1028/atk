@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/lottie_progress_widgets.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 
 class ResultArgs {
@@ -44,30 +45,7 @@ class SurveyResultPage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF4F46E5), Color(0xFF06B6D4)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.3),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_outline_rounded,
-                    size: 38,
-                    color: Colors.white,
-                  ),
-                ),
+                const LottieSuccessBadge(size: 88),
                 const SizedBox(height: 24),
                 Text(
                   args.isMental

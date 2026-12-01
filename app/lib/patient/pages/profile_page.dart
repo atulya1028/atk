@@ -3,6 +3,7 @@ import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../common/widgets/lottie_progress_widgets.dart';
 import 'profile_setup_page.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -112,7 +113,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             builder: (context, snapshot) {
                               if (snapshot.connectionState !=
                                   ConnectionState.done) {
-                                return const Text('Loading profile…');
+                                return Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    LottieLoadingIndicator(
+                                      size: 26,
+                                      color: primaryColor,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    const Flexible(
+                                      child: Text(
+                                        'Loading profile…',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                );
                               }
                               if (snapshot.hasError) {
                                 final error = snapshot.error;

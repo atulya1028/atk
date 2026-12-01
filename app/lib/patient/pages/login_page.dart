@@ -7,6 +7,7 @@ import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:atk/patient/services/api_client.dart';
 
 import '../../common/widgets/novtek_brand_widgets.dart';
+import '../../common/widgets/lottie_progress_widgets.dart';
 
 /// Passwordless email sign-in with a one-time verification code.
 class LoginPage extends StatefulWidget {
@@ -413,13 +414,10 @@ class _LoginPageState extends State<LoginPage> {
                                     ),
                                   ),
                                   child: state.loading
-                                      ? const SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                            color: Colors.white,
-                                          ),
+                                      ? const LottieLoadingIndicator(
+                                          size: 24,
+                                          color: Colors.white,
+                                          semanticsLabel: 'Please wait',
                                         )
                                       : Text(
                                           state.otpSent

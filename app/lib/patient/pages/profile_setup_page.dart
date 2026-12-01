@@ -4,6 +4,7 @@ import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:flutter/services.dart';
+import '../../common/widgets/lottie_progress_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ProfileSetupPage extends StatefulWidget {
@@ -187,7 +188,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
           if (!didPop && !widget.isEditing) _goToLogin();
         },
         child: state.isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const LottieLoadingView(message: 'Loading your profile…')
             : state.loadError != null
             ? Center(
                 child: Column(
@@ -384,7 +385,8 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                                     ),
                                   ),
                             child: state.isSaving
-                                ? const CircularProgressIndicator(
+                                ? const LottieLoadingIndicator(
+                                    size: 24,
                                     color: Colors.white,
                                   )
                                 : Text(

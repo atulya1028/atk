@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/widgets/novtek_brand_widgets.dart';
+import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_action.dart';
 import '../patient/widgets/responsive_content.dart';
 import 'doctor_dashboard_page.dart';
@@ -417,13 +418,10 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                   ),
                 ),
                 child: state.isLoading
-                    ? const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: _primaryColor,
-                          semanticsLabel: 'Please wait',
-                        ),
+                    ? const LottieLoadingIndicator(
+                        size: 24,
+                        color: Colors.white,
+                        semanticsLabel: 'Please wait',
                       )
                     : Text(
                         state.isOtpSent

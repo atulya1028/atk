@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_content.dart';
 import 'doctor_dashboard_page.dart';
 import 'doctor_service.dart';
@@ -612,13 +613,9 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                 ElevatedButton(
                   onPressed: state.isSaving ? null : _submitRegistration,
                   child: state.isSaving
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
+                      ? const LottieLoadingIndicator(
+                          size: 24,
+                          color: Colors.white,
                         )
                       : const Row(
                           mainAxisAlignment: MainAxisAlignment.center,

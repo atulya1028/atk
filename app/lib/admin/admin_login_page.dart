@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'admin_service.dart';
+import '../common/widgets/lottie_progress_widgets.dart';
 
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
@@ -231,7 +232,17 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       elevation: 4,
                     ),
                     child: state.loading
-                        ? const Text('Authenticating…')
+                        ? const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              LottieLoadingIndicator(
+                                size: 20,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 8),
+                              Text('Authenticating…'),
+                            ],
+                          )
                         : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
