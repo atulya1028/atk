@@ -148,10 +148,11 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: LinearProgressIndicator(
+                  child: LottieLinearProgressBar(
                     value: cubit.progress,
-                    backgroundColor: Colors.grey[300],
-                    valueColor: const AlwaysStoppedAnimation<Color>(_teal),
+                    color: _teal,
+                    backgroundColor: Colors.grey.shade300,
+                    height: 8,
                   ),
                 ),
                 const SizedBox(height: 8),

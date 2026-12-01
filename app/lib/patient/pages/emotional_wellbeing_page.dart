@@ -105,16 +105,11 @@ class EmotionalWellbeingPage extends StatelessWidget {
 
                           SizedBox(height: 8),
 
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(15),
-                            child: LinearProgressIndicator(
-                              value: 0.25,
-                              minHeight: 5,
-                              backgroundColor: const Color(0xFFE6E9E5),
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                teal,
-                              ),
-                            ),
+                          const LottieLinearProgressBar(
+                            value: 0.25,
+                            height: 6,
+                            color: teal,
+                            backgroundColor: Color(0xFFE6E9E5),
                           ),
 
                           SizedBox(height: 19),

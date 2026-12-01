@@ -137,6 +137,60 @@ class LottieProgressRing extends StatelessWidget {
   }
 }
 
+/// Determinate horizontal Lottie progress bar smoothly animated toward [value].
+class LottieLinearProgressBar extends StatelessWidget {
+  const LottieLinearProgressBar({
+    super.key,
+    required this.value,
+    this.color = const Color(0xFF197278),
+    this.backgroundColor = const Color(0xFFE0EAEA),
+    this.height = 8,
+    this.borderRadius = 999,
+  });
+
+  final double value;
+  final Color color;
+  final Color backgroundColor;
+  final double height;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = value.clamp(0.0, 1.0);
+    final delegates = LottieDelegates(
+      values: [
+        ValueDelegate.strokeColor(const ['Bar', '**'], value: color),
+        ValueDelegate.color(const ['Track', '**'], value: backgroundColor),
+      ],
+    );
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: target),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+      builder: (_, animatedValue, _) => ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: SizedBox(
+          width: double.infinity,
+          height: height,
+          child: Lottie.asset(
+            'assets/lottie/progress_bar.json',
+            fit: BoxFit.fill,
+            controller: AlwaysStoppedAnimation<double>(animatedValue),
+            delegates: delegates,
+            errorBuilder: (_, _, _) => LinearProgressIndicator(
+              value: animatedValue,
+              minHeight: height,
+              backgroundColor: backgroundColor,
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Non-looping Lottie completion badge rendered on result and confirmation views.
 class LottieSuccessBadge extends StatelessWidget {
   const LottieSuccessBadge({

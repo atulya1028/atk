@@ -166,14 +166,11 @@ class WellbeingCheckInScaffold extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(15),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 6,
-                        backgroundColor: const Color(0xFFE0EAEA),
-                        valueColor: const AlwaysStoppedAnimation<Color>(teal),
-                      ),
+                    LottieLinearProgressBar(
+                      value: progress,
+                      height: 7,
+                      color: teal,
+                      backgroundColor: const Color(0xFFE0EAEA),
                     ),
                     const SizedBox(height: 28),
                     Text(

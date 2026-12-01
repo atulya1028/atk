@@ -3159,12 +3159,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            LinearProgressIndicator(
+                            LottieLinearProgressBar(
                               value: pct / 100.0,
                               backgroundColor: Colors.grey.shade100,
-                              valueColor: AlwaysStoppedAnimation(isLast ? _rose600 : _indigo600),
-                              minHeight: 8,
-                              borderRadius: BorderRadius.circular(4),
+                              color: isLast ? _rose600 : _indigo600,
+                              height: 8,
                             ),
                           ],
                         ),
@@ -3243,11 +3242,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           children: [
                             SizedBox(
                               width: 80,
-                              child: LinearProgressIndicator(
+                              child: LottieLinearProgressBar(
                                 value: rate / 100.0,
                                 backgroundColor: Colors.grey.shade100,
-                                valueColor: AlwaysStoppedAnimation(rate > 30 ? _rose600 : _emerald600),
-                                minHeight: 6,
+                                color: rate > 30 ? _rose600 : _emerald600,
+                                height: 6,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -3346,12 +3345,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ],
               ),
               const SizedBox(height: 4),
-              LinearProgressIndicator(
+              LottieLinearProgressBar(
                 value: pct / 100.0,
                 backgroundColor: Colors.grey.shade100,
-                valueColor: const AlwaysStoppedAnimation(_indigo600),
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
+                color: _indigo600,
+                height: 8,
               ),
             ],
           ),
