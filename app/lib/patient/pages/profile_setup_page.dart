@@ -376,14 +376,19 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         ),
                         const SizedBox(height: 32),
                         ResponsiveAction(
+                          height: 40,
                           child: FilledButton(
                             onPressed: state.isSaving ? null : _submitProfile,
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 16,
-                                    ),
-                                  ),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              minimumSize: const Size(0, 40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
                             child: state.isSaving
                                 ? const LottieLoadingIndicator(
                                     size: 24,
@@ -393,7 +398,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                                     widget.isEditing
                                         ? 'Save Changes'
                                         : 'Save & Continue',
-                                  )
+                                  ),
                           ),
                         ),
                       ],

@@ -397,6 +397,18 @@ void main() {
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull, reason: 'Edit Profile');
               expect(find.text('Save Changes'), findsOneWidget);
+              final saveButtonFinder = find.ancestor(
+                of: find.text('Save Changes'),
+                matching: find.byType(FilledButton),
+              );
+              expect(tester.getSize(saveButtonFinder).height, 40);
+              final saveButton = tester.widget<FilledButton>(saveButtonFinder);
+              expect(
+                saveButton.style?.shape?.resolve({}),
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              );
               navigator.pop();
               await tester.pumpAndSettle();
             }
