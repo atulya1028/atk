@@ -528,12 +528,18 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     final phone = doctor['phoneNumber'] ?? 'Not set';
 
     final criticalCount = allPatients.where((p) => p['isCriticalRisk'] == true).length;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compactAppBar = screenWidth < 460;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const NovtekBrandLockup(iconSize: 28, subtitle: 'CLINICAL DOCTOR'),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: NovtekBrandLockup(iconSize: 28, subtitle: 'CLINICAL DOCTOR'),
+        ),
         backgroundColor: Colors.white,
         foregroundColor: _secondaryColor,
         elevation: 1,
@@ -597,8 +603,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                 ),
               ],
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compactAppBar ? 8 : 10,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
@@ -623,19 +629,23 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 130),
-                      child: Text(
-                        doctorName,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _secondaryColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                    if (!compactAppBar) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: screenWidth < 640 ? 90 : 130,
+                        ),
+                        child: Text(
+                          doctorName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _secondaryColor,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                     const SizedBox(width: 4),
                     const Icon(
                       Icons.keyboard_arrow_down_rounded,
@@ -727,35 +737,49 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                     const SizedBox(height: 16),
                     Divider(color: Colors.white.withValues(alpha: 0.2)),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Icon(
-                          Icons.email_outlined,
-                          color: Colors.white.withValues(alpha: 0.8),
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            email,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: 13,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.email_outlined,
+                              color: Colors.white.withValues(alpha: 0.8),
+                              size: 16,
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                email,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        Icon(
-                          Icons.phone_outlined,
-                          color: Colors.white.withValues(alpha: 0.8),
-                          size: 16,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          phone,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 13,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.phone_outlined,
+                              color: Colors.white.withValues(alpha: 0.8),
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              phone,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -808,10 +832,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
               const SizedBox(height: 24),
 
               // Overview Metrics Row
-              Row(
-                children: [
-                  Expanded(
-                    child: _MetricCard(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cards = [
+                    _MetricCard(
                       title: 'Area Patients',
                       value: '${matchingPatients.length}',
                       icon: Icons.location_on_outlined,
@@ -819,10 +843,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                       isSelected: _selectedFilterIndex == 0,
                       onTap: () => _openCardCategory(0),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _MetricCard(
+                    _MetricCard(
                       title: 'Critical Risk',
                       value: '$criticalCount',
                       icon: Icons.warning_amber_rounded,
@@ -830,10 +851,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                       isSelected: _selectedFilterIndex == 1,
                       onTap: () => _openCardCategory(1),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _MetricCard(
+                    _MetricCard(
                       title: 'All Patients',
                       value: '${allPatients.length}',
                       icon: Icons.people_outline,
@@ -841,8 +859,27 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                       isSelected: _selectedFilterIndex == 2,
                       onTap: () => _openCardCategory(2),
                     ),
-                  ),
-                ],
+                  ];
+                  if (constraints.maxWidth < 440) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < cards.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          cards[i],
+                        ],
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      for (var i = 0; i < cards.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 12),
+                        Expanded(child: cards[i]),
+                      ],
+                    ],
+                  );
+                },
               ),
 
               const SizedBox(height: 16),
@@ -853,28 +890,36 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
               const SizedBox(height: 20),
 
               // Segmented Filter
-              SegmentedButton<int>(
-                segments: [
-                  ButtonSegment(
-                    value: 0,
-                    label: Text('Area (${matchingPatients.length})'),
-                    icon: const Icon(Icons.near_me_outlined),
+              LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                    child: SegmentedButton<int>(
+                      segments: [
+                        ButtonSegment(
+                          value: 0,
+                          label: Text('Area (${matchingPatients.length})'),
+                          icon: const Icon(Icons.near_me_outlined),
+                        ),
+                        ButtonSegment(
+                          value: 1,
+                          label: Text('Critical ($criticalCount)'),
+                          icon: const Icon(Icons.emergency_outlined),
+                        ),
+                        ButtonSegment(
+                          value: 2,
+                          label: Text('All (${allPatients.length})'),
+                          icon: const Icon(Icons.list_alt_rounded),
+                        ),
+                      ],
+                      selected: {_selectedFilterIndex},
+                      onSelectionChanged: (set) {
+                        setState(() => _selectedFilterIndex = set.first);
+                      },
+                    ),
                   ),
-                  ButtonSegment(
-                    value: 1,
-                    label: Text('Critical ($criticalCount)'),
-                    icon: const Icon(Icons.emergency_outlined),
-                  ),
-                  ButtonSegment(
-                    value: 2,
-                    label: Text('All (${allPatients.length})'),
-                    icon: const Icon(Icons.list_alt_rounded),
-                  ),
-                ],
-                selected: {_selectedFilterIndex},
-                onSelectionChanged: (set) {
-                  setState(() => _selectedFilterIndex = set.first);
-                },
+                ),
               ),
 
               const SizedBox(height: 16),
@@ -1136,18 +1181,17 @@ class _PatientCard extends StatelessWidget {
           const SizedBox(height: 12),
           Divider(color: Colors.grey.shade200),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _InfoBadge(icon: Icons.pin_drop_outlined, text: 'PIN: $pin'),
-              if (age.isNotEmpty) ...[
-                const SizedBox(width: 8),
+              if (age.isNotEmpty)
                 _InfoBadge(icon: Icons.calendar_today_outlined, text: age),
-              ],
-              if (gender.isNotEmpty && gender != 'Not specified') ...[
-                const SizedBox(width: 8),
+              if (gender.isNotEmpty && gender != 'Not specified')
                 _InfoBadge(icon: Icons.wc_outlined, text: gender),
-              ],
-              const Spacer(),
               _InfoBadge(
                 icon: Icons.category_outlined,
                 text: category,

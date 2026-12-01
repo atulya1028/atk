@@ -106,9 +106,13 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: Container(
-              width: 448,
-              padding: const EdgeInsets.all(40),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(context).width < 480 ? 24 : 40,
+                ),
               decoration: BoxDecoration(
                 color: Colors.white,
                 border: Border.all(color: const Color(0xFFEDF2F7)),
@@ -243,6 +247,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                           ),
                   ),
                 ],
+              ),
               ),
             ),
           ),

@@ -216,9 +216,37 @@ class PatientMobileDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final drawerWidth = (screenWidth * 0.78).clamp(240.0, 304.0);
+    final screenSize = MediaQuery.sizeOf(context);
+    final drawerWidth = (screenSize.width * 0.78).clamp(240.0, 304.0);
+    final isShort = screenSize.height < 480;
     final initial = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'P';
+    final headerText = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Welcome, $firstName',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: isShort ? 15 : 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        SizedBox(height: isShort ? 2 : 4),
+        Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: const Color(0xE6FFFFFF),
+            fontSize: isShort ? 12 : 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
 
     return Drawer(
       width: drawerWidth,
@@ -231,57 +259,61 @@ class PatientMobileDrawer extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 children: [
                   Container(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                    padding: isShort
+                        ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
+                        : const EdgeInsets.fromLTRB(20, 24, 20, 20),
                     decoration: BoxDecoration(color: color),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: Colors.white,
-                              child: Text(
-                                initial,
-                                style: TextStyle(
-                                  color: color,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
+                    child: isShort
+                        ? Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 18,
+                                backgroundColor: Colors.white,
+                                child: Text(
+                                  initial,
+                                  style: TextStyle(
+                                    color: color,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            const NovtekLogoIcon(size: 32),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          'Welcome, $firstName',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                              const SizedBox(width: 10),
+                              Expanded(child: headerText),
+                              const SizedBox(width: 8),
+                              const NovtekLogoIcon(size: 24),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 24,
+                                    backgroundColor: Colors.white,
+                                    child: Text(
+                                      initial,
+                                      style: TextStyle(
+                                        color: color,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  const NovtekLogoIcon(size: 32),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              headerText,
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xE6FFFFFF),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: isShort ? 4 : 8),
                   for (var i = 0; i < _tabs.length; i++)
                     ListTile(
+                      dense: isShort,
                       selected: tab == i,
                       selectedTileColor: color.withValues(alpha: 0.08),
                       leading: Icon(
@@ -302,8 +334,9 @@ class PatientMobileDrawer extends StatelessWidget {
                         onTabSelected(i);
                       },
                     ),
-                  const Divider(height: 24),
+                  Divider(height: isShort ? 12 : 24),
                   ListTile(
+                    dense: isShort,
                     leading: Icon(Icons.swap_horiz_rounded, color: color),
                     title: const Text('Switch Path'),
                     onTap: () {
@@ -312,6 +345,7 @@ class PatientMobileDrawer extends StatelessWidget {
                     },
                   ),
                   ListTile(
+                    dense: isShort,
                     leading: Icon(Icons.person_outline_rounded, color: color),
                     title: const Text('Edit Profile'),
                     onTap: () async {
@@ -332,6 +366,7 @@ class PatientMobileDrawer extends StatelessWidget {
             ),
             const Divider(height: 1),
             ListTile(
+              dense: isShort,
               leading: const Icon(
                 Icons.logout_rounded,
                 color: Color(0xFFE34F4F),
@@ -608,11 +643,19 @@ class PatientDashboardHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final first = formatPatientFirstName(name);
-    final isWide = MediaQuery.sizeOf(context).width >= kPatientWideBreakpoint;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= kPatientWideBreakpoint;
+    final horizontalPadding = screenWidth < 400 ? 16.0 : 24.0;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return ResponsiveContent(
       maxWidth: 1400,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          24,
+          horizontalPadding,
+          40,
+        ),
         children: [
           // ---- header ----
           Row(
@@ -664,35 +707,51 @@ class PatientDashboardHome extends StatelessWidget {
           const SizedBox(height: 28),
 
           // ---- stats ----
-          Row(
-            children: [
-              Expanded(
-                child: DashboardStatTile(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackStats =
+                  constraints.maxWidth < 340 ||
+                  (textScale >= 1.3 && constraints.maxWidth < 440);
+              final tiles = [
+                DashboardStatTile(
                   icon: Icons.assignment_turned_in,
                   label: 'Surveys Completed',
                   value: '$completedSurveys',
                   color: _primary,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DashboardStatTile(
+                DashboardStatTile(
                   icon: Icons.question_answer,
                   label: 'Total Answers',
                   value: '$totalAnswers',
                   color: _red,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DashboardStatTile(
+                DashboardStatTile(
                   icon: Icons.calendar_today,
                   label: daysLabel,
                   value: '$surveyDays',
                   color: _dark,
                 ),
-              ),
-            ],
+              ];
+              if (stackStats) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < tiles.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 12),
+                      tiles[i],
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  for (var i = 0; i < tiles.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    Expanded(child: tiles[i]),
+                  ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: 28),
 

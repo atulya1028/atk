@@ -639,37 +639,55 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           children: [
             const Icon(Icons.shield_rounded, color: _indigo600, size: 24),
             const SizedBox(width: 8),
-            Text(
-              activeTitle,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: _adminPrimary),
+            Expanded(
+              child: Text(
+                activeTitle,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                  color: _adminPrimary,
+                ),
+              ),
             ),
           ],
         ),
         backgroundColor: Colors.white,
         elevation: 1,
         actions: [
-          // Live Cloud Pill
-          InkWell(
-            onTap: _openAwsDiagnosticsModal,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: _emerald50,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _emerald600.withValues(alpha: 0.3)),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.circle, color: _emerald600, size: 8),
-                  SizedBox(width: 6),
-                  Text('AWS Cloud: Live', style: TextStyle(color: _emerald600, fontWeight: FontWeight.bold, fontSize: 11)),
-                ],
+          if (screenWidth >= 760)
+            // Live Cloud Pill
+            InkWell(
+              onTap: _openAwsDiagnosticsModal,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: _emerald50,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _emerald600.withValues(alpha: 0.3)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, color: _emerald600, size: 8),
+                    SizedBox(width: 6),
+                    Text(
+                      'AWS Cloud: Live',
+                      style: TextStyle(
+                        color: _emerald600,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
 
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: _adminPrimary),
@@ -748,8 +766,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ),
               ],
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: screenWidth < 600 ? 8 : 10,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
@@ -769,18 +787,30 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         color: _indigo600,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      state.profile['fullName'] != null &&
-                              (state.profile['fullName'] as String).isNotEmpty
-                          ? '${state.profile['fullName']} (${state.profile['email'] ?? 'Super Admin'})'
-                          : (state.profile['email'] as String? ?? 'Novtek Admin'),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _adminPrimary,
+                    if (screenWidth >= 460) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: screenWidth < 760 ? 110 : 260,
+                        ),
+                        child: Text(
+                          screenWidth < 600
+                              ? (state.profile['fullName'] as String? ?? 'Admin')
+                              : (state.profile['fullName'] != null &&
+                                        (state.profile['fullName'] as String)
+                                            .isNotEmpty
+                                    ? '${state.profile['fullName']} (${state.profile['email'] ?? 'Super Admin'})'
+                                    : (state.profile['email'] as String? ??
+                                          'Novtek Admin')),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _adminPrimary,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                     const SizedBox(width: 4),
                     const Icon(
                       Icons.keyboard_arrow_down_rounded,
@@ -1152,6 +1182,103 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ];
   }
 
+  Widget _responsiveSectionHeader({
+    required String title,
+    required String subtitle,
+    required Widget trailing,
+  }) {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 10,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: _adminPrimary,
+              ),
+            ),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+              ),
+            ),
+          ],
+        ),
+        trailing,
+      ],
+    );
+  }
+
+  Widget _responsivePanels({
+    required List<Widget> children,
+    double breakpoint = 760,
+    double gap = 12,
+    List<int>? flexes,
+    CrossAxisAlignment rowCrossAxis = CrossAxisAlignment.start,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < breakpoint) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) SizedBox(height: gap),
+                children[i],
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: rowCrossAxis,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) SizedBox(width: gap),
+              Expanded(flex: flexes != null ? flexes[i] : 1, child: children[i]),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _responsiveKpiGrid({
+    required List<Widget> children,
+    int wideCols = 4,
+    double wideBreakpoint = 900,
+    double mainAxisExtent = 114,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= wideBreakpoint
+            ? wideCols
+            : (constraints.maxWidth >= 480 ? 2 : 1);
+        return GridView.builder(
+          itemCount: children.length,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            mainAxisExtent: mainAxisExtent,
+          ),
+          itemBuilder: (_, index) => children[index],
+        );
+      },
+    );
+  }
+
   Widget _buildOverviewTab() {
     final totalUsers = (_stats['totalUsers'] as num?)?.toInt() ?? _patients.length;
     final initialSurvey = (_stats['initialSurveyCompleted'] as num?)?.toInt() ?? (_stats['totalStage2'] as num?)?.toInt() ?? 0;
@@ -1165,100 +1292,71 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Category Pills (ALL PATHS, ADDICTION, MENTAL HEALTH)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('DASHBOARD', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                Text('SYSTEM ANALYTICS OVERVIEW', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-              ],
-            ),
-            Row(
-              children: [
-                _buildCategoryPill('ALL PATHS', ''),
-                const SizedBox(width: 6),
-                _buildCategoryPill('ADDICTION', 'ADDICTION'),
-                const SizedBox(width: 6),
-                _buildCategoryPill('MENTAL HEALTH', 'MENTAL'),
-              ],
-            ),
-          ],
+        _responsiveSectionHeader(
+          title: 'DASHBOARD',
+          subtitle: 'SYSTEM ANALYTICS OVERVIEW',
+          trailing: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _buildCategoryPill('ALL PATHS', ''),
+              _buildCategoryPill('ADDICTION', 'ADDICTION'),
+              _buildCategoryPill('MENTAL HEALTH', 'MENTAL'),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
 
         // 5 KPI Summary Cards (Grid)
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 900;
-            return GridView.count(
-              crossAxisCount: isWide ? 5 : 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: isWide ? 1.4 : 1.6,
-              children: [
-                _buildKpiCard('REGISTERED USERS', '$totalUsers', '$_malePatientCount MALE • $_femalePatientCount FEMALE', Icons.people_outline, _indigo600),
-                _buildKpiCard('STAGE 2 COMPLETED', '$initialSurvey', 'INITIAL SURVEY', Icons.assignment_turned_in_outlined, _emerald600),
-                _buildKpiCard('STAGE 3 UNLOCKED', '$detailedSurvey', 'DETAILED SURVEY', Icons.lock_open_rounded, const Color(0xFF9333EA)),
-                _buildKpiCard('TOTAL SUBMISSIONS', '${_submissions.length}', 'STAGE 2 & 3 COMBINED', Icons.folder_shared_outlined, _amber600),
-                _buildKpiCard('ACTIVE USERS', '$active7d', 'LAST 7D ($active30d IN 30D)', Icons.show_chart_rounded, _emerald600),
-              ],
-            );
-          },
+        _responsiveKpiGrid(
+          wideCols: 5,
+          children: [
+            _buildKpiCard('REGISTERED USERS', '$totalUsers', '$_malePatientCount MALE • $_femalePatientCount FEMALE', Icons.people_outline, _indigo600),
+            _buildKpiCard('STAGE 2 COMPLETED', '$initialSurvey', 'INITIAL SURVEY', Icons.assignment_turned_in_outlined, _emerald600),
+            _buildKpiCard('STAGE 3 UNLOCKED', '$detailedSurvey', 'DETAILED SURVEY', Icons.lock_open_rounded, const Color(0xFF9333EA)),
+            _buildKpiCard('TOTAL SUBMISSIONS', '${_submissions.length}', 'STAGE 2 & 3 COMBINED', Icons.folder_shared_outlined, _amber600),
+            _buildKpiCard('ACTIVE USERS', '$active7d', 'LAST 7D ($active30d IN 30D)', Icons.show_chart_rounded, _emerald600),
+          ],
         ),
         const SizedBox(height: 16),
 
         // 3 Action Cards
-        Row(
+        _responsivePanels(
           children: [
-            Expanded(
-              child: _buildActionNavCard(
-                title: 'CRITICAL RISK CASES',
-                subtitle: '$criticalCount Submissions Flagged',
-                icon: Icons.warning_amber_rounded,
-                color: _rose600,
-                bgColor: _rose50,
-                onTap: () => setState(() => _currentTab = 1),
-              ),
+            _buildActionNavCard(
+              title: 'CRITICAL RISK CASES',
+              subtitle: '$criticalCount Submissions Flagged',
+              icon: Icons.warning_amber_rounded,
+              color: _rose600,
+              bgColor: _rose50,
+              onTap: () => setState(() => _currentTab = 1),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildActionNavCard(
-                title: 'CLINICIAN COVERAGE',
-                subtitle: '${_doctors.length} Active Practitioners',
-                icon: Icons.health_and_safety_outlined,
-                color: _indigo600,
-                bgColor: _indigo50,
-                onTap: () => setState(() => _currentTab = 2),
-              ),
+            _buildActionNavCard(
+              title: 'CLINICIAN COVERAGE',
+              subtitle: '${_doctors.length} Active Practitioners',
+              icon: Icons.health_and_safety_outlined,
+              color: _indigo600,
+              bgColor: _indigo50,
+              onTap: () => setState(() => _currentTab = 2),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildActionNavCard(
-                title: 'FUNNEL & HOTSPOTS',
-                subtitle: 'Cohort drop-off & area analytics',
-                icon: Icons.insights_rounded,
-                color: _emerald600,
-                bgColor: _emerald50,
-                onTap: () => setState(() => _currentTab = 4),
-              ),
+            _buildActionNavCard(
+              title: 'FUNNEL & HOTSPOTS',
+              subtitle: 'Cohort drop-off & area analytics',
+              icon: Icons.insights_rounded,
+              color: _emerald600,
+              bgColor: _emerald50,
+              onTap: () => setState(() => _currentTab = 4),
             ),
           ],
         ),
         const SizedBox(height: 20),
 
         // Demographic Distributions (Age, Gender, Marital)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        _responsivePanels(
           children: [
-            Expanded(child: _buildDistributionCard('AGE GROUP DISTRIBUTION', ((_segmentation['ageGroup'] ?? _segmentation['age']) as List<dynamic>?) ?? [])),
-            const SizedBox(width: 12),
-            Expanded(child: _buildDistributionCard('GENDER IDENTITY', (_segmentation['gender'] as List<dynamic>?) ?? _getGenderDistributionFromPatients())),
-            const SizedBox(width: 12),
-            Expanded(child: _buildDistributionCard('MARITAL STATUS', ((_segmentation['maritalStatus'] ?? _segmentation['marital']) as List<dynamic>?) ?? [])),
+            _buildDistributionCard('AGE GROUP DISTRIBUTION', ((_segmentation['ageGroup'] ?? _segmentation['age']) as List<dynamic>?) ?? []),
+            _buildDistributionCard('GENDER IDENTITY', (_segmentation['gender'] as List<dynamic>?) ?? _getGenderDistributionFromPatients()),
+            _buildDistributionCard('MARITAL STATUS', ((_segmentation['maritalStatus'] ?? _segmentation['marital']) as List<dynamic>?) ?? []),
           ],
         ),
         const SizedBox(height: 20),
@@ -1270,8 +1368,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Text('RECENT SUBMISSIONS & ASSESSMENTS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _adminPrimary)),
                   TextButton.icon(
@@ -1361,7 +1462,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.5)),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.5),
+                ),
+              ),
+              const SizedBox(width: 6),
               Icon(icon, size: 16, color: color),
             ],
           ),
@@ -1414,7 +1522,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.5)),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.5),
+                ),
+              ),
               if (title.contains('GENDER'))
                 const Icon(Icons.wc_rounded, size: 14, color: _indigo600),
             ],
@@ -1434,20 +1548,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        if (isMale)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 6),
-                            child: Icon(Icons.male_rounded, size: 14, color: Colors.blue),
-                          )
-                        else if (isFemale)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 6),
-                            child: Icon(Icons.female_rounded, size: 14, color: Colors.pink),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (isMale)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 6),
+                              child: Icon(Icons.male_rounded, size: 14, color: Colors.blue),
+                            )
+                          else if (isFemale)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 6),
+                              child: Icon(Icons.female_rounded, size: 14, color: Colors.pink),
+                            ),
+                          Flexible(
+                            child: Text(
+                              label,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
+                            ),
                           ),
-                        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500)),
-                      ],
+                        ],
+                      ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -1489,48 +1611,44 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('SUBMISSIONS & TRIAGE', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                Text('CLINICAL CASE REVIEW, RISK SCORES & CLINICIAN ASSIGNMENT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-              ],
-            ),
-            FilledButton.icon(
-              onPressed: _exportSubmissionsCsv,
-              icon: const Icon(Icons.download_rounded, size: 16),
-              label: const Text('Export CSV'),
-              style: FilledButton.styleFrom(backgroundColor: _indigo600),
-            ),
-          ],
+        _responsiveSectionHeader(
+          title: 'SUBMISSIONS & TRIAGE',
+          subtitle: 'CLINICAL CASE REVIEW, RISK SCORES & CLINICIAN ASSIGNMENT',
+          trailing: FilledButton.icon(
+            onPressed: _exportSubmissionsCsv,
+            icon: const Icon(Icons.download_rounded, size: 16),
+            label: const Text('Export CSV'),
+            style: FilledButton.styleFrom(backgroundColor: _indigo600),
+          ),
         ),
         const SizedBox(height: 14),
 
         // Search & Stage Filter
-        Row(
+        _responsivePanels(
+          breakpoint: 640,
+          flexes: const [2, 1],
           children: [
-            Expanded(
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: 'Search by participant name or email...',
-                  prefixIcon: const Icon(Icons.search, size: 18),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                onChanged: (v) => setState(() => _submissionSearch = v),
+            TextField(
+              decoration: InputDecoration(
+                hintText: 'Search by participant name or email...',
+                prefixIcon: const Icon(Icons.search, size: 18),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
+              onChanged: (v) => setState(() => _submissionSearch = v),
             ),
-            const SizedBox(width: 12),
-            DropdownButton<String>(
-              value: _submissionStageFilter,
+            DropdownButtonFormField<String>(
+              initialValue: _submissionStageFilter,
+              isExpanded: true,
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              ),
               items: const [
-                DropdownMenuItem(value: 'all', child: Text('All Assessment Stages')),
-                DropdownMenuItem(value: 'INITIAL', child: Text('Stage 2: Initial Screening')),
-                DropdownMenuItem(value: 'DETAILED', child: Text('Stage 3: Detailed Assessment')),
-                DropdownMenuItem(value: 'MENTAL_STANDALONE', child: Text('Mental Health Module')),
+                DropdownMenuItem(value: 'all', child: Text('All Assessment Stages', overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(value: 'INITIAL', child: Text('Stage 2: Initial Screening', overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(value: 'DETAILED', child: Text('Stage 3: Detailed Assessment', overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(value: 'MENTAL_STANDALONE', child: Text('Mental Health Module', overflow: TextOverflow.ellipsis)),
               ],
               onChanged: (v) => setState(() => _submissionStageFilter = v ?? 'all'),
             ),
@@ -1563,83 +1681,119 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: isCritical ? _rose600.withValues(alpha: 0.3) : Colors.grey.shade200),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
+                child: LayoutBuilder(
+                  builder: (_, constraints) {
+                    final iconBox = Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(color: isCritical ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(8)),
                       child: Icon(isCritical ? Icons.warning_rounded : Icons.description_outlined, color: isCritical ? _rose600 : _indigo600, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
+                    );
+                    final infoColumn = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(sub['patientName'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
+                        Text('${sub['email'] ?? ''} • PIN: ${sub['postcode'] ?? '302017'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                        const SizedBox(height: 6),
+                        Text('Stage: ${sub['type'] ?? 'INITIAL'} • Submitted: ${sub['createdAt'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                      ],
+                    );
+                    final scoreBadge = Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: isCritical ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
+                      child: Text(
+                        'Score: $score ${isCritical ? 'CRITICAL' : (score >= 21 ? 'MODERATE' : 'MILD')}',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isCritical ? _rose600 : _emerald600),
+                      ),
+                    );
+                    final actionsRow = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: () => _openViewResponsesModal(sub),
+                          child: const Text('View Answers', style: TextStyle(fontSize: 11, color: _indigo600)),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 16, color: _rose600),
+                          tooltip: 'Delete Submission',
+                          onPressed: () async {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (c) => AlertDialog(
+                                title: const Text('Delete Submission'),
+                                content: const Text('Delete this submission record permanently?'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+                                  FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _rose600), child: const Text('Delete')),
+                                ],
+                              ),
+                            );
+                            if (ok == true) {
+                              try {
+                                await AdminService.deleteSubmission(id);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Submission deleted successfully.')),
+                                  );
+                                }
+                                _loadAllData();
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Error deleting submission: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
+                                  );
+                                }
+                              }
+                            }
+                          },
+                        ),
+                      ],
+                    );
+
+                    if (constraints.maxWidth < 600) {
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(sub['patientName'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
-                          Text('${sub['email'] ?? ''} • PIN: ${sub['postcode'] ?? '302017'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                          const SizedBox(height: 6),
-                          Text('Stage: ${sub['type'] ?? 'INITIAL'} • Submitted: ${sub['createdAt'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: isCritical ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
-                          child: Text(
-                            'Score: $score ${isCritical ? 'CRITICAL' : (score >= 21 ? 'MODERATE' : 'MILD')}',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isCritical ? _rose600 : _emerald600),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              iconBox,
+                              const SizedBox(width: 12),
+                              Expanded(child: infoColumn),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              alignment: WrapAlignment.spaceBetween,
+                              children: [scoreBadge, actionsRow],
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        iconBox,
+                        const SizedBox(width: 12),
+                        Expanded(child: infoColumn),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            TextButton(
-                              onPressed: () => _openViewResponsesModal(sub),
-                              child: const Text('View Answers', style: TextStyle(fontSize: 11, color: _indigo600)),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 16, color: _rose600),
-                              tooltip: 'Delete Submission',
-                              onPressed: () async {
-                                final ok = await showDialog<bool>(
-                                  context: context,
-                                  builder: (c) => AlertDialog(
-                                    title: const Text('Delete Submission'),
-                                    content: const Text('Delete this submission record permanently?'),
-                                    actions: [
-                                      TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
-                                      FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _rose600), child: const Text('Delete')),
-                                    ],
-                                  ),
-                                );
-                                if (ok == true) {
-                                  try {
-                                    await AdminService.deleteSubmission(id);
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Submission deleted successfully.')),
-                                      );
-                                    }
-                                    _loadAllData();
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Error deleting submission: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                                      );
-                                    }
-                                  }
-                                }
-                              },
-                            ),
+                            scoreBadge,
+                            const SizedBox(height: 8),
+                            actionsRow,
                           ],
                         ),
                       ],
-                    ),
-                  ],
+                    );
+                  },
                 ),
               );
             },
@@ -1810,36 +1964,25 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('CLINICIANS & DOCTORS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                Text('MANAGE REGISTERED CLINICAL PRACTITIONERS & GEOGRAPHIC COVERAGE PINCODES', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-              ],
-            ),
-            FilledButton.icon(
-              onPressed: () => _openAddDoctorDialog(),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add Clinician'),
-              style: FilledButton.styleFrom(backgroundColor: _indigo600),
-            ),
-          ],
+        _responsiveSectionHeader(
+          title: 'CLINICIANS & DOCTORS',
+          subtitle: 'MANAGE REGISTERED CLINICAL PRACTITIONERS & GEOGRAPHIC COVERAGE PINCODES',
+          trailing: FilledButton.icon(
+            onPressed: () => _openAddDoctorDialog(),
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Add Clinician'),
+            style: FilledButton.styleFrom(backgroundColor: _indigo600),
+          ),
         ),
         const SizedBox(height: 14),
 
         // 4 Summary Metrics
-        Row(
+        _responsiveKpiGrid(
           children: [
-            Expanded(child: _buildKpiCard('TOTAL CLINICIANS', '${_doctors.length}', 'REGISTERED PRACTITIONERS', Icons.medical_services_outlined, _indigo600)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildKpiCard('PINCODES COVERED', '5', 'ACTIVE DISTRICTS', Icons.map_outlined, _emerald600)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildKpiCard('COVERAGE REACH', '${_patients.length} Patients', 'LINKED IN TERRITORY', Icons.people_outline, _indigo600)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildKpiCard('CRITICAL IN TERRITORY', '0 Alerts', 'DIRECT CLINICAL ALERTS', Icons.warning_amber_rounded, _rose600)),
+            _buildKpiCard('TOTAL CLINICIANS', '${_doctors.length}', 'REGISTERED PRACTITIONERS', Icons.medical_services_outlined, _indigo600),
+            _buildKpiCard('PINCODES COVERED', '5', 'ACTIVE DISTRICTS', Icons.map_outlined, _emerald600),
+            _buildKpiCard('COVERAGE REACH', '${_patients.length} Patients', 'LINKED IN TERRITORY', Icons.people_outline, _indigo600),
+            _buildKpiCard('CRITICAL IN TERRITORY', '0 Alerts', 'DIRECT CLINICAL ALERTS', Icons.warning_amber_rounded, _rose600),
           ],
         ),
         const SizedBox(height: 14),
@@ -1894,10 +2037,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     ),
                   ],
                 ),
-                child: Row(
-                  children: [
-                    // Clinician Avatar with gradient ring
-                    Container(
+                child: LayoutBuilder(
+                  builder: (_, constraints) {
+                    final avatar = Container(
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
@@ -1926,150 +2068,126 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
+                    );
 
-                    // Doctor Info & Verified Status
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Dr. $displayName',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                    color: _adminPrimary,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.verified_rounded,
-                                size: 16,
-                                color: _emerald600,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              const Icon(Icons.mail_outline_rounded, size: 13, color: Color(0xFF94A3B8)),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  doc['email'] ?? '',
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Specialization Badge
-                    Expanded(
-                      flex: 2,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: _indigo50,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: _indigo600.withValues(alpha: 0.15)),
-                          ),
-                          child: Text(
-                            doc['specialization'] ?? 'Physician',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: _indigo600,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Service Territory Pincodes
-                    Expanded(
-                      flex: 2,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: pinList.map((pin) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.pin_drop_outlined, size: 11, color: Color(0xFF64748B)),
-                                const SizedBox(width: 3),
-                                Text(
-                                  pin,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF334155),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-
-                    // Patients in Territory / Assigned
-                    Expanded(
-                      flex: 2,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.people_alt_outlined, size: 16, color: Color(0xFF64748B)),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '$assignedCount Patients',
+                    final doctorInfo = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Dr. $displayName',
                                 style: const TextStyle(
-                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
+                                  fontSize: 15,
                                   color: _adminPrimary,
                                 ),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              const Text(
-                                'In Coverage Area',
-                                style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.verified_rounded,
+                              size: 16,
+                              color: _emerald600,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            const Icon(Icons.mail_outline_rounded, size: 13, color: Color(0xFF94A3B8)),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                doc['email'] ?? '',
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
 
-                    // Action Buttons (Modern Edit & Delete)
-                    Row(
+                    final specializationBadge = Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _indigo50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: _indigo600.withValues(alpha: 0.15)),
+                      ),
+                      child: Text(
+                        doc['specialization'] ?? 'Physician',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _indigo600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+
+                    final pinBadges = pinList.map((pin) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.pin_drop_outlined, size: 11, color: Color(0xFF64748B)),
+                            const SizedBox(width: 3),
+                            Text(
+                              pin,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF334155),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList();
+
+                    final territoryCount = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.people_alt_outlined, size: 16, color: Color(0xFF64748B)),
+                        ),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$assignedCount Patients',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _adminPrimary,
+                              ),
+                            ),
+                            const Text(
+                              'In Coverage Area',
+                              style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+
+                    final actionButtons = Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Tooltip(
@@ -2146,8 +2264,61 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           ),
                         ),
                       ],
-                    ),
-                  ],
+                    );
+
+                    if (constraints.maxWidth < 820) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              avatar,
+                              const SizedBox(width: 12),
+                              Expanded(child: doctorInfo),
+                              const SizedBox(width: 8),
+                              actionButtons,
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              specializationBadge,
+                              ...pinBadges,
+                              territoryCount,
+                            ],
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        avatar,
+                        const SizedBox(width: 16),
+                        Expanded(flex: 3, child: doctorInfo),
+                        Expanded(
+                          flex: 2,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: specializationBadge,
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: pinBadges,
+                          ),
+                        ),
+                        Expanded(flex: 2, child: territoryCount),
+                        actionButtons,
+                      ],
+                    );
+                  },
                 ),
               );
             },
@@ -2569,18 +2740,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(height: 10),
 
         // Demographic summary pills
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(16)),
               child: Text('Total: ${_patients.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _adminPrimary)),
             ),
-            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(16)),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.male_rounded, size: 14, color: Colors.blue),
                   const SizedBox(width: 4),
@@ -2588,11 +2761,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(color: Colors.pink.shade50, borderRadius: BorderRadius.circular(16)),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.female_rounded, size: 14, color: Colors.pink),
                   const SizedBox(width: 4),
@@ -2636,9 +2809,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               return Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-                child: Row(
-                  children: [
-                    CircleAvatar(
+                child: LayoutBuilder(
+                  builder: (_, constraints) {
+                    final avatar = CircleAvatar(
                       backgroundColor: isFemale ? Colors.pink.shade50 : isMale ? Colors.blue.shade50 : Colors.grey.shade100,
                       child: Text(
                         (p['fullName'] ?? p['name'] ?? 'U').toString().substring(0, 1).toUpperCase(),
@@ -2647,52 +2820,48 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           color: isFemale ? Colors.pink.shade700 : isMale ? Colors.blue.shade700 : _adminPrimary,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p['fullName'] ?? p['name'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
-                          Text(p['email'] ?? '', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Row(
-                        children: [
-                          Text('PIN: ${p['postcode'] ?? '302017'} • ', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isFemale ? Colors.pink.shade50 : isMale ? Colors.blue.shade50 : Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (isMale)
-                                  const Icon(Icons.male_rounded, size: 12, color: Colors.blue)
-                                else if (isFemale)
-                                  const Icon(Icons.female_rounded, size: 12, color: Colors.pink),
-                                const SizedBox(width: 2),
-                                Text(
-                                  '${p['gender'] ?? 'Not specified'}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: isFemale ? Colors.pink.shade700 : isMale ? Colors.blue.shade700 : Colors.grey.shade700,
-                                  ),
-                                ),
-                              ],
-                            ),
+                    );
+                    final participantInfo = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p['fullName'] ?? p['name'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
+                        Text(p['email'] ?? '', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                      ],
+                    );
+                    final metaRow = Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('PIN: ${p['postcode'] ?? '302017'} • ', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isFemale ? Colors.pink.shade50 : isMale ? Colors.blue.shade50 : Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                        ],
-                      ),
-                    ),
-                    OutlinedButton.icon(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isMale)
+                                const Icon(Icons.male_rounded, size: 12, color: Colors.blue)
+                              else if (isFemale)
+                                const Icon(Icons.female_rounded, size: 12, color: Colors.pink),
+                              const SizedBox(width: 2),
+                              Text(
+                                '${p['gender'] ?? 'Not specified'}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isFemale ? Colors.pink.shade700 : isMale ? Colors.blue.shade700 : Colors.grey.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                    final resetBtn = OutlinedButton.icon(
                       icon: const Icon(Icons.restart_alt_rounded, size: 14, color: _amber600),
                       label: const Text('Reset Survey', style: TextStyle(fontSize: 11, color: _amber600)),
                       onPressed: () async {
@@ -2725,8 +2894,44 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           }
                         }
                       },
-                    ),
-                  ],
+                    );
+
+                    if (constraints.maxWidth < 680) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              avatar,
+                              const SizedBox(width: 12),
+                              Expanded(child: participantInfo),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              spacing: 10,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              alignment: WrapAlignment.spaceBetween,
+                              children: [metaRow, resetBtn],
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        avatar,
+                        const SizedBox(width: 12),
+                        Expanded(flex: 2, child: participantInfo),
+                        Expanded(flex: 2, child: metaRow),
+                        resetBtn,
+                      ],
+                    );
+                  },
                 ),
               );
             },
@@ -2749,152 +2954,150 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('CLINICAL ANALYTICS & TRENDS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                Text('COHORT DROP-OFF FUNNEL, RISK SEVERITY BREAKDOWNS & GEOGRAPHIC HOTSPOTS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-              ],
-            ),
-            Row(
-              children: [
-                FilledButton.icon(
-                  onPressed: _exportAnalyticsCsv,
-                  icon: const Icon(Icons.download_rounded, size: 16),
-                  label: const Text('Export CSV'),
-                  style: FilledButton.styleFrom(backgroundColor: _indigo600),
-                ),
-                const SizedBox(width: 8),
-                // Category switcher
-                Row(
-                  children: [
-                    _buildAnalyticsCategoryPill('All Categories', 'ALL'),
-                    const SizedBox(width: 4),
-                    _buildAnalyticsCategoryPill('Addiction', 'ADDICTION'),
-                    const SizedBox(width: 4),
-                    _buildAnalyticsCategoryPill('Mental Health', 'MENTAL'),
-                  ],
-                ),
-              ],
-            ),
-          ],
+        _responsiveSectionHeader(
+          title: 'CLINICAL ANALYTICS & TRENDS',
+          subtitle: 'COHORT DROP-OFF FUNNEL, RISK SEVERITY BREAKDOWNS & GEOGRAPHIC HOTSPOTS',
+          trailing: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilledButton.icon(
+                onPressed: _exportAnalyticsCsv,
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text('Export CSV'),
+                style: FilledButton.styleFrom(backgroundColor: _indigo600),
+              ),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  _buildAnalyticsCategoryPill('All Categories', 'ALL'),
+                  _buildAnalyticsCategoryPill('Addiction', 'ADDICTION'),
+                  _buildAnalyticsCategoryPill('Mental Health', 'MENTAL'),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
 
         // 4 KPI Summary Cards
-        Row(
+        _responsiveKpiGrid(
           children: [
-            Expanded(child: _buildKpiCard('COMPLETED ASSESSMENTS', '$completedSubs', 'STAGE 2 & STAGE 3', Icons.check_circle_outline, _indigo600)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildKpiCard('CRITICAL SEVERITY ALERTS', '$criticalAlerts', 'SCORE >= 50 FLAGGED', Icons.warning_rounded, _rose600)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildKpiCard('OVERALL CRITICAL RATE', '$criticalRate%', 'COHORT RATIO', Icons.pie_chart_outline, _amber600)),
-            const SizedBox(width: 12),
-            Expanded(child: _buildKpiCard('TOP RISK AREA', topPincodes.isNotEmpty ? (topPincodes.first['pincode'] ?? '302017') : '302017', 'HIGHEST CRITICAL DENSITY', Icons.pin_drop_outlined, _indigo600)),
+            _buildKpiCard('COMPLETED ASSESSMENTS', '$completedSubs', 'STAGE 2 & STAGE 3', Icons.check_circle_outline, _indigo600),
+            _buildKpiCard('CRITICAL SEVERITY ALERTS', '$criticalAlerts', 'SCORE >= 50 FLAGGED', Icons.warning_rounded, _rose600),
+            _buildKpiCard('OVERALL CRITICAL RATE', '$criticalRate%', 'COHORT RATIO', Icons.pie_chart_outline, _amber600),
+            _buildKpiCard('TOP RISK AREA', topPincodes.isNotEmpty ? (topPincodes.first['pincode'] ?? '302017') : '302017', 'HIGHEST CRITICAL DENSITY', Icons.pin_drop_outlined, _indigo600),
           ],
         ),
         const SizedBox(height: 20),
 
         // Funnel & Risk Distribution Row
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        _responsivePanels(
+          breakpoint: 900,
+          gap: 14,
+          flexes: const [7, 5],
           children: [
             // 6-Stage Progression Funnel
-            Expanded(
-              flex: 7,
-              child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('CLINICAL PROGRESSION FUNNEL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _adminPrimary)),
                             Text('Drop-off from user onboarding through stage 3 critical triage', style: TextStyle(fontSize: 10, color: Colors.grey)),
                           ],
                         ),
-                        Text('6 Stages', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _indigo600)),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    if (funnel.isEmpty)
-                      _buildDefaultFunnel()
-                    else
-                      ...funnel.asMap().entries.map((entry) {
-                        final idx = entry.key + 1;
-                        final step = entry.value as Map<String, dynamic>;
-                        final stage = step['stage'] ?? '';
-                        final count = step['count'] ?? 0;
-                        final pct = (step['pct'] as num?)?.toInt() ?? 0;
-                        final isLast = idx == funnel.length;
+                      ),
+                      SizedBox(width: 8),
+                      Text('6 Stages', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _indigo600)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (funnel.isEmpty)
+                    _buildDefaultFunnel()
+                  else
+                    ...funnel.asMap().entries.map((entry) {
+                      final idx = entry.key + 1;
+                      final step = entry.value as Map<String, dynamic>;
+                      final stage = step['stage'] ?? '';
+                      final count = step['count'] ?? 0;
+                      final pct = (step['pct'] as num?)?.toInt() ?? 0;
+                      final isLast = idx == funnel.length;
 
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('$idx. $stage', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary)),
-                                  Text('$count ($pct%)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              LinearProgressIndicator(
-                                value: pct / 100.0,
-                                backgroundColor: Colors.grey.shade100,
-                                valueColor: AlwaysStoppedAnimation(isLast ? _rose600 : _indigo600),
-                                minHeight: 8,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                  ],
-                ),
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '$idx. $stage',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text('$count ($pct%)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            LinearProgressIndicator(
+                              value: pct / 100.0,
+                              backgroundColor: Colors.grey.shade100,
+                              valueColor: AlwaysStoppedAnimation(isLast ? _rose600 : _indigo600),
+                              minHeight: 8,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                ],
               ),
             ),
-            const SizedBox(width: 14),
 
             // Severity Distribution
-            Expanded(
-              flex: 5,
-              child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('SEVERITY DISTRIBUTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _adminPrimary)),
-                    const Text('Stratified participant assessment scores', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                    const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('SEVERITY DISTRIBUTION', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _adminPrimary)),
+                  const Text('Stratified participant assessment scores', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                  const SizedBox(height: 16),
 
-                    _buildRiskCard('Mild / Low Risk', riskDist.isNotEmpty ? '${riskDist[0]['count'] ?? 0}' : '11', _emerald600, _emerald50),
-                    const SizedBox(height: 10),
-                    _buildRiskCard('Moderate / At-Risk', riskDist.length > 1 ? '${riskDist[1]['count'] ?? 0}' : '0', _amber600, _amber50),
-                    const SizedBox(height: 10),
-                    _buildRiskCard('Critical / Severe (Alerted)', riskDist.length > 2 ? '${riskDist[2]['count'] ?? 0}' : '$criticalAlerts', _rose600, _rose50),
+                  _buildRiskCard('Mild / Low Risk', riskDist.isNotEmpty ? '${riskDist[0]['count'] ?? 0}' : '11', _emerald600, _emerald50),
+                  const SizedBox(height: 10),
+                  _buildRiskCard('Moderate / At-Risk', riskDist.length > 1 ? '${riskDist[1]['count'] ?? 0}' : '0', _amber600, _amber50),
+                  const SizedBox(height: 10),
+                  _buildRiskCard('Critical / Severe (Alerted)', riskDist.length > 2 ? '${riskDist[2]['count'] ?? 0}' : '$criticalAlerts', _rose600, _rose50),
 
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Auto-escalation on Critical Severity', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                        Text('$criticalAlerts active cases', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _rose600)),
-                      ],
-                    ),
-                  ],
-                ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text('Auto-escalation on Critical Severity', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('$criticalAlerts active cases', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _rose600)),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
@@ -2923,42 +3126,30 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     final pin = topPincodes[i] as Map<String, dynamic>;
                     final rate = (pin['criticalRate'] as num?)?.toInt() ?? 0;
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(4)),
-                            child: Text(pin['pincode'] ?? '302017', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary)),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(child: Text('Assessments: ${pin['totalSubmissions'] ?? 0}', style: const TextStyle(fontSize: 11, color: Colors.grey))),
-                          Expanded(child: Text('Critical: ${pin['criticalCount'] ?? 0}', style: const TextStyle(fontSize: 11, color: _rose600, fontWeight: FontWeight.bold))),
-                          Expanded(
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 80,
-                                  child: LinearProgressIndicator(
-                                    value: rate / 100.0,
-                                    backgroundColor: Colors.grey.shade100,
-                                    valueColor: AlwaysStoppedAnimation(rate > 30 ? _rose600 : _emerald600),
-                                    minHeight: 6,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text('$rate%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-                              ],
+                    return _buildResponsiveHotspotRow(
+                      pincode: (pin['pincode'] ?? '302017').toString(),
+                      statusLabel: rate > 30 ? 'HIGH RISK' : 'STABLE',
+                      isHighRisk: rate > 30,
+                      details: [
+                        Text('Assessments: ${pin['totalSubmissions'] ?? 0}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Text('Critical: ${pin['criticalCount'] ?? 0}', style: const TextStyle(fontSize: 11, color: _rose600, fontWeight: FontWeight.bold)),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 80,
+                              child: LinearProgressIndicator(
+                                value: rate / 100.0,
+                                backgroundColor: Colors.grey.shade100,
+                                valueColor: AlwaysStoppedAnimation(rate > 30 ? _rose600 : _emerald600),
+                                minHeight: 6,
+                              ),
                             ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: rate > 30 ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
-                            child: Text(rate > 30 ? 'HIGH RISK' : 'STABLE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: rate > 30 ? _rose600 : _emerald600)),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 8),
+                            Text('$rate%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                          ],
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -3029,7 +3220,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(s['stage'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary)),
+                  Expanded(
+                    child: Text(
+                      s['stage'] as String,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Text('${s['count']} ($pct%)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
                 ],
               ),
@@ -3049,25 +3247,68 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _buildDefaultPincodes() {
+    return _buildResponsiveHotspotRow(
+      pincode: '302017',
+      statusLabel: 'HIGH RISK',
+      isHighRisk: true,
+      details: const [
+        Text('Total Assessments: 2', style: TextStyle(fontSize: 11, color: Colors.grey)),
+        Text('Critical Cases: 1', style: TextStyle(fontSize: 11, color: _rose600, fontWeight: FontWeight.bold)),
+        Text('Ratio: 50%', style: TextStyle(fontSize: 11, color: Colors.grey)),
+      ],
+    );
+  }
+
+  /// Renders a geographic hotspot row horizontally on wide screens and wrapped on narrow widths.
+  Widget _buildResponsiveHotspotRow({
+    required String pincode,
+    required List<Widget> details,
+    required String statusLabel,
+    required bool isHighRisk,
+  }) {
+    final pinBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(4)),
+      child: Text(pincode, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary)),
+    );
+    final statusBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: isHighRisk ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
+      child: Text(statusLabel, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isHighRisk ? _rose600 : _emerald600)),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(4)),
-            child: const Text('302017', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary)),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(child: Text('Total Assessments: 2', style: TextStyle(fontSize: 11, color: Colors.grey))),
-          const Expanded(child: Text('Critical Cases: 1', style: TextStyle(fontSize: 11, color: _rose600, fontWeight: FontWeight.bold))),
-          const Expanded(child: Text('Ratio: 50%', style: TextStyle(fontSize: 11, color: Colors.grey))),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: _rose50, borderRadius: BorderRadius.circular(6)),
-            child: const Text('HIGH RISK', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _rose600)),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (_, constraints) {
+          if (constraints.maxWidth < 560) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [pinBadge, statusBadge],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: details,
+                ),
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              pinBadge,
+              const SizedBox(width: 14),
+              ...details.map((w) => Expanded(child: w)),
+              statusBadge,
+            ],
+          );
+        },
       ),
     );
   }
@@ -3092,57 +3333,44 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('SURVEY EDITOR & PROTOCOL LOGIC', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                Text('CONFIGURABLE SCORING THRESHOLDS, SECTIONS, QUESTION BANK & DISPLAY LOGIC', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-              ],
-            ),
-            Row(
-              children: [
-                _buildEditorCategoryPill('Addiction Path', 'ADDICTION'),
-                const SizedBox(width: 6),
-                _buildEditorCategoryPill('Mental Health Path', 'MENTAL'),
-              ],
-            ),
-          ],
+        _responsiveSectionHeader(
+          title: 'SURVEY EDITOR & PROTOCOL LOGIC',
+          subtitle: 'CONFIGURABLE SCORING THRESHOLDS, SECTIONS, QUESTION BANK & DISPLAY LOGIC',
+          trailing: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _buildEditorCategoryPill('Addiction Path', 'ADDICTION'),
+              _buildEditorCategoryPill('Mental Health Path', 'MENTAL'),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
 
         // Threshold Cards Row
-        Row(
+        _responsivePanels(
+          breakpoint: 760,
+          gap: 12,
           children: [
-            Expanded(
-              child: _buildThresholdCard('STAGE 3 UNLOCK', '$threshold', 'Min score required to unlock Stage 3 detailed modules', Icons.lock_open_rounded, _indigo600, () => _openEditThresholdDialog('threshold', threshold)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildThresholdCard('CRITICAL VALUE', '$criticalVal', 'Score threshold for highlighting critical severity risk', Icons.notification_important_rounded, _rose600, () => _openEditThresholdDialog('criticalValue', criticalVal)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('NOTIFICATION TEMPLATE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey)),
-                    const SizedBox(height: 6),
-                    const Text('Follow-Up Email', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                    const SizedBox(height: 6),
-                    OutlinedButton.icon(
-                      onPressed: _openEditEmailTemplateDialog,
-                      icon: const Icon(Icons.edit_note_rounded, size: 14),
-                      label: const Text('Edit Template', style: TextStyle(fontSize: 11)),
-                    ),
-                  ],
-                ),
+            _buildThresholdCard('STAGE 3 UNLOCK', '$threshold', 'Min score required to unlock Stage 3 detailed modules', Icons.lock_open_rounded, _indigo600, () => _openEditThresholdDialog('threshold', threshold)),
+            _buildThresholdCard('CRITICAL VALUE', '$criticalVal', 'Score threshold for highlighting critical severity risk', Icons.notification_important_rounded, _rose600, () => _openEditThresholdDialog('criticalValue', criticalVal)),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('NOTIFICATION TEMPLATE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey)),
+                  const SizedBox(height: 6),
+                  const Text('Follow-Up Email', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _adminPrimary)),
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    onPressed: _openEditEmailTemplateDialog,
+                    icon: const Icon(Icons.edit_note_rounded, size: 14),
+                    label: const Text('Edit Template', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
               ),
             ),
           ],
@@ -3150,74 +3378,75 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(height: 20),
 
         // 2-Column: Left Sections List, Right Question Bank
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        _responsivePanels(
+          breakpoint: 860,
+          gap: 14,
+          flexes: const [4, 8],
           children: [
             // Left Column: Sections
-            Expanded(
-              flex: 4,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('SECTIONS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                    const SizedBox(height: 10),
-                    if (sections.isEmpty)
-                      const Text('No sections configured', style: TextStyle(fontSize: 11, color: Colors.grey))
-                    else
-                      ...sections.map((sec) {
-                        final isSelected = sec['id'] == _selectedSectionId;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: InkWell(
-                            onTap: () => setState(() => _selectedSectionId = sec['id'] as int?),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: isSelected ? _indigo50 : Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: isSelected ? _indigo600 : Colors.grey.shade200),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      sec['title'] ?? 'Section',
-                                      style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 12, color: isSelected ? _indigo600 : _adminPrimary),
-                                    ),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('SECTIONS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: _adminPrimary)),
+                  const SizedBox(height: 10),
+                  if (sections.isEmpty)
+                    const Text('No sections configured', style: TextStyle(fontSize: 11, color: Colors.grey))
+                  else
+                    ...sections.map((sec) {
+                      final isSelected = sec['id'] == _selectedSectionId;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: InkWell(
+                          onTap: () => setState(() => _selectedSectionId = sec['id'] as int?),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: isSelected ? _indigo50 : Colors.grey.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: isSelected ? _indigo600 : Colors.grey.shade200),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    sec['title'] ?? 'Section',
+                                    style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 12, color: isSelected ? _indigo600 : _adminPrimary),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
-                                    child: Text('STAGE 2', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
-                                  ),
-                                ],
-                              ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+                                  child: Text('STAGE 2', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
+                                ),
+                              ],
                             ),
                           ),
-                        );
-                      }),
-                  ],
-                ),
+                        ),
+                      );
+                    }),
+                ],
               ),
             ),
-            const SizedBox(width: 14),
 
             // Right Column: Question Bank
-            Expanded(
-              flex: 8,
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(activeSection['title'] ?? 'Question Bank', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _adminPrimary)),
                         FilledButton.icon(
@@ -3228,59 +3457,59 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                  ),
+                  const SizedBox(height: 12),
 
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Filter questions...',
-                        prefixIcon: const Icon(Icons.search, size: 16),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onChanged: (v) => setState(() => _questionSearch = v),
+                  TextField(
+                    decoration: InputDecoration(
+                      hintText: 'Filter questions...',
+                      prefixIcon: const Icon(Icons.search, size: 16),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                    const SizedBox(height: 12),
+                    onChanged: (v) => setState(() => _questionSearch = v),
+                  ),
+                  const SizedBox(height: 12),
 
-                    if (filteredQs.isEmpty)
-                      const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No questions found in this section.')))
-                    else
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: filteredQs.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (ctx, i) {
-                          final q = filteredQs[i] as Map<String, dynamic>;
-                          final type = q['type'] ?? 'SELECT';
-                          return Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(Icons.drag_indicator_rounded, color: Colors.grey, size: 18),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(color: _indigo50, borderRadius: BorderRadius.circular(4)),
-                                        child: Text(type.toString().toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _indigo600)),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(q['text'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary)),
-                                    ],
-                                  ),
+                  if (filteredQs.isEmpty)
+                    const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No questions found in this section.')))
+                  else
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: filteredQs.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (ctx, i) {
+                        final q = filteredQs[i] as Map<String, dynamic>;
+                        final type = q['type'] ?? 'SELECT';
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.drag_indicator_rounded, color: Colors.grey, size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(color: _indigo50, borderRadius: BorderRadius.circular(4)),
+                                      child: Text(type.toString().toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _indigo600)),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(q['text'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _adminPrimary)),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                  ],
-                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                ],
               ),
             ),
           ],
@@ -3716,34 +3945,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('SYSTEM AUDIT & SECURITY LOGS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _adminPrimary)),
-                Text('IMMUTABLE AUDIT TRAIL, SECURITY EVENTS & ADMINISTRATIVE ACTIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-              ],
-            ),
-            Row(
-              children: [
-                FilledButton.icon(
-                  onPressed: _exportLogsCsv,
-                  icon: const Icon(Icons.download_rounded, size: 16),
-                  label: const Text('Export CSV'),
-                  style: FilledButton.styleFrom(backgroundColor: _indigo600),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _purgeLogs,
-                  icon: const Icon(Icons.delete_sweep_rounded, size: 16, color: _rose600),
-                  label: const Text('Purge Logs', style: TextStyle(color: _rose600)),
-                  style: OutlinedButton.styleFrom(side: const BorderSide(color: _rose600)),
-                ),
-              ],
-            ),
-          ],
+        _responsiveSectionHeader(
+          title: 'SYSTEM AUDIT & SECURITY LOGS',
+          subtitle: 'IMMUTABLE AUDIT TRAIL, SECURITY EVENTS & ADMINISTRATIVE ACTIONS',
+          trailing: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: _exportLogsCsv,
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text('Export CSV'),
+                style: FilledButton.styleFrom(backgroundColor: _indigo600),
+              ),
+              OutlinedButton.icon(
+                onPressed: _purgeLogs,
+                icon: const Icon(Icons.delete_sweep_rounded, size: 16, color: _rose600),
+                label: const Text('Purge Logs', style: TextStyle(color: _rose600)),
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: _rose600)),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -3762,23 +3984,45 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             itemBuilder: (ctx, i) {
               final log = _logs[i] as Map<String, dynamic>;
               final action = (log['action'] ?? 'EVENT').toString();
+              final timestampText = Text(log['createdAt'] ?? '', style: const TextStyle(fontSize: 11, color: Colors.grey));
+              final actionBadge = Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: _indigo50, borderRadius: BorderRadius.circular(4)),
+                child: Text(action, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _indigo600)),
+              );
+              final detailsText = Text(log['details'] ?? log['message'] ?? 'Action performed', style: const TextStyle(fontSize: 11, color: _adminPrimary));
+
               return Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
-                child: Row(
-                  children: [
-                    Text(log['createdAt'] ?? '', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                    const SizedBox(width: 14),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: _indigo50, borderRadius: BorderRadius.circular(4)),
-                      child: Text(action, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _indigo600)),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(log['details'] ?? log['message'] ?? 'Action performed', style: const TextStyle(fontSize: 11, color: _adminPrimary)),
-                    ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (_, constraints) {
+                    if (constraints.maxWidth < 640) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [timestampText, actionBadge],
+                          ),
+                          const SizedBox(height: 6),
+                          detailsText,
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        timestampText,
+                        const SizedBox(width: 14),
+                        actionBadge,
+                        const SizedBox(width: 14),
+                        Expanded(child: detailsText),
+                      ],
+                    );
+                  },
                 ),
               );
             },
