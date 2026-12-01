@@ -1,0 +1,223 @@
+import 'dart:convert';
+
+import 'package:atk/admin/admin_dashboard_page.dart';
+import 'package:atk/admin/admin_service.dart';
+import 'package:atk/doctor/doctor_dashboard_page.dart';
+import 'package:atk/doctor/doctor_service.dart';
+import 'package:atk/patient/bloc/survey_question_cubit.dart';
+import 'package:atk/patient/models/survey_args.dart';
+import 'package:atk/patient/pages/survey_question_page.dart';
+import 'package:atk/patient/pages/survey_questions.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets('doctor dashboard keeps cached patients on refresh error and signs out to /doctor', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(DoctorService.signOut);
+    FlutterSecureStorage.setMockInitialValues({'atk_doctor_token': 'test'});
+    var calls = 0;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            routes: {
+              '/': (_) => const DoctorDashboardPage(),
+              '/doctor': (_) => const Scaffold(body: Text('Doctor Sign In Route')),
+              '/login': (_) => const Scaffold(body: Text('Patient Sign In Route')),
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Patient Alpha'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Refresh'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Refresh failed (showing cached data):'), findsOneWidget);
+        expect(find.text('Patient Alpha'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Profile menu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Log out'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Doctor Sign In Route'), findsOneWidget);
+        expect(find.text('Patient Sign In Route'), findsNothing);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/doctor/patients') {
+          calls++;
+          if (calls == 2) {
+            return http.Response('{"error":"Temporary upstream failure"}', 503);
+          }
+          return http.Response(
+            jsonEncode({
+              'doctor': {
+                'fullName': 'Clinician One',
+                'servicePincode': '302017',
+              },
+              'doctorPincodes': ['302017'],
+              'patients': [
+                {
+                  'id': 'p1',
+                  'name': 'Patient Alpha',
+                  'email': 'alpha@test.invalid',
+                  'pinCode': '302017',
+                  'maxScore': 42,
+                  'isCriticalRisk': true,
+                  'surveyCategory': 'ADDICTION',
+                  'submissions': [],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
+
+  testWidgets('admin handles empty participant name without RangeError and switches survey editor sections/categories', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AdminService.signOut);
+    FlutterSecureStorage.setMockInitialValues({'atk_admin_token': 'test'});
+    String? requestedCategory;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MaterialApp(home: AdminDashboardPage()));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Participants (1)'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Participant'), findsOneWidget);
+
+        await tester.tap(find.text('Survey Editor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Question One'), findsOneWidget);
+
+        await tester.tap(find.text('Section Two'));
+        await tester.pumpAndSettle();
+        expect(find.text('Question Two'), findsOneWidget);
+
+        await tester.tap(find.text('Mental Health Path'));
+        await tester.pumpAndSettle();
+        expect(requestedCategory, 'MENTAL');
+        expect(find.text('Mental Question'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        switch (request.url.path) {
+          case '/admin/profile':
+            return http.Response('{"admin":{"fullName":"Admin Tester"}}', 200);
+          case '/admin/patients':
+            return http.Response(
+              '{"patients":[{"userId":"p1","fullName":"","email":"empty@test.invalid","postcode":"","gender":"Female"}]}',
+              200,
+            );
+          case '/admin/survey-editor':
+            requestedCategory = request.url.queryParameters['category'];
+            if (requestedCategory == 'MENTAL') {
+              return http.Response(
+                jsonEncode({
+                  'settings': {'threshold': 30, 'criticalValue': 50},
+                  'sections': [
+                    {
+                      'name': 'Mental Section',
+                      'slug': 'mental_section',
+                      'stage': 'STAGE 2',
+                      'questions': [
+                        {'text': 'Mental Question', 'kind': 'choice'},
+                      ],
+                    },
+                  ],
+                }),
+                200,
+              );
+            }
+            return http.Response(
+              jsonEncode({
+                'settings': {'threshold': 30, 'criticalValue': 50},
+                'sections': [
+                  {
+                    'name': 'Section One',
+                    'slug': 'section_one',
+                    'stage': 'STAGE 2',
+                    'questions': [
+                      {'text': 'Question One', 'kind': 'choice'},
+                    ],
+                  },
+                  {
+                    'name': 'Section Two',
+                    'slug': 'section_two',
+                    'stage': 'STAGE 2',
+                    'questions': [
+                      {'text': 'Question Two', 'kind': 'choice'},
+                    ],
+                  },
+                ],
+              }),
+              200,
+            );
+          default:
+            return http.Response('{}', 200);
+        }
+      }),
+    );
+  });
+
+  testWidgets('survey PageView stays synced on rapid Previous -> Next transition', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+    final args = SurveyArgs(
+      id: 'draft-1',
+      type: 'MENTAL_STANDALONE',
+      answers: const {'q1': '0', 'q2': '1'},
+      questions: const [
+        SurveyItem(id: 'q1', text: 'First Prompt', options: ['Yes', 'No']),
+        SurveyItem(id: 'q2', text: 'Second Prompt', options: ['Rarely', 'Often']),
+      ],
+    );
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider(
+              create: (_) => SurveyQuestionCubit(args),
+              child: SurveyQuestionPage(args: args),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Second Prompt'), findsOneWidget);
+
+        await tester.tap(find.text('Previous'));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Second Prompt'), findsOneWidget);
+      },
+      () => MockClient((request) async => http.Response('{}', 200)),
+    );
+  });
+}

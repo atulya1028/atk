@@ -12,7 +12,7 @@ export function isInitialQuestion(id, section) {
 }
 
 export function restoreInitialAnswers(answers) {
-  const restored = { ...answers };
+  const restored = { ...(answers && typeof answers === 'object' ? answers : {}) };
   for (const [retiredId, retainedId] of retiredInitialQuestionIds) {
     if (restored[retainedId] == null && restored[retiredId] != null) {
       restored[retainedId] = restored[retiredId];

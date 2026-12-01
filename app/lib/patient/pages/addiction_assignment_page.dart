@@ -125,13 +125,11 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
           context.read<AddictionDashboardCubit>().loadSurveyStatus(),
       home: _homeTab(state),
       progress: _progressTab(state),
-      account: state.tab == 2
-          ? ProfileScreen(
-              onLogout: _logout,
-              onProfileUpdated: () =>
-                  context.read<AddictionDashboardCubit>().loadSurveyStatus(),
-            )
-          : const SizedBox.shrink(),
+      account: ProfileScreen(
+        onLogout: _logout,
+        onProfileUpdated: () =>
+            context.read<AddictionDashboardCubit>().loadSurveyStatus(),
+      ),
     );
   }
 

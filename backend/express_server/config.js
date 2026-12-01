@@ -49,20 +49,14 @@ const origins = (process.env.APP_ORIGINS || "")
 
 export const isAllowedOrigin = (origin) => {
   if (!origin) return true;
-  if (!origins.length) return true;
   if (origins.includes(origin)) return true;
+  if (production) {
+    return false;
+  }
+  if (!origins.length) return true;
   try {
     const url = new URL(origin);
     if (["localhost", "127.0.0.1"].includes(url.hostname)) return true;
-    if (
-      url.hostname.endsWith(".nip.io") ||
-      url.hostname.endsWith(".duckdns.org") ||
-      url.hostname.includes("novtek") ||
-      url.hostname === "51.20.4.247" ||
-      url.hostname === "3.25.123.28"
-    ) {
-      return true;
-    }
   } catch {}
   return false;
 };

@@ -92,11 +92,14 @@ class HomeCubit extends Cubit<HomeState> {
   }
 
   Future<void> logout() async {
+    if (state.loggingOut) return;
     emit(state.copyWith(loggingOut: true, clearError: true));
     try {
       await ApiClient.logout();
+      if (isClosed) return;
       emit(state.copyWith(loggingOut: false, signedOut: true));
     } catch (_) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           loggingOut: false,

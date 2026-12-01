@@ -41,7 +41,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
   ];
 
   void _finish() {
-    Navigator.pushNamed(context, '/login');
+    Navigator.pushReplacementNamed(context, '/login');
   }
 
   void _next(int page) {

@@ -118,6 +118,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
   }
 
   Future<void> _submitRegistration() async {
+    if (_isSaving) return;
     final isFormValid = _formKey.currentState?.validate() ?? false;
 
     if (_pincodes.isEmpty) {
@@ -365,7 +366,9 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _specController,
+                  enabled: !state.isSaving,
                   autovalidateMode: AutovalidateMode.onUserInteraction,
+                  onChanged: (_) => _updateState(() {}),
                   decoration: const InputDecoration(
                     hintText: 'e.g. Addiction Medicine, Psychiatry',
                     prefixIcon: Icon(Icons.local_hospital_outlined, color: _primaryColor),
@@ -401,11 +404,13 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                           color: isSelected ? _primaryColor : Colors.grey.shade300,
                         ),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _specController.text = spec;
-                        });
-                      },
+                      onPressed: state.isSaving
+                          ? null
+                          : () {
+                              _updateState(() {
+                                _specController.text = spec;
+                              });
+                            },
                     );
                   }).toList(),
                 ),

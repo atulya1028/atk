@@ -69,9 +69,11 @@ export const publicSurveyQuestions = (questions) =>
 export const isAnswerValid = (question, value) => {
   if (!Number.isInteger(value)) return false;
   if (question.kind === "number") {
-    return value >= question.min && value <= question.max;
+    const min = Number.isInteger(question.min) ? question.min : 0;
+    const max = Number.isInteger(question.max) ? question.max : 120;
+    return value >= min && value <= max;
   }
-  return value >= 0 && value < question.options.length;
+  return Array.isArray(question.options) && value >= 0 && value < question.options.length;
 };
 
 const LOGIC_RULES = [
@@ -169,8 +171,8 @@ export const visibleQuestionsForAnswers = (
           answers[genderQuestion.id] ?? answers[String(genderQuestion.id)],
         );
         visible = label === "female";
-      } else if (context.gender) {
-        visible = String(context.gender).trim().toLowerCase() === "female";
+      } else {
+        visible = String(context.gender || "").trim().toLowerCase() === "female";
       }
     }
 
@@ -247,10 +249,13 @@ const CLINICAL_YES_KEYWORDS = [
 
 export const calculateOptionScore = (question, selectedIndex) => {
   if (selectedIndex == null || selectedIndex < 0) return 0;
-  if (!question.options || !question.options[selectedIndex]) {
-    if (question.kind === "number" && typeof selectedIndex === "number") {
+  if (question.kind === "number") {
+    if (question.scoreScale === true && typeof selectedIndex === "number") {
       return Math.min(10, Math.max(0, selectedIndex));
     }
+    return 0;
+  }
+  if (!question.options || !question.options[selectedIndex]) {
     return 0;
   }
   const option = question.options[selectedIndex];

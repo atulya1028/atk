@@ -135,6 +135,7 @@ class ApiClient {
       throw ApiException(
         decoded['error'] as String? ??
             'Request failed (${response.statusCode}). Please try again.',
+        statusCode: response.statusCode,
       );
     }
     return decoded;
@@ -170,29 +171,21 @@ class ApiClient {
         false;
   }
 
-  static Future<bool> _refreshSession() async {
-    final token = await AppStorage.read(key: 'atk_refresh_token');
-    if (token == null) return false;
-    try {
-      final result = await _request(
-        '/auth/refresh',
-        body: {'refreshToken': token},
-      );
-      final accessToken = result['accessToken'] as String?;
-      final refreshToken = result['refreshToken'] as String?;
-      if (accessToken != null) {
-        await AppStorage.write(key: 'atk_access_token', value: accessToken);
-      }
+  static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
+    baseUrl: _baseUrl,
+    lockKey: 'atk_refresh_token',
+    readRefreshToken: () => AppStorage.read(key: 'atk_refresh_token'),
+    writeTokens: (accessToken, refreshToken) async {
+      await AppStorage.write(key: 'atk_access_token', value: accessToken);
       if (refreshToken != null) {
         await AppStorage.write(key: 'atk_refresh_token', value: refreshToken);
       }
-      return true;
-    } on ApiException {
+    },
+    clearTokens: () async {
       await AppStorage.delete(key: 'atk_access_token');
       await AppStorage.delete(key: 'atk_refresh_token');
-      return false;
-    }
-  }
+    },
+  );
 
   static Future<Map<String, dynamic>> getAccountProfile() async {
     final data = await _request('/user/profile', method: 'GET', authenticated: true);
@@ -287,8 +280,10 @@ class ApiClient {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.message);
+  const ApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
+  bool get isUnauthorized => statusCode == 401 || message == 'Please sign in again.';
   @override
   String toString() => message;
 }

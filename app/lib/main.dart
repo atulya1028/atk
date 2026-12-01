@@ -196,7 +196,9 @@ class MyApp extends StatelessWidget {
               create: (_) => HomeCubit()..loadSurveyStats(),
               child: HomePage(
                 email:
-                    ModalRoute.of(context)?.settings.arguments as String? ?? '',
+                    ModalRoute.of(context)?.settings.arguments is String
+                        ? ModalRoute.of(context)!.settings.arguments as String
+                        : '',
               ),
             ),
             '/doctor': (context) => const DoctorLoginPage(),

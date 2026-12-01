@@ -7,13 +7,15 @@ import '../patient/services/app_storage.dart';
 class AdminService {
   AdminService._();
 
+  static const _tokenKey = 'atk_admin_token';
+  static const _refreshKey = 'atk_admin_refresh_token';
   static String? _cachedToken;
 
   static String get baseUrl => ApiClient.baseUrl;
 
   static Future<String?> getToken() async {
     if (_cachedToken != null && _cachedToken!.isNotEmpty) return _cachedToken;
-    final token = await AppStorage.read(key: 'atk_admin_token');
+    final token = await AppStorage.read(key: _tokenKey);
     if (token != null && token.isNotEmpty) {
       _cachedToken = token;
       return token;
@@ -23,18 +25,82 @@ class AdminService {
 
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
-    return token != null && token.isNotEmpty;
+    if (token != null && token.isNotEmpty && !AtkHttpHelpers.isJwtExpired(token)) {
+      return true;
+    }
+    final refreshed = await _refreshSession();
+    if (!refreshed && token != null) {
+      _cachedToken = null;
+      await AppStorage.delete(key: _tokenKey);
+    }
+    return refreshed;
   }
+
+  static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
+    baseUrl: baseUrl,
+    lockKey: _refreshKey,
+    readRefreshToken: () => AppStorage.read(key: _refreshKey),
+    writeTokens: (accessToken, refreshToken) async {
+      _cachedToken = accessToken;
+      await AppStorage.write(key: _tokenKey, value: accessToken);
+      if (refreshToken != null) {
+        await AppStorage.write(key: _refreshKey, value: refreshToken);
+      }
+    },
+    clearTokens: () async {
+      _cachedToken = null;
+      await AppStorage.delete(key: _tokenKey);
+      await AppStorage.delete(key: _refreshKey);
+    },
+  );
 
   static Future<void> signOut() async {
-    _cachedToken = null;
-    await AppStorage.delete(key: 'atk_admin_token');
-    await AppStorage.delete(key: 'atk_admin_refresh_token');
-    await AppStorage.delete(key: 'atk_admin_email');
+    try {
+      AtkHttpHelpers.requireSecureTransport(baseUrl);
+      final refreshToken = await AppStorage.read(key: _refreshKey);
+      var accessToken = await getToken();
+      if ((accessToken == null || AtkHttpHelpers.isJwtExpired(accessToken)) &&
+          refreshToken != null) {
+        if (await _refreshSession()) {
+          accessToken = await getToken();
+        }
+      }
+      final currentRefresh = await AppStorage.read(key: _refreshKey);
+      if (accessToken != null &&
+          accessToken.isNotEmpty &&
+          currentRefresh != null &&
+          currentRefresh.isNotEmpty) {
+        await http
+            .post(
+              Uri.parse('$baseUrl/auth/logout'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $accessToken',
+              },
+              body: jsonEncode({'refreshToken': currentRefresh}),
+            )
+            .timeout(const Duration(seconds: 15));
+      }
+    } catch (_) {
+      // Always clear local session even if network revoke fails.
+    } finally {
+      _cachedToken = null;
+      await AppStorage.delete(key: _tokenKey);
+      await AppStorage.delete(key: _refreshKey);
+      await AppStorage.delete(key: 'atk_admin_email');
+    }
   }
 
-  static Future<Map<String, String>> _authHeaders() =>
-      AtkHttpHelpers.authHeaders(getToken);
+  static Future<http.Response> _sendAuthed(
+    Future<http.Response> Function(Map<String, String> headers) action,
+  ) {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
+    return AtkHttpHelpers.sendAuthenticated(
+      action: action,
+      readAccessToken: getToken,
+      onUnauthorizedRefresh: _refreshSession,
+    );
+  }
 
   static Future<http.Response> _sendSafe(
     Future<http.Response> Function() action,
@@ -44,15 +110,12 @@ class AdminService {
       AtkHttpHelpers.safeJsonDecode(body);
 
   static Future<void> signInWithPassword(String password) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/admin/password');
-    if (uri.scheme != 'https' &&
-        !AtkHttpHelpers.isLocalOrAllowedHttpHost(uri)) {
-      throw Exception('Master password sign-in requires HTTPS.');
-    }
     final response = await _sendSafe(
       () => http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({'password': password}),
       ).timeout(const Duration(seconds: 30)),
     );
@@ -65,18 +128,19 @@ class AdminService {
       throw Exception(result['error'] ?? 'Unable to sign in. Please try again.');
     }
 
-    await AppStorage.delete(key: 'atk_admin_refresh_token');
+    await AppStorage.delete(key: _refreshKey);
     await AppStorage.write(key: 'atk_admin_email', value: user['email'] as String);
-    await AppStorage.write(key: 'atk_admin_token', value: token);
+    await AppStorage.write(key: _tokenKey, value: token);
     _cachedToken = token;
   }
 
   static Future<Map<String, dynamic>> sendOtp(String email) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/send-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: const {'Content-Type': 'application/json'},
           body: jsonEncode({'email': email.trim().toLowerCase(), 'role': 'admin'}),
         )
         .timeout(const Duration(seconds: 30)));
@@ -93,11 +157,12 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/verify-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: const {'Content-Type': 'application/json'},
           body: jsonEncode({
             'email': email.trim().toLowerCase(),
             'otp': otp.trim(),
@@ -116,12 +181,15 @@ class AdminService {
 
     final accessToken = decoded['accessToken'] as String?;
     final refreshToken = decoded['refreshToken'] as String?;
-    if (accessToken != null) {
-      _cachedToken = accessToken;
-      await AppStorage.write(key: 'atk_admin_token', value: accessToken);
+    if (accessToken == null || accessToken.isEmpty) {
+      throw Exception('Sign-in did not return an active session. Please try again.');
     }
-    if (refreshToken != null) {
-      await AppStorage.write(key: 'atk_admin_refresh_token', value: refreshToken);
+    _cachedToken = accessToken;
+    await AppStorage.write(key: _tokenKey, value: accessToken);
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await AppStorage.write(key: _refreshKey, value: refreshToken);
+    } else {
+      await AppStorage.delete(key: _refreshKey);
     }
     await AppStorage.write(key: 'atk_admin_email', value: email.trim().toLowerCase());
 
@@ -129,9 +197,10 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> getProfile() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/profile');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -143,10 +212,13 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> getStats({String? category}) async {
-    final headers = await _authHeaders();
-    final q = category != null && category.isNotEmpty ? '?category=$category' : '';
+    final q = category != null && category.isNotEmpty
+        ? '?category=${Uri.encodeQueryComponent(category)}'
+        : '';
     final uri = Uri.parse('$baseUrl/admin/stats$q');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -158,10 +230,13 @@ class AdminService {
   }
 
   static Future<List<dynamic>> getSubmissions({String? stage}) async {
-    final headers = await _authHeaders();
-    final q = stage != null && stage.isNotEmpty ? '?stage=$stage' : '';
+    final q = stage != null && stage.isNotEmpty
+        ? '?stage=${Uri.encodeQueryComponent(stage)}'
+        : '';
     final uri = Uri.parse('$baseUrl/admin/submissions$q');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -173,9 +248,10 @@ class AdminService {
   }
 
   static Future<List<dynamic>> getLogs() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/logs');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -187,9 +263,10 @@ class AdminService {
   }
 
   static Future<List<dynamic>> getDoctors() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/doctors');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -207,22 +284,23 @@ class AdminService {
     String? phoneNumber,
     String? servicePincode,
   }) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/doctors');
-    final response = await _sendSafe(() => http
-        .post(
-          uri,
-          headers: headers,
-          body: jsonEncode({
-            'email': email.trim().toLowerCase(),
-            'fullName': fullName.trim(),
-            'name': fullName.trim(),
-            if (specialization != null) 'specialization': specialization.trim(),
-            if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
-            if (servicePincode != null) 'servicePincode': servicePincode.trim(),
-          }),
-        )
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'email': email.trim().toLowerCase(),
+              'fullName': fullName.trim(),
+              'name': fullName.trim(),
+              if (specialization != null) 'specialization': specialization.trim(),
+              if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
+              if (servicePincode != null) 'servicePincode': servicePincode.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -240,21 +318,22 @@ class AdminService {
     String? phoneNumber,
     String? servicePincode,
   }) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/doctors/$id');
-    final response = await _sendSafe(() => http
-        .put(
-          uri,
-          headers: headers,
-          body: jsonEncode({
-            if (fullName != null) 'fullName': fullName.trim(),
-            if (fullName != null) 'name': fullName.trim(),
-            if (specialization != null) 'specialization': specialization.trim(),
-            if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
-            if (servicePincode != null) 'servicePincode': servicePincode.trim(),
-          }),
-        )
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .put(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              if (fullName != null) 'fullName': fullName.trim(),
+              if (fullName != null) 'name': fullName.trim(),
+              if (specialization != null) 'specialization': specialization.trim(),
+              if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
+              if (servicePincode != null) 'servicePincode': servicePincode.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -266,9 +345,10 @@ class AdminService {
   }
 
   static Future<void> deleteDoctor(String id) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/doctors/$id');
-    final response = await _sendSafe(() => http.delete(uri, headers: headers).timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.delete(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);
@@ -277,9 +357,10 @@ class AdminService {
   }
 
   static Future<List<dynamic>> getPatients() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/patients');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -300,23 +381,24 @@ class AdminService {
     String? occupation,
     String? maritalStatus,
   }) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/patients/$id');
-    final response = await _sendSafe(() => http
-        .put(
-          uri,
-          headers: headers,
-          body: jsonEncode({
-            if (fullName != null) 'fullName': fullName.trim(),
-            if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
-            if (ageGroup != null) 'ageGroup': ageGroup.trim(),
-            if (gender != null) 'gender': gender.trim(),
-            if (postcode != null) 'postcode': postcode.trim(),
-            if (occupation != null) 'occupation': occupation.trim(),
-            if (maritalStatus != null) 'maritalStatus': maritalStatus.trim(),
-          }),
-        )
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .put(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              if (fullName != null) 'fullName': fullName.trim(),
+              if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
+              if (ageGroup != null) 'ageGroup': ageGroup.trim(),
+              if (gender != null) 'gender': gender.trim(),
+              if (postcode != null) 'postcode': postcode.trim(),
+              if (occupation != null) 'occupation': occupation.trim(),
+              if (maritalStatus != null) 'maritalStatus': maritalStatus.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -328,9 +410,10 @@ class AdminService {
   }
 
   static Future<void> deletePatient(String id) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/patients/$id');
-    final response = await _sendSafe(() => http.delete(uri, headers: headers).timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.delete(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);
@@ -339,10 +422,13 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> getAnalytics({String? category}) async {
-    final headers = await _authHeaders();
-    final q = category != null && category.isNotEmpty && category != 'ALL' ? '?category=$category' : '';
+    final q = category != null && category.isNotEmpty && category != 'ALL'
+        ? '?category=${Uri.encodeQueryComponent(category)}'
+        : '';
     final uri = Uri.parse('$baseUrl/admin/analytics$q');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -353,9 +439,10 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> getDiagnostics() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/diagnostics');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -366,9 +453,10 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> sendTestEmail() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/diagnostics/test-email');
-    final response = await _sendSafe(() => http.post(uri, headers: headers).timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.post(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -379,9 +467,10 @@ class AdminService {
   }
 
   static Future<void> purgeLogs() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/purge-logs');
-    final response = await _sendSafe(() => http.post(uri, headers: headers).timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.post(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);
@@ -390,10 +479,13 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> getSurveyEditor({String? category}) async {
-    final headers = await _authHeaders();
-    final q = category != null && category.isNotEmpty ? '?surveyCategory=$category' : '';
+    final q = category != null && category.isNotEmpty
+        ? '?category=${Uri.encodeQueryComponent(category)}'
+        : '';
     final uri = Uri.parse('$baseUrl/admin/survey-editor$q');
-    final response = await _sendSafe(() => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -404,11 +496,12 @@ class AdminService {
   }
 
   static Future<void> saveSurveySettings(Map<String, dynamic> settings) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/survey-editor/settings');
-    final response = await _sendSafe(() => http
-        .post(uri, headers: headers, body: jsonEncode(settings))
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .post(uri, headers: headers, body: jsonEncode(settings))
+          .timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);
@@ -417,11 +510,12 @@ class AdminService {
   }
 
   static Future<void> saveQuestion(Map<String, dynamic> question) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/survey-editor/question');
-    final response = await _sendSafe(() => http
-        .post(uri, headers: headers, body: jsonEncode(question))
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .post(uri, headers: headers, body: jsonEncode(question))
+          .timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);
@@ -430,11 +524,12 @@ class AdminService {
   }
 
   static Future<void> resetPatientSurvey(String userId) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/reset-patient-survey');
-    final response = await _sendSafe(() => http
-        .post(uri, headers: headers, body: jsonEncode({'userId': userId}))
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .post(uri, headers: headers, body: jsonEncode({'userId': userId}))
+          .timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);
@@ -448,15 +543,16 @@ class AdminService {
     String? assignedDoctorId,
     String? clinicalNotes,
   }) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/submissions/$id/triage');
     final body = <String, dynamic>{};
-    if (status != null) body['status'] = status;
+    if (status != null) body['triageStatus'] = status;
     if (assignedDoctorId != null) body['assignedDoctorId'] = assignedDoctorId;
     if (clinicalNotes != null) body['clinicalNotes'] = clinicalNotes;
-    final response = await _sendSafe(() => http
-        .put(uri, headers: headers, body: jsonEncode(body))
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .put(uri, headers: headers, body: jsonEncode(body))
+          .timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);
@@ -465,9 +561,10 @@ class AdminService {
   }
 
   static Future<void> deleteSubmission(String id) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/admin/submissions/$id');
-    final response = await _sendSafe(() => http.delete(uri, headers: headers).timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.delete(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final decoded = _safeJsonDecode(response.body);

@@ -165,11 +165,16 @@ class _LoginPageState extends State<LoginPage> {
                                 height: 44,
                                 child: BackButton(
                                   color: Colors.white,
-                                  onPressed: () =>
+                                  onPressed: () {
+                                    if (Navigator.canPop(context)) {
+                                      Navigator.pop(context);
+                                    } else {
                                       Navigator.pushReplacementNamed(
                                         context,
                                         '/intro',
-                                      ),
+                                      );
+                                    }
+                                  },
                                 ),
                               ),
                             ],
@@ -236,13 +241,15 @@ class _LoginPageState extends State<LoginPage> {
                               TextFormField(
                                 maxLength: 50,
                                 controller: _email,
-                                enabled: !state.otpSent,
+                                enabled: !state.otpSent && !state.loading,
                                 keyboardType: TextInputType.emailAddress,
                                 autofillHints: const [AutofillHints.email],
                                 autovalidateMode:
                                     AutovalidateMode.onUserInteraction,
                                 textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _sendCode(),
+                                onFieldSubmitted: state.loading || state.otpSent
+                                    ? null
+                                    : (_) => _sendCode(),
                                 decoration: _fieldDecoration('Enter Email'),
                                 inputFormatters: [
                                   FilteringTextInputFormatter.deny(
@@ -298,6 +305,8 @@ class _LoginPageState extends State<LoginPage> {
                                           child: TextField(
                                             controller: _boxes[i],
                                             focusNode: _nodes[i],
+                                            enabled: !state.loading,
+                                            readOnly: state.loading,
                                             textAlign: TextAlign.center,
                                             keyboardType: TextInputType.number,
                                             maxLength: 1,

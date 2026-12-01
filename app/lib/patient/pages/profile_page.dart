@@ -22,6 +22,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late Future<Map<String, dynamic>> _account;
+  bool _openingEdit = false;
 
   @override
   void initState() {
@@ -32,6 +33,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _reload() => setState(() => _account = ApiClient.getAccountProfile());
 
   Future<void> _editProfile() async {
+    if (_openingEdit) return;
+    _openingEdit = true;
     try {
       final saved = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
@@ -42,7 +45,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _reload();
         widget.onProfileUpdated?.call();
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _openingEdit = false;
+    }
   }
 
   @override

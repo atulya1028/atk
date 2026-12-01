@@ -98,12 +98,20 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
       emit(state.copyWith(openingSurvey: opening));
   void clearError() => emit(state.copyWith(clearError: true));
 
+  bool _loggingOut = false;
+
   Future<void> logout() async {
+    if (_loggingOut) return;
+    _loggingOut = true;
     try {
       await ApiClient.logout();
+      if (isClosed) return;
       emit(state.copyWith(signedOut: true));
     } catch (_) {
+      if (isClosed) return;
       emit(state.copyWith(error: 'Could not sign out. Please try again.'));
+    } finally {
+      _loggingOut = false;
     }
   }
 

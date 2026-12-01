@@ -8,26 +8,86 @@ import '../patient/services/app_storage.dart';
 class DoctorService {
   DoctorService._();
 
+  static const _tokenKey = 'atk_doctor_token';
+  static const _refreshKey = 'atk_doctor_refresh_token';
+
   static String get baseUrl => ApiClient.baseUrl;
 
   static Future<String?> getToken() async {
-    return AppStorage.read(key: 'atk_access_token');
+    return AppStorage.read(key: _tokenKey);
   }
 
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
-    return token != null && token.isNotEmpty;
+    if (token != null && token.isNotEmpty && !AtkHttpHelpers.isJwtExpired(token)) {
+      return true;
+    }
+    return _refreshSession();
   }
+
+  static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
+    baseUrl: baseUrl,
+    lockKey: _refreshKey,
+    readRefreshToken: () => AppStorage.read(key: _refreshKey),
+    writeTokens: (accessToken, refreshToken) async {
+      await AppStorage.write(key: _tokenKey, value: accessToken);
+      if (refreshToken != null) {
+        await AppStorage.write(key: _refreshKey, value: refreshToken);
+      }
+    },
+    clearTokens: () async {
+      await AppStorage.delete(key: _tokenKey);
+      await AppStorage.delete(key: _refreshKey);
+    },
+  );
 
   static Future<void> signOut() async {
-    await AppStorage.delete(key: 'atk_access_token');
-    await AppStorage.delete(key: 'atk_refresh_token');
-    await AppStorage.delete(key: 'atk_doctor_email');
-    await AppStorage.delete(key: 'atk_doctor_name');
+    try {
+      AtkHttpHelpers.requireSecureTransport(baseUrl);
+      final refreshToken = await AppStorage.read(key: _refreshKey);
+      var accessToken = await getToken();
+      if ((accessToken == null || AtkHttpHelpers.isJwtExpired(accessToken)) &&
+          refreshToken != null) {
+        if (await _refreshSession()) {
+          accessToken = await getToken();
+        }
+      }
+      final currentRefresh = await AppStorage.read(key: _refreshKey);
+      if (accessToken != null &&
+          accessToken.isNotEmpty &&
+          currentRefresh != null &&
+          currentRefresh.isNotEmpty) {
+        await http
+            .post(
+              Uri.parse('$baseUrl/auth/logout'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $accessToken',
+              },
+              body: jsonEncode({'refreshToken': currentRefresh}),
+            )
+            .timeout(const Duration(seconds: 15));
+      }
+    } catch (_) {
+      // Always clear local session even if network revoke fails.
+    } finally {
+      await AppStorage.delete(key: _tokenKey);
+      await AppStorage.delete(key: _refreshKey);
+      await AppStorage.delete(key: 'atk_doctor_email');
+      await AppStorage.delete(key: 'atk_doctor_name');
+    }
   }
 
-  static Future<Map<String, String>> _authHeaders() =>
-      AtkHttpHelpers.authHeaders(getToken);
+  static Future<http.Response> _sendAuthed(
+    Future<http.Response> Function(Map<String, String> headers) action,
+  ) {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
+    return AtkHttpHelpers.sendAuthenticated(
+      action: action,
+      readAccessToken: getToken,
+      onUnauthorizedRefresh: _refreshSession,
+    );
+  }
 
   static Future<http.Response> _sendSafe(
     Future<http.Response> Function() action,
@@ -37,11 +97,12 @@ class DoctorService {
       AtkHttpHelpers.safeJsonDecode(body);
 
   static Future<Map<String, dynamic>> sendOtp(String email) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/send-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: const {'Content-Type': 'application/json'},
           body: jsonEncode({'email': email.trim().toLowerCase(), 'role': 'doctor'}),
         )
         .timeout(const Duration(seconds: 60)));
@@ -58,11 +119,12 @@ class DoctorService {
   }
 
   static Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/verify-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: const {'Content-Type': 'application/json'},
           body: jsonEncode({
             'email': email.trim().toLowerCase(),
             'otp': otp.trim(),
@@ -81,11 +143,14 @@ class DoctorService {
 
     final accessToken = decoded['accessToken'] as String?;
     final refreshToken = decoded['refreshToken'] as String?;
-    if (accessToken != null) {
-      await AppStorage.write(key: 'atk_access_token', value: accessToken);
+    if (accessToken == null || accessToken.isEmpty) {
+      throw Exception('Sign-in did not return an active session. Please try again.');
     }
-    if (refreshToken != null) {
-      await AppStorage.write(key: 'atk_refresh_token', value: refreshToken);
+    await AppStorage.write(key: _tokenKey, value: accessToken);
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await AppStorage.write(key: _refreshKey, value: refreshToken);
+    } else {
+      await AppStorage.delete(key: _refreshKey);
     }
     await AppStorage.write(key: 'atk_doctor_email', value: email.trim().toLowerCase());
 
@@ -93,11 +158,10 @@ class DoctorService {
   }
 
   static Future<Map<String, dynamic>> getProfile() async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/doctor/profile');
-    final response = await _sendSafe(() => http
-        .get(uri, headers: headers)
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -119,20 +183,21 @@ class DoctorService {
     String? servicePincode,
     String? phoneNumber,
   }) async {
-    final headers = await _authHeaders();
     final uri = Uri.parse('$baseUrl/doctor/profile');
-    final response = await _sendSafe(() => http
-        .put(
-          uri,
-          headers: headers,
-          body: jsonEncode({
-            if (name != null) 'name': name.trim(),
-            if (specialization != null) 'specialization': specialization.trim(),
-            if (servicePincode != null) 'servicePincode': servicePincode.trim(),
-            if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
-          }),
-        )
-        .timeout(const Duration(seconds: 25)));
+    final response = await _sendAuthed(
+      (headers) => http
+          .put(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              if (name != null) 'name': name.trim(),
+              if (specialization != null) 'specialization': specialization.trim(),
+              if (servicePincode != null) 'servicePincode': servicePincode.trim(),
+              if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 25)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -149,7 +214,6 @@ class DoctorService {
   }
 
   static Future<Map<String, dynamic>> getPatients({bool forceRefresh = false}) async {
-    final headers = await _authHeaders();
     final baseUri = Uri.parse('$baseUrl/doctor/patients');
     final uri = forceRefresh
         ? baseUri.replace(
@@ -159,9 +223,9 @@ class DoctorService {
             },
           )
         : baseUri;
-    final response = await _sendSafe(() => http
-        .get(uri, headers: headers)
-        .timeout(const Duration(seconds: 30)));
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
+    );
 
     final decoded = _safeJsonDecode(response.body);
 

@@ -166,7 +166,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
       };
 
       if (!isProfileComplete) {
-        Navigator.of(context).push(
+        Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
             builder: (_) => DoctorProfileSetupPage(
               email: email,

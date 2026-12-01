@@ -52,14 +52,18 @@ class LoginCubit extends Cubit<LoginState> {
   }
 
   Future<void> sendCode(String email, {String role = 'user'}) async {
+    if (state.loading) return;
     emit(state.copyWith(loading: true, clearError: true));
     try {
       await ApiClient.sendOtp(email, role: role);
+      if (isClosed) return;
       emit(state.copyWith(loading: false, otpSent: true, seconds: 60));
       _startCountdown();
     } on ApiException catch (error) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: error.message));
     } catch (e) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           loading: false,
@@ -72,6 +76,7 @@ class LoginCubit extends Cubit<LoginState> {
   }
 
   Future<void> verify(String email, String code, {String role = 'user'}) async {
+    if (state.loading) return;
     emit(
       state.copyWith(
         loading: true,
@@ -81,10 +86,13 @@ class LoginCubit extends Cubit<LoginState> {
     );
     try {
       final profileComplete = await ApiClient.verifyOtp(email, code, role: role);
+      if (isClosed) return;
       emit(state.copyWith(loading: false, profileComplete: profileComplete));
     } on ApiException catch (error) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: error.message));
     } catch (e) {
+      if (isClosed) return;
       emit(
         state.copyWith(
           loading: false,
@@ -99,6 +107,10 @@ class LoginCubit extends Cubit<LoginState> {
   void _startCountdown() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (isClosed) {
+        timer.cancel();
+        return;
+      }
       if (state.seconds <= 1) {
         timer.cancel();
         emit(state.copyWith(seconds: 0));

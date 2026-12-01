@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+process.env.DATABASE_URL ??= "postgresql://user:pass@localhost:5432/atk_test";
+process.env.JWT_SECRET ??= "0123456789abcdef0123456789abcdef";
+
+const { restoreInitialAnswers } = await import("../survey_question_bank.js");
+const {
+  calculateOptionScore,
+  surveyScore,
+  visibleQuestionsForAnswers,
+} = await import("../services/scoring.js");
+
+test("restoreInitialAnswers migrates retired question IDs to retained IDs", () => {
+  const restored = restoreInitialAnswers({
+    76: 0,
+    82: 1,
+    72: 0,
+    1: 28,
+  });
+  assert.equal(restored["64"], 0);
+  assert.equal(restored["37"], 1);
+  assert.equal(restored["62"], 0);
+  assert.equal(restored["1"], 28);
+});
+
+test("calculateOptionScore does not penalize age numeric questions", () => {
+  const ageQ = {
+    id: "1",
+    kind: "number",
+    text: "How old are you (in completed years)?",
+    min: 18,
+    max: 110,
+    options: [],
+  };
+  const ageStartQ = {
+    id: "59",
+    kind: "number",
+    text: "At what age did you first start using alcohol or other substances?",
+    min: 10,
+    max: 90,
+    options: [],
+  };
+  const scaleQ = {
+    id: "99",
+    kind: "number",
+    text: "Severity scale",
+    scoreScale: true,
+    min: 0,
+    max: 10,
+    options: [],
+  };
+  assert.equal(calculateOptionScore(ageQ, 35), 0);
+  assert.equal(calculateOptionScore(ageStartQ, 19), 0);
+  assert.equal(calculateOptionScore(scaleQ, 7), 7);
+  assert.equal(surveyScore("INITIAL", { 1: 35, 59: 19 }, [ageQ, ageStartQ]), 0);
+});
+
+test("visibleQuestionsForAnswers hides female-only prompts unless female is known", () => {
+  const pregQ = {
+    id: "90",
+    kind: "choice",
+    text: "Are you currently pregnant?",
+    logic: "Gender = Female",
+    options: [{ label: "Yes" }, { label: "No" }],
+  };
+  assert.equal(visibleQuestionsForAnswers([pregQ], {}, {}).length, 0);
+  assert.equal(visibleQuestionsForAnswers([pregQ], {}, { gender: "Male" }).length, 0);
+  assert.equal(visibleQuestionsForAnswers([pregQ], {}, { gender: "Female" }).length, 1);
+});
+
+test("production CORS allowlist rejects lookalike and wildcards not in APP_ORIGINS", async () => {
+  process.env.NODE_ENV = "production";
+  process.env.SMTP_HOST = "smtp.example.com";
+  process.env.SMTP_USER = "user";
+  process.env.SMTP_PASSWORD = "pass";
+  process.env.OTP_FROM_EMAIL = "no-reply@example.com";
+  process.env.APP_ORIGINS = "http://novtekatk.51.20.4.247.nip.io";
+
+  const { isAllowedOrigin } = await import("../config.js?prodcheck=1");
+  assert.equal(isAllowedOrigin("http://novtekatk.51.20.4.247.nip.io"), true);
+  assert.equal(isAllowedOrigin("https://evil-novtek.com"), false);
+  assert.equal(isAllowedOrigin("http://attacker.nip.io"), false);
+  assert.equal(isAllowedOrigin("http://localhost:3000"), false);
+});

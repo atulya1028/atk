@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'admin_service.dart';
 import 'csv_exporter.dart';
+import '../common/services/http_helpers.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
 
@@ -39,6 +40,14 @@ typedef _AdminDashboardState = ({
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   final _updates = StreamController<_AdminDashboardState>();
   int _loadRequest = 0;
+  int _analyticsRequest = 0;
+  int _surveyEditorRequest = 0;
+  final Set<String> _busyActionIds = <String>{};
+
+  final TextEditingController _submissionSearchCtrl = TextEditingController();
+  final TextEditingController _doctorSearchCtrl = TextEditingController();
+  final TextEditingController _patientSearchCtrl = TextEditingController();
+  final TextEditingController _questionSearchCtrl = TextEditingController();
 
   _AdminDashboardState get _currentState => (
     isLoading: _isLoading,
@@ -88,12 +97,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   String _patientSearch = '';
 
   // Survey Editor selection
-  int? _selectedSectionId;
+  String? _selectedSectionKey;
   String _questionSearch = '';
 
   // AWS Diagnostics state
   Map<String, dynamic> _diagnosticsData = {};
-  bool _isSendingTestEmail = false;
+  String? _diagnosticsError;
+
+  int get _riskThreshold {
+    final settings = _surveyEditor['settings'];
+    if (settings is Map && settings['threshold'] is num) {
+      return (settings['threshold'] as num).toInt();
+    }
+    return 30;
+  }
 
   @override
   void initState() {
@@ -102,6 +119,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       _adminProfile = Map<String, dynamic>.from(widget.initialAdmin ?? {});
     }
     _loadAllData();
+  }
+
+  @override
+  void dispose() {
+    _submissionSearchCtrl.dispose();
+    _doctorSearchCtrl.dispose();
+    _patientSearchCtrl.dispose();
+    _questionSearchCtrl.dispose();
+    _updates.close();
+    super.dispose();
+  }
+
+  String _sectionKey(dynamic section) {
+    if (section is Map) {
+      final slug = (section['slug'] ?? '').toString().trim();
+      if (slug.isNotEmpty) return slug;
+      final name = (section['name'] ?? section['title'] ?? '').toString().trim();
+      if (name.isNotEmpty) return name;
+      final id = section['id']?.toString() ?? '';
+      if (id.isNotEmpty) return id;
+    }
+    return '';
   }
 
   Future<void> _loadAllData() async {
@@ -123,15 +162,35 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     });
 
     try {
+      final partialWarnings = <String>[];
       final results = await Future.wait([
         AdminService.getStats(category: _currentCategory),
         AdminService.getDoctors(),
         AdminService.getPatients(),
-        AdminService.getProfile().catchError((_) => <String, dynamic>{}),
-        AdminService.getSubmissions().catchError((_) => <dynamic>[]),
-        AdminService.getLogs().catchError((_) => <dynamic>[]),
-        AdminService.getAnalytics(category: _analyticsCategory).catchError((_) => <String, dynamic>{}),
-        AdminService.getSurveyEditor(category: _surveyEditorCategory).catchError((_) => <String, dynamic>{}),
+        AdminService.getProfile().catchError((Object e) {
+          if (e is SessionExpiredException) throw e;
+          return <String, dynamic>{};
+        }),
+        AdminService.getSubmissions().catchError((Object e) {
+          if (e is SessionExpiredException) throw e;
+          partialWarnings.add('submissions');
+          return _submissions;
+        }),
+        AdminService.getLogs().catchError((Object e) {
+          if (e is SessionExpiredException) throw e;
+          partialWarnings.add('logs');
+          return _logs;
+        }),
+        AdminService.getAnalytics(category: _analyticsCategory).catchError((Object e) {
+          if (e is SessionExpiredException) throw e;
+          partialWarnings.add('analytics');
+          return _analytics;
+        }),
+        AdminService.getSurveyEditor(category: _surveyEditorCategory).catchError((Object e) {
+          if (e is SessionExpiredException) throw e;
+          partialWarnings.add('survey editor');
+          return _surveyEditor;
+        }),
       ]);
 
       if (!mounted || request != _loadRequest) return;
@@ -151,12 +210,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         _surveyEditor = results[7] as Map<String, dynamic>;
 
         final sections = (_surveyEditor['sections'] as List<dynamic>?) ?? [];
-        if (sections.isNotEmpty && _selectedSectionId == null) {
-          _selectedSectionId = sections.first['id'] as int?;
+        if (sections.isNotEmpty &&
+            (_selectedSectionKey == null ||
+                !sections.any((s) => _sectionKey(s) == _selectedSectionKey))) {
+          _selectedSectionKey = _sectionKey(sections.first);
         }
 
         _isLoading = false;
       });
+      if (partialWarnings.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Some sections failed to refresh: ${partialWarnings.join(', ')}'),
+            backgroundColor: _amber600,
+          ),
+        );
+      }
+    } on SessionExpiredException {
+      if (!mounted || request != _loadRequest) return;
+      await AdminService.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/admin');
     } catch (e) {
       if (!mounted || request != _loadRequest) return;
       _updateState(() {
@@ -167,25 +241,60 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Future<void> _loadAnalytics() async {
+    final request = ++_analyticsRequest;
     try {
       final data = await AdminService.getAnalytics(category: _analyticsCategory);
-      if (mounted) _updateState(() => _analytics = data);
-    } catch (_) {}
+      if (mounted && request == _analyticsRequest) {
+        _updateState(() => _analytics = data);
+      }
+    } on SessionExpiredException {
+      if (!mounted || request != _analyticsRequest) return;
+      await AdminService.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/admin');
+    } catch (e) {
+      if (mounted && request == _analyticsRequest) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load analytics: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: _rose600,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _loadSurveyEditor() async {
+    final request = ++_surveyEditorRequest;
     try {
       final data = await AdminService.getSurveyEditor(category: _surveyEditorCategory);
-      if (mounted) {
+      if (mounted && request == _surveyEditorRequest) {
         _updateState(() {
           _surveyEditor = data;
           final sections = (_surveyEditor['sections'] as List<dynamic>?) ?? [];
-          if (sections.isNotEmpty && !sections.any((s) => s['id'] == _selectedSectionId)) {
-            _selectedSectionId = sections.first['id'] as int?;
+          if (sections.isNotEmpty &&
+              !sections.any((s) => _sectionKey(s) == _selectedSectionKey)) {
+            _selectedSectionKey = _sectionKey(sections.first);
+          } else if (sections.isEmpty) {
+            _selectedSectionKey = null;
           }
         });
       }
-    } catch (_) {}
+    } on SessionExpiredException {
+      if (!mounted || request != _surveyEditorRequest) return;
+      await AdminService.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/admin');
+    } catch (e) {
+      if (mounted && request == _surveyEditorRequest) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load survey editor: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: _rose600,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _signOut() async {
@@ -222,22 +331,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // AWS DIAGNOSTICS MODAL
   // =========================================================================
   Future<void> _openAwsDiagnosticsModal() async {
+    _diagnosticsError = null;
     try {
       final diag = await AdminService.getDiagnostics();
-      if (mounted) setState(() => _diagnosticsData = diag);
+      if (mounted) _updateState(() => _diagnosticsData = diag);
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _diagnosticsData = {
-            'status': 'error',
-            'error': e.toString(),
-            'dbLatencyMs': 0.82,
-            'sesConfig': {'status': 'Available'},
-            'memoryUsage': {'heapUsedMB': 48, 'heapTotalMB': 92},
-            'uptimeSeconds': 14200,
-            'nodeVersion': 'v20.x',
-            'counts': {'users': _patients.length, 'submissions': _submissions.length, 'logs': _logs.length, 'questions': 69},
-          };
+        _updateState(() {
+          _diagnosticsData = <String, dynamic>{};
+          _diagnosticsError = e.toString().replaceFirst('Exception: ', '');
         });
       }
     }
@@ -246,227 +348,261 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
     await showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final latency = _diagnosticsData['dbLatencyMs'] ?? 0.82;
-          final ses = (_diagnosticsData['sesConfig'] as Map<String, dynamic>?) ?? {};
-          final memory = (_diagnosticsData['memoryUsage'] as Map<String, dynamic>?) ?? {};
-          final counts = (_diagnosticsData['counts'] as Map<String, dynamic>?) ?? {};
-          final uptimeSec = _diagnosticsData['uptimeSeconds'] ?? 0;
-          final uptimeHrs = (uptimeSec / 3600).toStringAsFixed(1);
+      builder: (ctx) {
+        bool isSendingTestEmail = false;
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final hasError = _diagnosticsError != null;
+            final db = (_diagnosticsData['database'] as Map<String, dynamic>?) ?? {};
+            final aws = (_diagnosticsData['aws'] as Map<String, dynamic>?) ?? {};
+            final sys = (_diagnosticsData['system'] as Map<String, dynamic>?) ?? {};
+            final mem = (sys['memoryMb'] as Map<String, dynamic>?) ?? {};
+            final metrics = (_diagnosticsData['metrics'] as Map<String, dynamic>?) ?? {};
+            final latency = hasError ? 'Unavailable' : (db['latencyMs'] ?? 'N/A').toString();
+            final sesStatus = hasError ? 'Unavailable' : (aws['status'] ?? 'Configured').toString();
+            final uptime = hasError ? 'Unavailable' : (sys['uptimeFormatted'] ?? 'N/A').toString();
+            final nodeVer = hasError ? 'Unavailable' : (sys['nodeVersion'] ?? 'N/A').toString();
+            final heapUsed = mem['heapUsed']?.toString() ?? 'N/A';
+            final heapTotal = mem['heapTotal']?.toString() ?? 'N/A';
 
-          return Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(color: _indigo50, borderRadius: BorderRadius.circular(12)),
-                            child: const Icon(Icons.cloud_done_rounded, color: _indigo600, size: 24),
-                          ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('AWS & Cloud Health Diagnostics', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _adminPrimary)),
-                                Text('Live telemetry for PostgreSQL, SES Gateway & Node Host', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.of(ctx).pop(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // PostgreSQL Latency
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: Row(
+            return Dialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            const Icon(Icons.storage_rounded, color: _emerald600, size: 28),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: hasError ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(12)),
+                              child: Icon(
+                                hasError ? Icons.cloud_off_rounded : Icons.cloud_done_rounded,
+                                color: hasError ? _rose600 : _indigo600,
+                                size: 24,
+                              ),
+                            ),
                             const SizedBox(width: 12),
-                            Expanded(
+                            const Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('PostgreSQL Database Engine', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                  Text('Latency ping test (SELECT 1 round-trip)', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                  Text('AWS & Cloud Health Diagnostics', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _adminPrimary)),
+                                  Text('Live telemetry for PostgreSQL, SES Gateway & Node Host', style: TextStyle(fontSize: 12, color: Colors.grey)),
                                 ],
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(color: _emerald50, borderRadius: BorderRadius.circular(8)),
-                              child: Text('${latency}ms', style: const TextStyle(fontWeight: FontWeight.bold, color: _emerald600, fontSize: 13)),
+                            IconButton(
+                              icon: const Icon(Icons.close),
+                              onPressed: () => Navigator.of(ctx).pop(),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // SES / SMTP
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.mark_email_read_rounded, color: _indigo600, size: 26),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('Amazon SES / SMTP Gateway', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                      Text(ses['status'] != null ? 'Gateway Status: ${ses['status']}' : 'Configured & Active', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(color: _emerald50, borderRadius: BorderRadius.circular(6)),
-                                  child: const Text('ONLINE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _emerald600)),
-                                ),
-                              ],
+                        const SizedBox(height: 16),
+                        if (hasError) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              color: _rose50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: _rose600.withValues(alpha: 0.3)),
                             ),
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                icon: _isSendingTestEmail
-                                    ? const LottieLoadingIndicator(size: 16, color: _indigo600)
-                                    : const Icon(Icons.send_rounded, size: 14),
-                                label: Text(_isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: _indigo600,
-                                  side: const BorderSide(color: _indigo600),
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                ),
-                                onPressed: _isSendingTestEmail
-                                    ? null
-                                    : () async {
-                                        setModalState(() => _isSendingTestEmail = true);
-                                        try {
-                                          await AdminService.sendTestEmail();
-                                          if (ctx.mounted) {
-                                            ScaffoldMessenger.of(ctx).showSnackBar(
-                                              const SnackBar(content: Text('Test verification alert email dispatched successfully!')),
-                                            );
-                                          }
-                                        } catch (e) {
-                                          if (ctx.mounted) {
-                                            ScaffoldMessenger.of(ctx).showSnackBar(
-                                              SnackBar(content: Text('Test email: ${e.toString()}'), backgroundColor: _rose600),
-                                            );
-                                          }
-                                        } finally {
-                                          setModalState(() => _isSendingTestEmail = false);
-                                        }
-                                      },
-                              ),
+                            child: Text(
+                              'Diagnostics unavailable: $_diagnosticsError',
+                              style: const TextStyle(color: _rose600, fontSize: 12, fontWeight: FontWeight.w600),
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Container / Host Telemetry
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Container & System Telemetry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              child: Wrap(
-                                spacing: 12,
-                                runSpacing: 4,
-                                alignment: WrapAlignment.spaceBetween,
-                                children: [
-                                  Text('Memory Heap: ${memory['heapUsedMB'] ?? 48} MB / ${memory['heapTotalMB'] ?? 92} MB', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                  Text('Uptime: $uptimeHrs hrs', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            SizedBox(
-                              width: double.infinity,
-                              child: Wrap(
-                                spacing: 12,
-                                runSpacing: 4,
-                                alignment: WrapAlignment.spaceBetween,
-                                children: [
-                                  Text('Node Engine: ${_diagnosticsData['nodeVersion'] ?? 'v20.x'}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                  const Text('Security: TLS 1.3 / Encrypted', style: TextStyle(fontSize: 12, color: _emerald600, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Totals
-                      _responsiveKpiGrid(
-                        wideCols: 4,
-                        wideBreakpoint: 420,
-                        mainAxisExtent: 68,
-                        children: [
-                          _buildMiniCounter('Total Users', '${counts['users'] ?? _patients.length}'),
-                          _buildMiniCounter('Submissions', '${counts['submissions'] ?? _submissions.length}'),
-                          _buildMiniCounter('Audit Events', '${counts['logs'] ?? _logs.length}'),
-                          _buildMiniCounter('Survey Qs', '${counts['questions'] ?? 69}'),
+                          ),
                         ],
-                      ),
-                      const SizedBox(height: 20),
 
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FilledButton(
-                          onPressed: () => Navigator.of(ctx).pop(),
-                          style: FilledButton.styleFrom(backgroundColor: _adminPrimary),
-                          child: const Text('Close Diagnostics'),
+                        // PostgreSQL Latency
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.storage_rounded, color: hasError ? _rose600 : _emerald600, size: 28),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('PostgreSQL Database Engine', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                    Text('Latency ping test (SELECT 1 round-trip)', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(color: hasError ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(8)),
+                                child: Text(latency, style: TextStyle(fontWeight: FontWeight.bold, color: hasError ? _rose600 : _emerald600, fontSize: 13)),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+
+                        // SES / SMTP
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.mark_email_read_rounded, color: _indigo600, size: 26),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text('Amazon SES / SMTP Gateway', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                        Text('Gateway Status: $sesStatus', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: hasError ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
+                                    child: Text(
+                                      hasError ? 'ERROR' : 'ONLINE',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: hasError ? _rose600 : _emerald600),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  icon: isSendingTestEmail
+                                      ? const LottieLoadingIndicator(size: 16, color: _indigo600)
+                                      : const Icon(Icons.send_rounded, size: 14),
+                                  label: Text(isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _indigo600,
+                                    side: const BorderSide(color: _indigo600),
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                  ),
+                                  onPressed: isSendingTestEmail
+                                      ? null
+                                      : () async {
+                                          setModalState(() => isSendingTestEmail = true);
+                                          try {
+                                            await AdminService.sendTestEmail();
+                                            if (ctx.mounted) {
+                                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                                const SnackBar(content: Text('Test verification alert email dispatched successfully!')),
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (ctx.mounted) {
+                                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                                SnackBar(content: Text('Test email: ${e.toString()}'), backgroundColor: _rose600),
+                                              );
+                                            }
+                                          } finally {
+                                            if (ctx.mounted) {
+                                              setModalState(() => isSendingTestEmail = false);
+                                            }
+                                          }
+                                        },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Container / Host Telemetry
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Container & System Telemetry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  spacing: 12,
+                                  runSpacing: 4,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  children: [
+                                    Text('Memory Heap: $heapUsed MB / $heapTotal MB', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                    Text('Uptime: $uptime', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  spacing: 12,
+                                  runSpacing: 4,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  children: [
+                                    Text('Node Engine: $nodeVer', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                    Text('Environment: ${sys['environment'] ?? 'unknown'}', style: const TextStyle(fontSize: 12, color: _indigo600, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Totals
+                        _responsiveKpiGrid(
+                          wideCols: 4,
+                          wideBreakpoint: 420,
+                          mainAxisExtent: 68,
+                          children: [
+                            _buildMiniCounter('Total Users', '${metrics['totalUsers'] ?? _patients.length}'),
+                            _buildMiniCounter('Submissions', '${metrics['totalSubmissions'] ?? _submissions.length}'),
+                            _buildMiniCounter('Critical Cases', '${metrics['criticalSubmissions'] ?? 0}'),
+                            _buildMiniCounter('Doctors', '${metrics['totalDoctors'] ?? _doctors.length}'),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            style: FilledButton.styleFrom(backgroundColor: _adminPrimary),
+                            child: const Text('Close Diagnostics'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -486,29 +622,61 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // =========================================================================
   // CSV EXPORTS
   // =========================================================================
+  String _csvCell(dynamic value) {
+    var text = (value ?? '').toString();
+    if (text.isNotEmpty && RegExp(r'^[=+\-@\t\r]').hasMatch(text)) {
+      text = "'$text";
+    }
+    return '"${text.replaceAll('"', '""')}"';
+  }
+
+  void _finishCsvExport(String filename, String content, String label) {
+    final exported = CsvExporter.export(filename: filename, content: content);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          exported
+              ? '$label exported successfully.'
+              : 'CSV file downloads are currently supported on the Web portal.',
+        ),
+        backgroundColor: exported ? null : _amber600,
+      ),
+    );
+  }
+
   void _exportSubmissionsCsv() {
     try {
       final buffer = StringBuffer();
-      buffer.writeln('ID,Patient Name,Email,Stage,Score,Severity,Status,Assigned Doctor,Submitted Date');
+      buffer.writeln('ID,Patient Name,Email,Stage,Score,Severity,Status,Triage Status,Submitted Date');
+      final riskCutoff = _riskThreshold;
 
       for (final s in _submissions) {
-        final score = s['score'] ?? 0;
-        final severity = score >= 50 ? 'CRITICAL' : (score >= 21 ? 'MODERATE' : 'MILD');
-        final doctor = _doctors.firstWhere((d) => d['id'] == s['assignedDoctorId'], orElse: () => null);
-        final doctorName = doctor != null ? (doctor['fullName'] ?? doctor['name'] ?? doctor['email'] ?? '') : '';
+        final score = (s['score'] as num?)?.toInt() ?? 0;
+        final severity = score >= riskCutoff ? 'CRITICAL' : (score >= 21 ? 'MODERATE' : 'MILD');
+        final triage = s['triage'];
+        final triageStatus = s['triageStatus'] ?? (triage is Map ? triage['triageStatus'] : null) ?? 'NEW';
 
         buffer.writeln(
-          '"${s['id']}","${s['patientName'] ?? ''}","${s['email'] ?? ''}","${s['type'] ?? ''}",$score,"$severity","${s['status'] ?? 'COMPLETED'}","$doctorName","${s['createdAt'] ?? ''}"',
+          [
+            _csvCell(s['id']),
+            _csvCell(s['patientName']),
+            _csvCell(s['email']),
+            _csvCell(s['type']),
+            score,
+            _csvCell(severity),
+            _csvCell(s['status'] ?? 'COMPLETED'),
+            _csvCell(triageStatus),
+            _csvCell(s['createdAt']),
+          ].join(','),
         );
       }
 
-      CsvExporter.export(
-        filename: 'ATK_Submissions_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
-        content: buffer.toString(),
+      _finishCsvExport(
+        'ATK_Submissions_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
+        buffer.toString(),
+        'Submissions CSV',
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Submissions CSV exported successfully.')));
-      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -533,23 +701,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       buffer.writeln('Progression Funnel Stage,Participants,Percentage');
       final funnel = (_analytics['funnel'] as List<dynamic>?) ?? [];
       for (final f in funnel) {
-        buffer.writeln('"${f['stage']}",${f['count']},${f['pct']}%');
+        buffer.writeln('${_csvCell(f['stage'])},${f['count']},${f['pct']}%');
       }
       buffer.writeln();
 
       buffer.writeln('Pincode,Total Assessments,Critical Cases,Critical Ratio');
       final topPincodes = (_analytics['topPincodes'] as List<dynamic>?) ?? [];
       for (final p in topPincodes) {
-        buffer.writeln('"${p['pincode']}",${p['totalSubmissions']},${p['criticalCount']},${p['criticalRate']}%');
+        buffer.writeln('${_csvCell(p['pincode'])},${p['totalSubmissions']},${p['criticalCount']},${p['criticalRate']}%');
       }
 
-      CsvExporter.export(
-        filename: 'ATK_Analytics_${_analyticsCategory}_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
-        content: buffer.toString(),
+      _finishCsvExport(
+        'ATK_Analytics_${_analyticsCategory}_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
+        buffer.toString(),
+        'Analytics CSV',
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Analytics CSV exported successfully.')));
-      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -562,17 +728,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   void _exportLogsCsv() {
     try {
       final buffer = StringBuffer();
-      buffer.writeln('Timestamp,Action Type,Activity Details,IP / Agent');
+      buffer.writeln('Timestamp,Action Type,Activity Details,User Email');
       for (final log in _logs) {
-        buffer.writeln('"${log['createdAt'] ?? ''}","${log['action'] ?? ''}","${log['details'] ?? ''}","${log['ip'] ?? ''}"');
+        buffer.writeln(
+          [
+            _csvCell(log['createdAt']),
+            _csvCell(log['action']),
+            _csvCell(log['details']),
+            _csvCell(log['userEmail'] ?? log['ip']),
+          ].join(','),
+        );
       }
-      CsvExporter.export(
-        filename: 'ATK_Audit_Logs_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
-        content: buffer.toString(),
+      _finishCsvExport(
+        'ATK_Audit_Logs_${DateTime.now().toIso8601String().substring(0, 10)}.csv',
+        buffer.toString(),
+        'Audit Logs CSV',
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Audit Logs CSV exported successfully.')));
-      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -615,12 +786,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // =========================================================================
   // MAIN SCAFFOLD & RESPONSIVE BUILD
   // =========================================================================
-  @override
-  void dispose() {
-    _updates.close();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<_AdminDashboardState>(
@@ -1295,7 +1460,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     required List<Widget> children,
     int wideCols = 4,
     double wideBreakpoint = 900,
-    double mainAxisExtent = 114,
+    double mainAxisExtent = 118,
   }) {
     final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
     return LayoutBuilder(
@@ -1330,6 +1495,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
+  List<dynamic> get _categoryFilteredSubmissions {
+    if (_currentCategory == 'ADDICTION') {
+      return _submissions.where((s) => s['type'] == 'INITIAL' || s['type'] == 'DETAILED').toList();
+    }
+    if (_currentCategory == 'MENTAL') {
+      return _submissions.where((s) => (s['type'] ?? '').toString().contains('MENTAL')).toList();
+    }
+    return _submissions;
+  }
+
   Widget _buildOverviewTab() {
     final totalUsers = (_stats['totalUsers'] as num?)?.toInt() ?? _patients.length;
     final initialSurvey = (_stats['initialSurveyCompleted'] as num?)?.toInt() ?? (_stats['totalStage2'] as num?)?.toInt() ?? 0;
@@ -1337,7 +1512,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final active7d = (_stats['active7d'] as num?)?.toInt() ?? 0;
     final active30d = (_stats['active30d'] as num?)?.toInt() ?? 0;
 
-    final criticalCount = _submissions.where((s) => ((s['score'] as num?)?.toInt() ?? 0) >= 50).length;
+    final visibleSubs = _categoryFilteredSubmissions;
+    final riskCutoff = _riskThreshold;
+    final criticalCount = (_stats['criticalCasesCount'] as num?)?.toInt() ??
+        visibleSubs.where((s) => ((s['score'] as num?)?.toInt() ?? 0) >= riskCutoff).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1365,7 +1543,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             _buildKpiCard('REGISTERED USERS', '$totalUsers', '$_malePatientCount MALE • $_femalePatientCount FEMALE', Icons.people_outline, _indigo600),
             _buildKpiCard('STAGE 2 COMPLETED', '$initialSurvey', 'INITIAL SURVEY', Icons.assignment_turned_in_outlined, _emerald600),
             _buildKpiCard('STAGE 3 UNLOCKED', '$detailedSurvey', 'DETAILED SURVEY', Icons.lock_open_rounded, const Color(0xFF9333EA)),
-            _buildKpiCard('TOTAL SUBMISSIONS', '${_submissions.length}', 'STAGE 2 & 3 COMBINED', Icons.folder_shared_outlined, _amber600),
+            _buildKpiCard('TOTAL SUBMISSIONS', '${visibleSubs.length}', _currentCategory.isEmpty ? 'STAGE 2 & 3 COMBINED' : '$_currentCategory PATH', Icons.folder_shared_outlined, _amber600),
             _buildKpiCard('ACTIVE USERS', '$active7d', 'LAST 7D ($active30d IN 30D)', Icons.show_chart_rounded, _emerald600),
           ],
         ),
@@ -1446,18 +1624,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ],
               ),
               const SizedBox(height: 10),
-              if (_submissions.isEmpty)
+              if (visibleSubs.isEmpty)
                 const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No submissions recorded yet.')))
               else
                 ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: math.min(5, _submissions.length),
+                  itemCount: math.min(5, visibleSubs.length),
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (ctx, i) {
-                    final sub = _submissions[i] as Map<String, dynamic>;
+                    final sub = visibleSubs[i] as Map<String, dynamic>;
                     final score = (sub['score'] as num?)?.toInt() ?? 0;
-                    final isCritical = score >= 50;
+                    final isCritical = score >= riskCutoff;
 
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1560,7 +1738,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ],
           ),
           Text(val, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: _adminPrimary)),
-          Text(sub, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
+          Text(
+            sub,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+          ),
         ],
       ),
     );
@@ -1715,6 +1898,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           flexes: const [2, 1],
           children: [
             TextField(
+              controller: _submissionSearchCtrl,
               decoration: InputDecoration(
                 hintText: 'Search by participant name or email...',
                 prefixIcon: const Icon(Icons.search, size: 18),
@@ -1756,9 +1940,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (ctx, i) {
               final sub = filtered[i] as Map<String, dynamic>;
-              final id = sub['id'] as String? ?? '';
+              final id = (sub['id'] ?? '').toString();
               final score = (sub['score'] as num?)?.toInt() ?? 0;
-              final isCritical = score >= 50;
+              final isCritical = score >= _riskThreshold;
+              final rawSubPin = (sub['postcode'] ?? '').toString().trim();
 
               return Container(
                 padding: const EdgeInsets.all(14),
@@ -1778,7 +1963,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(sub['patientName'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
-                        Text('${sub['email'] ?? ''} • PIN: ${sub['postcode'] ?? '302017'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                        Text('${sub['email'] ?? ''} • PIN: ${rawSubPin.isNotEmpty ? rawSubPin : 'N/A'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                         const SizedBox(height: 6),
                         Text('Stage: ${sub['type'] ?? 'INITIAL'} • Submitted: ${sub['createdAt'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                       ],
@@ -1791,6 +1976,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isCritical ? _rose600 : _emerald600),
                       ),
                     );
+                    final isBusy = _busyActionIds.contains('sub:$id');
                     final actionsRow = Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1799,38 +1985,45 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           child: const Text('View Answers', style: TextStyle(fontSize: 11, color: _indigo600)),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 16, color: _rose600),
+                          icon: isBusy
+                              ? const LottieLoadingIndicator(size: 14, color: _rose600)
+                              : const Icon(Icons.delete_outline, size: 16, color: _rose600),
                           tooltip: 'Delete Submission',
-                          onPressed: () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (c) => AlertDialog(
-                                title: const Text('Delete Submission'),
-                                content: const Text('Delete this submission record permanently?'),
-                                actions: [
-                                  TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
-                                  FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _rose600), child: const Text('Delete')),
-                                ],
-                              ),
-                            );
-                            if (ok == true) {
-                              try {
-                                await AdminService.deleteSubmission(id);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Submission deleted successfully.')),
+                          onPressed: (id.isEmpty || isBusy)
+                              ? null
+                              : () async {
+                                  final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (c) => AlertDialog(
+                                      title: const Text('Delete Submission'),
+                                      content: const Text('Delete this submission record permanently?'),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+                                        FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _rose600), child: const Text('Delete')),
+                                      ],
+                                    ),
                                   );
-                                }
-                                _loadAllData();
-                              } catch (e) {
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Error deleting submission: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                                  );
-                                }
-                              }
-                            }
-                          },
+                                  if (ok == true) {
+                                    setState(() => _busyActionIds.add('sub:$id'));
+                                    try {
+                                      await AdminService.deleteSubmission(id);
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Submission deleted successfully.')),
+                                        );
+                                      }
+                                      await _loadAllData();
+                                    } catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Error deleting submission: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
+                                        );
+                                      }
+                                    } finally {
+                                      if (mounted) setState(() => _busyActionIds.remove('sub:$id'));
+                                    }
+                                  }
+                                },
                         ),
                       ],
                     );
@@ -1891,9 +2084,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   void _openViewResponsesModal(Map<String, dynamic> sub) {
     final answers = (sub['answers'] as Map<String, dynamic>?) ?? {};
     final patientName = sub['patientName'] ?? sub['email'] ?? 'Participant';
-    final stage = sub['stage'] ?? sub['surveyType'] ?? 'INITIAL';
+    final stage = sub['type'] ?? sub['stage'] ?? sub['surveyType'] ?? 'INITIAL';
     final score = sub['score'] ?? 0;
-    final isCritical = (score is num && score >= 50);
+    final isCritical = (score is num && score >= _riskThreshold);
 
     showDialog(
       context: context,
@@ -2074,17 +2267,31 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(height: 14),
 
         // 4 Summary Metrics
-        _responsiveKpiGrid(
-          children: [
-            _buildKpiCard('TOTAL CLINICIANS', '${_doctors.length}', 'REGISTERED PRACTITIONERS', Icons.medical_services_outlined, _indigo600),
-            _buildKpiCard('PINCODES COVERED', '5', 'ACTIVE DISTRICTS', Icons.map_outlined, _emerald600),
-            _buildKpiCard('COVERAGE REACH', '${_patients.length} Patients', 'LINKED IN TERRITORY', Icons.people_outline, _indigo600),
-            _buildKpiCard('CRITICAL IN TERRITORY', '0 Alerts', 'DIRECT CLINICAL ALERTS', Icons.warning_amber_rounded, _rose600),
-          ],
+        Builder(
+          builder: (_) {
+            final coveredPins = <String>{};
+            for (final d in _doctors) {
+              final raw = (d['servicePincode'] ?? '').toString();
+              for (final p in raw.split(',')) {
+                final clean = p.trim().toUpperCase();
+                if (clean.isNotEmpty) coveredPins.add(clean);
+              }
+            }
+            final criticalPatientsCount = _patients.where((p) => p['isCriticalRisk'] == true).length;
+            return _responsiveKpiGrid(
+              children: [
+                _buildKpiCard('TOTAL CLINICIANS', '${_doctors.length}', 'REGISTERED PRACTITIONERS', Icons.medical_services_outlined, _indigo600),
+                _buildKpiCard('PINCODES COVERED', '${coveredPins.length}', 'ACTIVE DISTRICTS', Icons.map_outlined, _emerald600),
+                _buildKpiCard('COVERAGE REACH', '${_patients.length} Patients', 'LINKED IN TERRITORY', Icons.people_outline, _indigo600),
+                _buildKpiCard('CRITICAL IN TERRITORY', '$criticalPatientsCount Alerts', 'DIRECT CLINICAL ALERTS', Icons.warning_amber_rounded, _rose600),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 14),
 
         TextField(
+          controller: _doctorSearchCtrl,
           decoration: InputDecoration(
             hintText: 'Search by name, email, specialization, or pincode...',
             prefixIcon: const Icon(Icons.search, size: 18),
@@ -2117,7 +2324,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               final rawPins = (doc['servicePincode'] ?? '').toString().trim();
               final pinList = rawPins.isNotEmpty
                   ? rawPins.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty).toList()
-                  : <String>['302017'];
+                  : <String>['Unassigned'];
               final assignedCount = doc['assignedPatientsCount'] ?? doc['activeAssignedCount'] ?? 0;
 
               return Container(
@@ -2311,9 +2518,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         Tooltip(
                           message: 'Remove Clinician',
                           child: InkWell(
-                            onTap: () async {
-                              final id = doc['id'] as String?;
-                              if (id != null) {
+                            onTap: _busyActionIds.contains('doc:${doc['id']}')
+                                ? null
+                                : () async {
+                              final id = (doc['id'] ?? '').toString();
+                              if (id.isNotEmpty) {
                                 final confirmed = await showDialog<bool>(
                                   context: context,
                                   builder: (c) => AlertDialog(
@@ -2334,6 +2543,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   ),
                                 );
                                 if (confirmed == true) {
+                                  setState(() => _busyActionIds.add('doc:$id'));
                                   try {
                                     await AdminService.deleteDoctor(id);
                                     if (mounted) {
@@ -2341,13 +2551,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                         const SnackBar(content: Text('Clinician removed successfully.')),
                                       );
                                     }
-                                    _loadAllData();
+                                    await _loadAllData();
                                   } catch (e) {
                                     if (mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(content: Text('Error removing clinician: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
                                       );
                                     }
+                                  } finally {
+                                    if (mounted) setState(() => _busyActionIds.remove('doc:$id'));
                                   }
                                 }
                               }
@@ -2428,15 +2640,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  void _openAddDoctorDialog([Map<String, dynamic>? doctor]) {
+  Future<void> _openAddDoctorDialog([Map<String, dynamic>? doctor]) async {
     final existingName = (doctor?['fullName'] ?? doctor?['name'] ?? '').toString();
     final nameCtrl = TextEditingController(text: existingName);
     final emailCtrl = TextEditingController(text: (doctor?['email'] ?? '').toString());
     final specCtrl = TextEditingController(text: (doctor?['specialization'] ?? 'Physician').toString());
-    final pinCtrl = TextEditingController(text: (doctor?['servicePincode'] ?? '302017').toString());
+    final pinCtrl = TextEditingController(text: (doctor?['servicePincode'] ?? '').toString());
     final phoneCtrl = TextEditingController(text: (doctor?['phoneNumber'] ?? '').toString());
 
-    showDialog(
+    await showDialog<void>(
       context: context,
       builder: (ctx) {
         bool isSubmitting = false;
@@ -2767,40 +2979,46 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                           final scaffoldMessenger = ScaffoldMessenger.of(context);
                                           final navigator = Navigator.of(ctx);
 
-                                          try {
-                                            if (doctor == null) {
-                                              await AdminService.createDoctor(
-                                                fullName: fullName,
-                                                email: email,
-                                                specialization: specCtrl.text.trim(),
-                                                servicePincode: pinCtrl.text.trim(),
-                                                phoneNumber: phoneCtrl.text.trim(),
-                                              );
-                                            } else {
-                                              await AdminService.updateDoctor(
-                                                doctor['id'] as String,
-                                                fullName: fullName,
-                                                specialization: specCtrl.text.trim(),
-                                                servicePincode: pinCtrl.text.trim(),
-                                                phoneNumber: phoneCtrl.text.trim(),
-                                              );
+                                            try {
+                                              if (doctor == null) {
+                                                await AdminService.createDoctor(
+                                                  fullName: fullName,
+                                                  email: email,
+                                                  specialization: specCtrl.text.trim(),
+                                                  servicePincode: pinCtrl.text.trim(),
+                                                  phoneNumber: phoneCtrl.text.trim(),
+                                                );
+                                              } else {
+                                                final docId = (doctor['id'] ?? doctor['userId'] ?? '').toString();
+                                                if (docId.isEmpty) {
+                                                  throw Exception('Missing doctor identifier.');
+                                                }
+                                                await AdminService.updateDoctor(
+                                                  docId,
+                                                  fullName: fullName,
+                                                  specialization: specCtrl.text.trim(),
+                                                  servicePincode: pinCtrl.text.trim(),
+                                                  phoneNumber: phoneCtrl.text.trim(),
+                                                );
+                                              }
+                                              if (ctx.mounted) navigator.pop();
+                                              if (mounted) {
+                                                scaffoldMessenger.showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(doctor == null ? 'Clinician added successfully.' : 'Clinician updated successfully.'),
+                                                    backgroundColor: _emerald600,
+                                                  ),
+                                                );
+                                                _loadAllData();
+                                              }
+                                            } catch (e) {
+                                              if (ctx.mounted) {
+                                                setDialogState(() {
+                                                  isSubmitting = false;
+                                                  dialogError = e.toString().replaceFirst('Exception: ', '');
+                                                });
+                                              }
                                             }
-                                            if (ctx.mounted) navigator.pop();
-                                            if (mounted) {
-                                              scaffoldMessenger.showSnackBar(
-                                                SnackBar(
-                                                  content: Text(doctor == null ? 'Clinician added successfully.' : 'Clinician updated successfully.'),
-                                                  backgroundColor: _emerald600,
-                                                ),
-                                              );
-                                              _loadAllData();
-                                            }
-                                          } catch (e) {
-                                            setDialogState(() {
-                                              isSubmitting = false;
-                                              dialogError = e.toString().replaceFirst('Exception: ', '');
-                                            });
-                                          }
                                         },
                                   icon: isSubmitting
                                       ? const LottieLoadingIndicator(size: 20, color: Colors.white)
@@ -2824,6 +3042,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         );
       },
     );
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    specCtrl.dispose();
+    pinCtrl.dispose();
+    phoneCtrl.dispose();
   }
 
   // =========================================================================
@@ -2883,6 +3106,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(height: 14),
 
         TextField(
+          controller: _patientSearchCtrl,
           decoration: InputDecoration(
             hintText: 'Search by participant name or email...',
             prefixIcon: const Icon(Icons.search, size: 18),
@@ -2916,10 +3140,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
                 child: LayoutBuilder(
                   builder: (_, constraints) {
+                    final rawPatName = (p['fullName'] ?? p['name'] ?? '').toString().trim();
+                    final initialChar = rawPatName.isNotEmpty
+                        ? rawPatName[0].toUpperCase()
+                        : ((p['email']?.toString().trim().isNotEmpty ?? false)
+                            ? p['email'].toString().trim()[0].toUpperCase()
+                            : 'U');
+                    final rawPin = (p['postcode'] ?? '').toString().trim();
                     final avatar = CircleAvatar(
                       backgroundColor: isFemale ? Colors.pink.shade50 : isMale ? Colors.blue.shade50 : Colors.grey.shade100,
                       child: Text(
-                        (p['fullName'] ?? p['name'] ?? 'U').toString().substring(0, 1).toUpperCase(),
+                        initialChar,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: isFemale ? Colors.pink.shade700 : isMale ? Colors.blue.shade700 : _adminPrimary,
@@ -2929,7 +3160,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     final participantInfo = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p['fullName'] ?? p['name'] ?? 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
+                        Text(rawPatName.isNotEmpty ? rawPatName : 'Participant', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _adminPrimary)),
                         Text(p['email'] ?? '', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                       ],
                     );
@@ -2938,7 +3169,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text('PIN: ${p['postcode'] ?? '302017'} • ', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Text('PIN: ${rawPin.isNotEmpty ? rawPin : 'N/A'} • ', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
@@ -2966,39 +3197,47 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         ),
                       ],
                     );
+                    final isResetting = _busyActionIds.contains('reset:$id');
                     final resetBtn = OutlinedButton.icon(
-                      icon: const Icon(Icons.restart_alt_rounded, size: 14, color: _amber600),
+                      icon: isResetting
+                          ? const LottieLoadingIndicator(size: 14, color: _amber600)
+                          : const Icon(Icons.restart_alt_rounded, size: 14, color: _amber600),
                       label: const Text('Reset Survey', style: TextStyle(fontSize: 11, color: _amber600)),
-                      onPressed: () async {
-                        final ok = await showDialog<bool>(
-                          context: context,
-                          builder: (c) => AlertDialog(
-                            title: const Text('Reset Patient Survey'),
-                            content: Text('Clear survey progress and answers for ${p['email']}?'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
-                              FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _amber600), child: const Text('Reset')),
-                            ],
-                          ),
-                        );
-                        if (ok == true) {
-                          try {
-                            await AdminService.resetPatientSurvey(id);
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Patient survey progress reset successfully.')),
+                      onPressed: (id.isEmpty || isResetting)
+                          ? null
+                          : () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  title: const Text('Reset Patient Survey'),
+                                  content: Text('Clear survey progress and answers for ${p['email']}?'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+                                    FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _amber600), child: const Text('Reset')),
+                                  ],
+                                ),
                               );
-                            }
-                            _loadAllData();
-                          } catch (e) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Error resetting survey: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                              );
-                            }
-                          }
-                        }
-                      },
+                              if (ok == true) {
+                                setState(() => _busyActionIds.add('reset:$id'));
+                                try {
+                                  await AdminService.resetPatientSurvey(id);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Patient survey progress reset successfully.')),
+                                    );
+                                  }
+                                  await _loadAllData();
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Error resetting survey: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) setState(() => _busyActionIds.remove('reset:$id'));
+                                }
+                              }
+                            },
                     );
 
                     if (constraints.maxWidth < 680) {
@@ -3093,7 +3332,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             _buildKpiCard('COMPLETED ASSESSMENTS', '$completedSubs', 'STAGE 2 & STAGE 3', Icons.check_circle_outline, _indigo600),
             _buildKpiCard('CRITICAL SEVERITY ALERTS', '$criticalAlerts', 'SCORE >= 50 FLAGGED', Icons.warning_rounded, _rose600),
             _buildKpiCard('OVERALL CRITICAL RATE', '$criticalRate%', 'COHORT RATIO', Icons.pie_chart_outline, _amber600),
-            _buildKpiCard('TOP RISK AREA', topPincodes.isNotEmpty ? (topPincodes.first['pincode'] ?? '302017') : '302017', 'HIGHEST CRITICAL DENSITY', Icons.pin_drop_outlined, _indigo600),
+            _buildKpiCard('TOP RISK AREA', topPincodes.isNotEmpty ? (topPincodes.first['pincode'] ?? 'None').toString() : 'None', 'HIGHEST CRITICAL DENSITY', Icons.pin_drop_outlined, _indigo600),
           ],
         ),
         const SizedBox(height: 20),
@@ -3184,7 +3423,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   const Text('Stratified participant assessment scores', style: TextStyle(fontSize: 10, color: Colors.grey)),
                   const SizedBox(height: 16),
 
-                  _buildRiskCard('Mild / Low Risk', riskDist.isNotEmpty ? '${riskDist[0]['count'] ?? 0}' : '11', _emerald600, _emerald50),
+                  _buildRiskCard('Mild / Low Risk', riskDist.isNotEmpty ? '${riskDist[0]['count'] ?? 0}' : '0', _emerald600, _emerald50),
                   const SizedBox(height: 10),
                   _buildRiskCard('Moderate / At-Risk', riskDist.length > 1 ? '${riskDist[1]['count'] ?? 0}' : '0', _amber600, _amber50),
                   const SizedBox(height: 10),
@@ -3231,7 +3470,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     final rate = (pin['criticalRate'] as num?)?.toInt() ?? 0;
 
                     return _buildResponsiveHotspotRow(
-                      pincode: (pin['pincode'] ?? '302017').toString(),
+                      pincode: (pin['pincode'] ?? 'Unknown').toString(),
                       statusLabel: rate > 30 ? 'HIGH RISK' : 'STABLE',
                       isHighRisk: rate > 30,
                       details: [
@@ -3313,11 +3552,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _buildDefaultFunnel() {
+    final totalReg = _patients.length;
+    final profileDone = (_stats['profileCompleted'] as num?)?.toInt() ?? 0;
+    final initialDone = (_stats['initialSurveyCompleted'] as num?)?.toInt() ?? 0;
+    final detailedDone = (_stats['detailedSurveyCompleted'] as num?)?.toInt() ?? 0;
+    int pctOf(int n) => totalReg > 0 ? math.min(100, ((n / totalReg) * 100).round()) : 0;
+
     final steps = [
-      {'stage': '1. Registered Users', 'count': _patients.length, 'pct': 100},
-      {'stage': '2. Profile Completed', 'count': _stats['profileCompleted'] ?? 0, 'pct': 84},
-      {'stage': '3. Initial Screening (Stg 2)', 'count': _stats['initialSurveyCompleted'] ?? 0, 'pct': 80},
-      {'stage': '4. Stage 3 Unlocked', 'count': _stats['detailedSurveyCompleted'] ?? 0, 'pct': 40},
+      {'stage': '1. Registered Users', 'count': totalReg, 'pct': totalReg > 0 ? 100 : 0},
+      {'stage': '2. Profile Completed', 'count': profileDone, 'pct': pctOf(profileDone)},
+      {'stage': '3. Initial Screening (Stg 2)', 'count': initialDone, 'pct': pctOf(initialDone)},
+      {'stage': '4. Stage 3 Unlocked', 'count': detailedDone, 'pct': pctOf(detailedDone)},
       {'stage': '5. Detailed Assessment Done', 'count': 0, 'pct': 0},
       {'stage': '6. Critical Risk Alerts', 'count': 0, 'pct': 0},
     ];
@@ -3359,15 +3604,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _buildDefaultPincodes() {
-    return _buildResponsiveHotspotRow(
-      pincode: '302017',
-      statusLabel: 'HIGH RISK',
-      isHighRisk: true,
-      details: const [
-        Text('Total Assessments: 2', style: TextStyle(fontSize: 11, color: Colors.grey)),
-        Text('Critical Cases: 1', style: TextStyle(fontSize: 11, color: _rose600, fontWeight: FontWeight.bold)),
-        Text('Ratio: 50%', style: TextStyle(fontSize: 11, color: Colors.grey)),
-      ],
+    return Container(
+      padding: const EdgeInsets.all(24),
+      alignment: Alignment.center,
+      child: Text(
+        'No hotspot submissions recorded for this category yet.',
+        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+      ),
     );
   }
 
@@ -3431,7 +3674,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Widget _buildSurveyEditorTab() {
     final settings = (_surveyEditor['settings'] as Map<String, dynamic>?) ?? {};
     final sections = (_surveyEditor['sections'] as List<dynamic>?) ?? [];
-    final activeSection = sections.firstWhere((s) => s['id'] == _selectedSectionId, orElse: () => sections.isNotEmpty ? sections.first : <String, dynamic>{});
+    final activeSection = sections.firstWhere(
+      (s) => _sectionKey(s) == _selectedSectionKey,
+      orElse: () => sections.isNotEmpty ? sections.first : <String, dynamic>{},
+    );
     final questions = (activeSection['questions'] as List<dynamic>?) ?? [];
     final filteredQs = questions.where((q) {
       final t = _questionSearch.toLowerCase();
@@ -3439,8 +3685,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       return t.isEmpty || text.contains(t);
     }).toList();
 
-    final threshold = settings['threshold'] ?? 30;
-    final criticalVal = settings['criticalValue'] ?? 50;
+    final threshold = (settings['threshold'] as num?)?.toInt() ?? 30;
+    final criticalVal = (settings['criticalValue'] as num?)?.toInt() ?? 50;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3508,11 +3754,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     const Text('No sections configured', style: TextStyle(fontSize: 11, color: Colors.grey))
                   else
                     ...sections.map((sec) {
-                      final isSelected = sec['id'] == _selectedSectionId;
+                      final key = _sectionKey(sec);
+                      final isSelected = key.isNotEmpty && key == _selectedSectionKey;
+                      final secTitle = (sec['name'] ?? sec['title'] ?? 'Section').toString();
+                      final secStage = (sec['stage'] ?? 'STAGE 2').toString();
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: InkWell(
-                          onTap: () => setState(() => _selectedSectionId = sec['id'] as int?),
+                          onTap: () => setState(() => _selectedSectionKey = key),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.all(10),
@@ -3526,14 +3775,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    sec['title'] ?? 'Section',
+                                    secTitle,
                                     style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 12, color: isSelected ? _indigo600 : _adminPrimary),
                                   ),
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
-                                  child: Text('STAGE 2', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
+                                  child: Text(secStage, style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.grey.shade700)),
                                 ),
                               ],
                             ),
@@ -3560,9 +3809,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(activeSection['title'] ?? 'Question Bank', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _adminPrimary)),
+                        Text((activeSection['name'] ?? activeSection['title'] ?? 'Question Bank').toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _adminPrimary)),
                         FilledButton.icon(
-                          onPressed: () => _openAddQuestionDialog(activeSection['id']),
+                          onPressed: () => _openAddQuestionDialog((activeSection['name'] ?? activeSection['title'])?.toString()),
                           icon: const Icon(Icons.add, size: 14),
                           label: const Text('Add Question', style: TextStyle(fontSize: 11)),
                           style: FilledButton.styleFrom(backgroundColor: _indigo600, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
@@ -3573,6 +3822,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   const SizedBox(height: 12),
 
                   TextField(
+                    controller: _questionSearchCtrl,
                     decoration: InputDecoration(
                       hintText: 'Filter questions...',
                       prefixIcon: const Icon(Icons.search, size: 16),
@@ -3593,7 +3843,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (ctx, i) {
                         final q = filteredQs[i] as Map<String, dynamic>;
-                        final type = q['type'] ?? 'SELECT';
+                        final type = q['kind'] ?? q['type'] ?? 'CHOICE';
                         return Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
@@ -3671,395 +3921,467 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  void _openEditThresholdDialog(String key, int currentVal) {
+  Future<void> _openEditThresholdDialog(String key, int currentVal) async {
     final ctrl = TextEditingController(text: '$currentVal');
     final isCritical = key == 'criticalValue';
-    showDialog(
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      builder: (ctx) {
+        bool isSubmitting = false;
+        String? dialogError;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            backgroundColor: Colors.white,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isCritical
-                              ? [_rose600, const Color(0xFFF43F5E)]
-                              : [_indigo600, const Color(0xFF6366F1)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: isCritical
+                                  ? [_rose600, const Color(0xFFF43F5E)]
+                                  : [_indigo600, const Color(0xFF6366F1)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            isCritical ? Icons.notification_important_rounded : Icons.lock_open_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        isCritical ? Icons.notification_important_rounded : Icons.lock_open_rounded,
-                        color: Colors.white,
-                        size: 20,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isCritical ? 'Critical Value Threshold' : 'Stage 3 Unlock Threshold',
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary),
+                              ),
+                              Text(
+                                isCritical ? 'Triggers high-priority clinical triage flags' : 'Required score to unlock in-depth modules',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                          onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('Score Threshold', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: ctrl,
+                      enabled: !isSubmitting,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        prefixIcon: Icon(Icons.speed_rounded, color: isCritical ? _rose600 : _indigo600, size: 20),
+                        errorText: dialogError,
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isCritical ? _rose600 : _indigo600, width: 2)),
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.end,
                         children: [
-                          Text(
-                            isCritical ? 'Critical Value Threshold' : 'Stage 3 Unlock Threshold',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF64748B),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            ),
+                            onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
                           ),
-                          Text(
-                            isCritical ? 'Triggers high-priority clinical triage flags' : 'Required score to unlock in-depth modules',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: isCritical ? _rose600 : _indigo600,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                            ),
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    final val = int.tryParse(ctrl.text.trim());
+                                    if (val == null || val < 0 || val > 1000) {
+                                      setDialogState(() => dialogError = 'Enter a whole number between 0 and 1000.');
+                                      return;
+                                    }
+                                    setDialogState(() {
+                                      isSubmitting = true;
+                                      dialogError = null;
+                                    });
+                                    try {
+                                      await AdminService.saveSurveySettings({key: val});
+                                      if (ctx.mounted) Navigator.of(ctx).pop();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Threshold setting updated successfully.')),
+                                        );
+                                      }
+                                      _loadSurveyEditor();
+                                    } catch (e) {
+                                      if (ctx.mounted) {
+                                        setDialogState(() {
+                                          isSubmitting = false;
+                                          dialogError = e.toString().replaceFirst('Exception: ', '');
+                                        });
+                                      }
+                                    }
+                                  },
+                            child: isSubmitting
+                                ? const LottieLoadingIndicator(size: 18, color: Colors.white)
+                                : const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                const Text('Score Threshold', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: ctrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    prefixIcon: Icon(Icons.speed_rounded, color: isCritical ? _rose600 : _indigo600, size: 20),
-                    filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isCritical ? _rose600 : _indigo600, width: 2)),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF64748B),
-                          side: const BorderSide(color: Color(0xFFCBD5E1)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        ),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: isCritical ? _rose600 : _indigo600,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                        ),
-                        onPressed: () async {
-                          final val = int.tryParse(ctrl.text.trim());
-                          if (val != null) {
-                            try {
-                              await AdminService.saveSurveySettings({key: val});
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Threshold setting updated successfully.')),
-                                );
-                              }
-                              _loadSurveyEditor();
-                            } catch (e) {
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(content: Text('Error updating threshold: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                                );
-                              }
-                            }
-                          }
-                        },
-                        child: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
+    ctrl.dispose();
   }
 
-  void _openEditEmailTemplateDialog() {
+  Future<void> _openEditEmailTemplateDialog() async {
     final settings = (_surveyEditor['settings'] as Map<String, dynamic>?) ?? {};
-    final emailTmpl = (settings['emailTemplate'] as Map<String, dynamic>?) ?? {};
-    final subjCtrl = TextEditingController(text: emailTmpl['subject'] ?? 'Urgent Clinical Follow-up: ATK Assessment');
-    final bodyCtrl = TextEditingController(text: emailTmpl['bodyHtml'] ?? 'Please reach out to our clinical care coordinator.');
+    final emailTmpl = (settings['followUpEmail'] as Map<String, dynamic>?) ??
+        (settings['emailTemplate'] as Map<String, dynamic>?) ??
+        {};
+    final subjCtrl = TextEditingController(
+      text: (emailTmpl['subject'] ?? 'Novtek ATK - Your Assessment Summary & Next Steps').toString(),
+    );
+    final bodyCtrl = TextEditingController(
+      text: (emailTmpl['body'] ?? emailTmpl['bodyHtml'] ?? 'Please reach out to our clinical care coordinator.').toString(),
+    );
 
-    showDialog(
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 540),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      builder: (ctx) {
+        bool isSubmitting = false;
+        String? dialogError;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            backgroundColor: Colors.white,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_indigo600, Color(0xFF6366F1)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [_indigo600, Color(0xFF6366F1)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 20),
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 20),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Follow-Up Email Template', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary)),
+                              Text('Dispatched automatically when severe critical scores are flagged', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                          onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 20),
+                    const Text('Email Subject', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: subjCtrl,
+                      enabled: !isSubmitting,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.title_rounded, color: _indigo600, size: 20),
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Body Template (HTML or Plain Text)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: bodyCtrl,
+                      enabled: !isSubmitting,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        errorText: dialogError,
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.end,
                         children: [
-                          Text('Follow-Up Email Template', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary)),
-                          Text('Dispatched automatically when severe critical scores are flagged', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF64748B),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            ),
+                            onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _indigo600,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                            ),
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    final subj = subjCtrl.text.trim();
+                                    final body = bodyCtrl.text.trim();
+                                    if (subj.isEmpty || body.isEmpty) {
+                                      setDialogState(() => dialogError = 'Subject and body cannot be empty.');
+                                      return;
+                                    }
+                                    setDialogState(() {
+                                      isSubmitting = true;
+                                      dialogError = null;
+                                    });
+                                    try {
+                                      await AdminService.saveSurveySettings({
+                                        'emailSubject': subj,
+                                        'emailBody': body,
+                                      });
+                                      if (ctx.mounted) Navigator.of(ctx).pop();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Follow-up email template saved successfully.')),
+                                        );
+                                      }
+                                      _loadSurveyEditor();
+                                    } catch (e) {
+                                      if (ctx.mounted) {
+                                        setDialogState(() {
+                                          isSubmitting = false;
+                                          dialogError = e.toString().replaceFirst('Exception: ', '');
+                                        });
+                                      }
+                                    }
+                                  },
+                            child: isSubmitting
+                                ? const LottieLoadingIndicator(size: 18, color: Colors.white)
+                                : const Text('Save Template', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                const Text('Email Subject', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: subjCtrl,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.title_rounded, color: _indigo600, size: 20),
-                    filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text('Body Template (HTML or Plain Text)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: bodyCtrl,
-                  maxLines: 6,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF64748B),
-                          side: const BorderSide(color: Color(0xFFCBD5E1)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        ),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _indigo600,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                        ),
-                        onPressed: () async {
-                          try {
-                            await AdminService.saveSurveySettings({
-                              'emailTemplate': {
-                                'subject': subjCtrl.text.trim(),
-                                'bodyHtml': bodyCtrl.text.trim(),
-                              }
-                            });
-                            if (ctx.mounted) Navigator.of(ctx).pop();
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Follow-up email template saved successfully.')),
-                              );
-                            }
-                            _loadSurveyEditor();
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                SnackBar(content: Text('Error saving template: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                              );
-                            }
-                          }
-                        },
-                        child: const Text('Save Template', style: TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
+    subjCtrl.dispose();
+    bodyCtrl.dispose();
   }
 
-  void _openAddQuestionDialog(dynamic sectionId) {
+  Future<void> _openAddQuestionDialog(String? sectionName) async {
     final textCtrl = TextEditingController();
-    showDialog(
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      builder: (ctx) {
+        bool isSubmitting = false;
+        String? dialogError;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            backgroundColor: Colors.white,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_indigo600, Color(0xFF6366F1)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [_indigo600, Color(0xFF6366F1)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.help_outline_rounded, color: Colors.white, size: 20),
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.help_outline_rounded, color: Colors.white, size: 20),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Add Question to Section', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary)),
+                              Text('Configure item prompt and clinical telemetry', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                          onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 20),
+                    const Text('Question Text', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: textCtrl,
+                      enabled: !isSubmitting,
+                      decoration: InputDecoration(
+                        hintText: 'e.g. How often do you experience withdrawal symptoms?',
+                        errorText: dialogError,
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.end,
                         children: [
-                          Text('Add Question to Section', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary)),
-                          Text('Configure item prompt and clinical telemetry', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF64748B),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            ),
+                            onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _indigo600,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                            ),
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    final prompt = textCtrl.text.trim();
+                                    if (prompt.length < 2) {
+                                      setDialogState(() => dialogError = 'Enter question text (at least 2 characters).');
+                                      return;
+                                    }
+                                    setDialogState(() {
+                                      isSubmitting = true;
+                                      dialogError = null;
+                                    });
+                                    try {
+                                      await AdminService.saveQuestion({
+                                        'surveyType': _surveyEditorCategory == 'MENTAL' ? 'MENTAL' : 'INITIAL',
+                                        'section': sectionName ?? 'Risk Assessment & Screening',
+                                        'text': prompt,
+                                        'kind': 'choice',
+                                      });
+                                      if (ctx.mounted) Navigator.of(ctx).pop();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Question added successfully.')),
+                                        );
+                                        _loadSurveyEditor();
+                                      }
+                                    } catch (e) {
+                                      if (ctx.mounted) {
+                                        setDialogState(() {
+                                          isSubmitting = false;
+                                          dialogError = e.toString().replaceFirst('Exception: ', '');
+                                        });
+                                      }
+                                    }
+                                  },
+                            child: isSubmitting
+                                ? const LottieLoadingIndicator(size: 18, color: Colors.white)
+                                : const Text('Add Question', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                const Text('Question Text', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: textCtrl,
-                  decoration: InputDecoration(
-                    hintText: 'e.g. How often do you experience withdrawal symptoms?',
-                    filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF64748B),
-                          side: const BorderSide(color: Color(0xFFCBD5E1)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        ),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _indigo600,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                        ),
-                        onPressed: () async {
-                          if (textCtrl.text.trim().isNotEmpty) {
-                            try {
-                              await AdminService.saveQuestion({
-                                'sectionId': sectionId,
-                                'text': textCtrl.text.trim(),
-                                'type': 'select',
-                              });
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Question added successfully.')),
-                                );
-                                _loadSurveyEditor();
-                              }
-                            } catch (e) {
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(content: Text('Error adding question: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                                );
-                              }
-                            }
-                          }
-                        },
-                        child: const Text('Add Question', style: TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
+    textCtrl.dispose();
   }
 
   // =========================================================================

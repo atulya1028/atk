@@ -21,7 +21,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 900);
     addTearDown(tester.view.reset);
-    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+    FlutterSecureStorage.setMockInitialValues({'atk_doctor_token': 'test'});
     var requests = 0;
 
     await http.runWithClient(
@@ -187,6 +187,7 @@ void main() {
       addTearDown(AdminService.signOut);
       FlutterSecureStorage.setMockInitialValues({
         'atk_access_token': 'test',
+        'atk_doctor_token': 'test',
         'atk_admin_token': 'test',
       });
 

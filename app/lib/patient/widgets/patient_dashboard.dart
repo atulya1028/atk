@@ -21,14 +21,22 @@ class PatientProfileMenu extends StatelessWidget {
   final VoidCallback? onOpenAccount;
   final VoidCallback? onProfileUpdated;
 
+  static bool _openingProfile = false;
+
   Future<void> _openEditProfile(BuildContext context) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const ProfileSetupPage(isEditing: true),
-      ),
-    );
-    if (saved == true) {
-      onProfileUpdated?.call();
+    if (_openingProfile) return;
+    _openingProfile = true;
+    try {
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => const ProfileSetupPage(isEditing: true),
+        ),
+      );
+      if (saved == true) {
+        onProfileUpdated?.call();
+      }
+    } finally {
+      _openingProfile = false;
     }
   }
 

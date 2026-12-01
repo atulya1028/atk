@@ -34,11 +34,15 @@ class NovtekLogoIcon extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.28),
+            color: (isDark ? const Color(0xFF06B6D4) : const Color(0xFF4F46E5))
+                .withValues(alpha: isDark ? 0.36 : 0.28),
             blurRadius: size * 0.25,
             offset: Offset(0, size * 0.08),
           ),
         ],
+        border: isDark
+            ? Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1)
+            : null,
       ),
       child: Center(
         child: SizedBox(

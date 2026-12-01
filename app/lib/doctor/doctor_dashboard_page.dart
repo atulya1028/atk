@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'doctor_profile_setup_page.dart';
 import 'doctor_service.dart';
+import '../common/services/http_helpers.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
 
@@ -73,11 +74,12 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
         return;
       }
 
+      final matchingPatients = (result['patients'] as List?) ?? const [];
       _latestData = (
         doctor: (result['doctor'] as Map<String, dynamic>?) ??
             _latestData?.doctor ?? widget.initialDoctor ?? const {},
-        matchingPatients: (result['patients'] as List?) ?? const [],
-        allPatients: (result['allPatients'] as List?) ?? const [],
+        matchingPatients: matchingPatients,
+        allPatients: (result['allPatients'] as List?) ?? matchingPatients,
         postcodes: ((result['doctorPincodes'] as List?) ?? const [])
             .map((pin) => pin.toString())
             .toList(),
@@ -92,6 +94,11 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
           ),
         );
       }
+    } on SessionExpiredException {
+      if (!mounted || requestId != _requestId) return;
+      await DoctorService.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/doctor', (_) => false);
     } catch (error) {
       if (mounted && requestId == _requestId) {
         final message = error.toString().replaceFirst('Exception: ', '');
@@ -378,8 +385,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                                 Navigator.of(ctx).pop(true);
                               }
                             } catch (e) {
-                              setDialogState(() => isSaving = false);
                               if (ctx.mounted) {
+                                setDialogState(() => isSaving = false);
                                 ScaffoldMessenger.of(ctx).showSnackBar(
                                   SnackBar(
                                     content: Text('Failed to update: $e'),
@@ -404,6 +411,11 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
         );
       },
     );
+
+    nameCtrl.dispose();
+    specCtrl.dispose();
+    phoneCtrl.dispose();
+    pinInputCtrl.dispose();
 
     if (updated == true) {
       _loadDashboardData();
@@ -438,7 +450,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
         await DoctorService.signOut();
       } catch (_) {}
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+      Navigator.of(context).pushNamedAndRemoveUntil('/doctor', (route) => false);
     }
   }
 
@@ -550,7 +562,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     final (:doctor, :matchingPatients, :allPatients, :postcodes) = data;
     final displayedPatients = _displayedPatients(data);
     final error = update?.error;
-    final doctorName = doctor['fullName'] ?? doctor['name'] ?? 'Doctor';
+    final rawDoctorName = (doctor['fullName'] ?? doctor['name'] ?? '').toString().trim();
+    final doctorName = rawDoctorName.isNotEmpty ? rawDoctorName : 'Doctor';
     final email = doctor['email'] ?? '';
     final specialization = doctor['specialization'] ?? 'General Practitioner';
     final phone = doctor['phoneNumber'] ?? 'Not set';
@@ -695,7 +708,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _loadDashboardData,
+        onRefresh: () => _loadDashboardData(showFeedback: true),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -962,6 +975,33 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
 
               const SizedBox(height: 16),
 
+              if (error != null && update?.data != null) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.red.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Refresh failed (showing cached data): $error',
+                          style: TextStyle(fontSize: 12, color: Colors.red.shade900),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _loadDashboardData(showFeedback: true),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (update == null || (update.isRefreshing && update.data == null)) ...[
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 28),
@@ -970,7 +1010,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                     color: _primaryColor,
                   ),
                 ),
-              ] else if (error != null) ...[
+              ] else if (error != null && update.data == null) ...[
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(

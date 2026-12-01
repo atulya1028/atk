@@ -203,6 +203,8 @@ class EmotionalWellbeingPage extends StatelessWidget {
                               final availableWidth = gridConstraints.maxWidth;
 
                               final columns = availableWidth < 380 ? 2 : 3;
+                              final textScale = MediaQuery.textScalerOf(context).scale(1);
+                              final cellExtent = 88.0 * textScale.clamp(1.0, 2.2);
 
                               return GridView.builder(
                                 shrinkWrap: true,
@@ -213,7 +215,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                       crossAxisCount: columns,
                                       crossAxisSpacing: 8,
                                       mainAxisSpacing: 8,
-                                      childAspectRatio: 1.4,
+                                      mainAxisExtent: cellExtent,
                                     ),
                                 itemBuilder: (context, index) {
                                   final feeling = feelings[index];

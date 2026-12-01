@@ -59,9 +59,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
         }
         if (state.completed) {
           Navigator.pop(context, state.score ?? 0);
-        } else if (state.page >= 0 &&
-            _controller.hasClients &&
-            _controller.page?.round() != state.page) {
+        } else if (state.page >= 0 && _controller.hasClients) {
           _controller.animateToPage(
             state.page,
             duration: const Duration(milliseconds: 300),
@@ -91,7 +89,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
         !isLastPage &&
         currentItem?.kind != AnswerKind.number;
     return PopScope<Object?>(
-      canPop: !canGoBack,
+      canPop: !state.busy && !canGoBack,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && canGoBack) {
           cubit.previousPage();

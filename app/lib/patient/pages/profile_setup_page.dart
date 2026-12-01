@@ -19,13 +19,18 @@ typedef _ProfileFormState = ({
   bool isLoading,
   bool isSaving,
   String? loadError,
+  bool isUnauthorized,
 });
 
 class _ProfileSetupPageState extends State<ProfileSetupPage> {
   final _updates = StreamController<_ProfileFormState>();
 
-  _ProfileFormState get _currentState =>
-      (isLoading: _isLoading, isSaving: _isSaving, loadError: _loadError);
+  _ProfileFormState get _currentState => (
+    isLoading: _isLoading,
+    isSaving: _isSaving,
+    loadError: _loadError,
+    isUnauthorized: _isUnauthorized,
+  );
 
   void _updateState(VoidCallback update) {
     if (!mounted) return;
@@ -37,6 +42,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   bool _isLoading = true;
   bool _isSaving = false;
   String? _loadError;
+  bool _isUnauthorized = false;
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
@@ -88,6 +94,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
     _updateState(() {
       _isLoading = true;
       _loadError = null;
+      _isUnauthorized = false;
     });
     try {
       final profile = await ApiClient.getProfile();
@@ -101,9 +108,12 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
       _selectedMaritalStatus = profile['maritalStatus'] as String?;
     } catch (error) {
       if (mounted) {
-        _loadError = error is ApiException
-            ? error.message
-            : 'Could not load your profile. Try again.';
+        if (error is ApiException) {
+          _loadError = error.message;
+          _isUnauthorized = error.isUnauthorized;
+        } else {
+          _loadError = 'Could not load your profile. Try again.';
+        }
       }
     } finally {
       if (mounted) _updateState(() => _isLoading = false);
@@ -196,13 +206,11 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                   children: [
                     Text(state.loadError ?? ""),
                     TextButton(
-                      onPressed: state.loadError == 'Please sign in again.'
+                      onPressed: state.isUnauthorized
                           ? _goToLogin
                           : _loadProfile,
                       child: Text(
-                        state.loadError == 'Please sign in again.'
-                            ? 'Sign in'
-                            : 'Retry',
+                        state.isUnauthorized ? 'Sign in' : 'Retry',
                       ),
                     ),
                   ],

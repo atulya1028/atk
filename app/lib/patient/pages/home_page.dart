@@ -83,13 +83,11 @@ class HomePage extends StatelessWidget {
           children: [
             _dashboard(context, state),
             _progressTab(context, state),
-            state.selectedTab == 2
-                ? ProfileScreen(
-                    onLogout: () => _logout(context),
-                    onProfileUpdated: () =>
-                        context.read<HomeCubit>().loadSurveyStats(),
-                  )
-                : const SizedBox.shrink(),
+            ProfileScreen(
+              onLogout: () => _logout(context),
+              onProfileUpdated: () =>
+                  context.read<HomeCubit>().loadSurveyStats(),
+            ),
           ],
         ),
       ),

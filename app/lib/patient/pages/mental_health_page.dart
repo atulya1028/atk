@@ -97,12 +97,14 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         _completedSurveys = stats?['completedSurveys'] as int? ?? 0;
         _totalAnswers = stats?['totalAnswers'] as int? ?? 0;
         _daysActive = stats?['surveyDays'] as int? ?? 0;
-        if (!_openingAssessment && _assessmentStatus == null) {
+        if (!_openingAssessment) {
           _assessmentStatus = status['standaloneMentalStatus'] as String? ??
               (status['mental'] as Map<String, dynamic>?)?['status'] as String?;
           final mental = status['mental'] as Map<String, dynamic>?;
           if (_assessmentStatus == 'COMPLETED') {
             _score = mental?['score'] as int?;
+          } else {
+            _score = null;
           }
         }
         final initial = status['initial'] as Map<String, dynamic>?;
@@ -119,13 +121,14 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   }
 
   Future<void> _openInitialAssessment() async {
+    if (_openingAssessment) return;
     _updateState(() => _openingAssessment = true);
+    int? completed;
     try {
       final response = await ApiClient.startSurvey('INITIAL');
       if (!mounted) return;
       final args = SurveyArgs.fromJson(response);
-      _updateState(() => _initialStatus = 'IN_PROGRESS');
-      final completed = await Navigator.of(context).push<int>(
+      completed = await Navigator.of(context).push<int>(
         MaterialPageRoute(
           builder: (_) => BlocProvider(
             create: (_) => SurveyQuestionCubit(args),
@@ -138,10 +141,6 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         _initialStatus = 'COMPLETED';
         _initialScore = completed;
       });
-      if (mounted) await _loadAssessmentStatus();
-      if (completed > 30 && mounted) {
-        await _openMentalAssessment();
-      }
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -160,17 +159,23 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         );
       }
     } finally {
-      if (mounted) _updateState(() => _openingAssessment = false);
+      if (mounted) {
+        _updateState(() => _openingAssessment = false);
+        await _loadAssessmentStatus();
+      }
+    }
+    if (completed != null && completed > 30 && mounted) {
+      await _openMentalAssessment();
     }
   }
 
   Future<void> _openMentalAssessment() async {
+    if (_openingAssessment) return;
     _updateState(() => _openingAssessment = true);
     try {
       final response = await ApiClient.startSurvey('MENTAL_STANDALONE');
       if (!mounted) return;
       final args = SurveyArgs.fromJson(response);
-      _updateState(() => _assessmentStatus = 'IN_PROGRESS');
       final completed = await Navigator.of(context).push<int>(
         MaterialPageRoute(
           builder: (_) => BlocProvider(
@@ -185,7 +190,6 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         _score = completed;
         _tab = 1;
       });
-      if (mounted) await _loadAssessmentStatus();
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -204,7 +208,10 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         );
       }
     } finally {
-      if (mounted) _updateState(() => _openingAssessment = false);
+      if (mounted) {
+        _updateState(() => _openingAssessment = false);
+        await _loadAssessmentStatus();
+      }
     }
   }
 
@@ -329,9 +336,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
           ),
         ),
       ]),
-      account: _tab == 2
-          ? ProfileScreen(onLogout: _logout, onProfileUpdated: _loadName)
-          : const SizedBox.shrink(),
+      account: ProfileScreen(onLogout: _logout, onProfileUpdated: _loadName),
     );
   }
 

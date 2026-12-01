@@ -8,7 +8,7 @@ import rateLimit from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "./db.js";
-import { restoreInitialAnswers } from "./survey_question_bank.js";
+import { isInitialQuestion, restoreInitialAnswers } from "./survey_question_bank.js";
 import {
   emailEnabled,
   isAllowedOrigin,
@@ -20,6 +20,7 @@ import {
   authenticate,
   authenticateAdmin,
   hashToken,
+  requireRole,
 } from "./middleware/auth.js";
 import {
   hasSubstanceUseAnswer,
@@ -42,13 +43,16 @@ app.use(
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: false,
+    hsts: process.env.ENABLE_HSTS === "true",
   }),
 );
 app.use(
   cors({
     origin(origin, cb) {
       if (isAllowedOrigin(origin)) return cb(null, true);
-      cb(new Error("Origin not allowed: " + origin));
+      const err = new Error("Origin not allowed.");
+      err.status = 403;
+      cb(err);
     },
     credentials: true,
   }),
@@ -64,6 +68,93 @@ app.use(
     legacyHeaders: false,
   }),
 );
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (value) => typeof value === "string" && UUID_RE.test(value);
+const TX_OPTS = { maxWait: 5000, timeout: 15000 };
+
+const normalizePin = (pin) => String(pin || "").replace(/\s+/g, "").toLowerCase();
+const parsePostcodesList = (raw) =>
+  typeof raw === "string"
+    ? raw.split(",").map((p) => p.trim()).filter(Boolean)
+    : [];
+
+function parseAndValidateServicePincodes(raw) {
+  if (raw === undefined) return { value: undefined };
+  if (typeof raw !== "string") return { error: "Service pincode must be a text string." };
+  const codes = parsePostcodesList(raw);
+  for (const code of codes) {
+    if (!/^[a-zA-Z0-9\s]{2,8}$/.test(code)) {
+      return {
+        error: `Each service pincode must contain letters/numbers with maximum 8 characters (invalid: "${code}").`,
+      };
+    }
+  }
+  return { value: codes.join(", ") };
+}
+
+function csvCell(val) {
+  let str = val == null ? "" : String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+const DEFAULT_SURVEY_SETTINGS = {
+  threshold: 30,
+  criticalValue: 50,
+  followUpEmail: {
+    subject: "Novtek ATK - Your Assessment Summary & Next Steps",
+    body: "Dear Participant,\n\nThank you for completing your clinical assessment with Novtek ATK. Your responses have been triaged by our clinical team.\n\nBest regards,\nNovtek ATK Clinical Care Team",
+  },
+};
+
+let cachedSurveySettings = {
+  threshold: DEFAULT_SURVEY_SETTINGS.threshold,
+  criticalValue: DEFAULT_SURVEY_SETTINGS.criticalValue,
+  followUpEmail: { ...DEFAULT_SURVEY_SETTINGS.followUpEmail },
+};
+
+async function getSurveySettings() {
+  try {
+    const row = await prisma.surveyQuestion.findUnique({
+      where: {
+        surveyType_questionId: { surveyType: "CONFIG", questionId: "SETTINGS" },
+      },
+    });
+    if (row?.definition && typeof row.definition === "object") {
+      const def = row.definition;
+      cachedSurveySettings = {
+        threshold: Number.isFinite(Number(def.threshold)) ? Number(def.threshold) : DEFAULT_SURVEY_SETTINGS.threshold,
+        criticalValue: Number.isFinite(Number(def.criticalValue)) ? Number(def.criticalValue) : DEFAULT_SURVEY_SETTINGS.criticalValue,
+        followUpEmail: {
+          subject: typeof def.followUpEmail?.subject === "string" ? def.followUpEmail.subject : DEFAULT_SURVEY_SETTINGS.followUpEmail.subject,
+          body: typeof def.followUpEmail?.body === "string" ? def.followUpEmail.body : DEFAULT_SURVEY_SETTINGS.followUpEmail.body,
+        },
+      };
+    }
+  } catch (_) {}
+  return cachedSurveySettings;
+}
+
+async function saveSurveySettings(nextSettings) {
+  cachedSurveySettings = nextSettings;
+  await prisma.surveyQuestion.upsert({
+    where: {
+      surveyType_questionId: { surveyType: "CONFIG", questionId: "SETTINGS" },
+    },
+    update: { definition: nextSettings, updatedAt: new Date() },
+    create: {
+      id: "CONFIG:SETTINGS",
+      surveyType: "CONFIG",
+      questionId: "SETTINGS",
+      sourceOrder: 0,
+      definition: nextSettings,
+    },
+  });
+  return cachedSurveySettings;
+}
 
 const webDistPath = path.resolve(process.cwd(), "../app/build/web");
 if (fs.existsSync(webDistPath)) {
@@ -124,6 +215,15 @@ app.post(
     if (user?.role !== "admin") {
       return res.status(503).json({ error: "Master password sign-in is not configured." });
     }
+    await prisma.admin.upsert({
+      where: { userId: user.id },
+      update: {},
+      create: {
+        userId: user.id,
+        fullName: "Administrator",
+        email: user.email || email,
+      },
+    });
     const accessToken = jwt.sign(
       { sub: user.id, role: user.role },
       process.env.JWT_SECRET,
@@ -161,6 +261,11 @@ app.post(
     if (existingUser && existingUser.role !== role) {
       return res.status(403).json({
         error: `This email is already registered as a ${existingUser.role}. Please use the ${existingUser.role} sign-in.`,
+      });
+    }
+    if (role === "admin" && (!existingUser || existingUser.role !== "admin")) {
+      return res.status(403).json({
+        error: "Administrator accounts cannot self-register via OTP.",
       });
     }
 
@@ -201,7 +306,7 @@ app.post(
       if (recent > 0) return { limited: "minute" };
       await tx.otpChallenge.updateMany({
         where: { email, role, consumedAt: null },
-        data: { consumedAt: new Date() },
+        data: { consumedAt: new Date(), expiresAt: new Date(0) },
       });
       await tx.otpChallenge.create({
         data: {
@@ -212,7 +317,7 @@ app.post(
         },
       });
       return { sent: true };
-    });
+    }, TX_OPTS);
     if (outcome.limited) {
       if (outcome.limited === "hour") {
         return res.status(429).json({
@@ -250,7 +355,7 @@ app.post(
       );
       await prisma.otpChallenge.updateMany({
         where: { email, role, codeHash, consumedAt: null },
-        data: { consumedAt: new Date() },
+        data: { consumedAt: new Date(), expiresAt: new Date(0) },
       });
       return res
         .status(502)
@@ -262,7 +367,6 @@ app.post(
     console.info(
       JSON.stringify({
         event: "email_send_succeeded",
-        email,
         role,
         isRegistered,
       }),
@@ -297,25 +401,34 @@ app.post(
     const { email, role, otp } = parsed.data;
     const refreshToken = crypto.randomBytes(48).toString("base64url");
     const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
+      const now = new Date();
       let challenge = await tx.otpChallenge.findFirst({
-        where: { email, role, consumedAt: null, expiresAt: { gt: new Date() } },
+        where: { email, role, consumedAt: null, expiresAt: { gt: now } },
         orderBy: { createdAt: "desc" },
       });
+      const expected = crypto
+        .createHmac("sha256", process.env.JWT_SECRET)
+        .update(`${email}:${role}:${otp}`)
+        .digest("hex");
+      const suppliedBuf = Buffer.from(expected, "hex");
       if (!challenge) {
         const graceChallenge = await tx.otpChallenge.findFirst({
           where: {
             email,
             role,
+            expiresAt: { gt: now },
+            attempts: { lt: 5 },
             consumedAt: { gt: new Date(Date.now() - 30 * 1000) },
           },
           orderBy: { consumedAt: "desc" },
         });
         if (graceChallenge) {
-          const expected = crypto
-            .createHmac("sha256", process.env.JWT_SECRET)
-            .update(`${email}:${role}:${otp}`)
-            .digest("hex");
-          if (graceChallenge.codeHash === expected) {
+          const graceBuf = Buffer.from(graceChallenge.codeHash, "hex");
+          if (
+            graceBuf.length === suppliedBuf.length &&
+            crypto.timingSafeEqual(graceBuf, suppliedBuf)
+          ) {
             challenge = graceChallenge;
           }
         }
@@ -323,15 +436,10 @@ app.post(
       if (!challenge) return { error: "invalid_code" };
       if (challenge.attempts >= 5) return { error: "max_attempts" };
 
-      const expected = crypto
-        .createHmac("sha256", process.env.JWT_SECRET)
-        .update(`${email}:${role}:${otp}`)
-        .digest("hex");
-      const actual = Buffer.from(challenge.codeHash, "hex");
-      const supplied = Buffer.from(expected, "hex");
+      const actualBuf = Buffer.from(challenge.codeHash, "hex");
       if (
-        actual.length !== supplied.length ||
-        !crypto.timingSafeEqual(actual, supplied)
+        actualBuf.length !== suppliedBuf.length ||
+        !crypto.timingSafeEqual(actualBuf, suppliedBuf)
       ) {
         const newAttempts = challenge.attempts + 1;
         await tx.otpChallenge.update({
@@ -346,10 +454,13 @@ app.post(
       }
       const existing = await tx.user.findUnique({ where: { email } });
       if (existing && existing.role !== role) return { error: "wrong_role" };
-      await tx.otpChallenge.update({
-        where: { id: challenge.id },
-        data: { consumedAt: new Date() },
-      });
+      if (role === "admin" && !existing) return { error: "admin_forbidden" };
+      if (!challenge.consumedAt) {
+        await tx.otpChallenge.update({
+          where: { id: challenge.id },
+          data: { consumedAt: now },
+        });
+      }
       const user = existing
         ? await tx.user.update({
             where: { id: existing.id },
@@ -436,7 +547,11 @@ app.post(
         user: { id: user.id, email: user.email, role: user.role },
         isProfileComplete,
       };
-    });
+    }, TX_OPTS);
+    if (outcome.error === "admin_forbidden")
+      return res
+        .status(403)
+        .json({ error: "Administrator accounts cannot self-register via OTP." });
     if (outcome.error === "wrong_role")
       return res
         .status(403)
@@ -505,7 +620,7 @@ app.post(
         { expiresIn: "1h", issuer: "atk-api", audience: "atk-app" },
       );
       return { accessToken };
-    });
+    }, TX_OPTS);
     if (outcome.error)
       return res
         .status(401)
@@ -516,7 +631,7 @@ app.post(
 
 app.get(
   "/user/profile",
-  authenticate,
+  requireRole("user"),
   asyncRoute(async (req, res) => {
     const account = await prisma.user.findUnique({
       where: { id: req.user.sub },
@@ -554,7 +669,7 @@ app.get(
 
 app.put(
   "/user/profile",
-  authenticate,
+  requireRole("user"),
   asyncRoute(async (req, res) => {
     const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success)
@@ -563,14 +678,15 @@ app.put(
         .json({ error: "Please check the profile details and try again." });
     const p = parsed.data;
     const userId = req.user.sub;
+    const email = req.user.email || null;
 
-    const [patientRecord] = await Promise.all([
+    const [patientRecord] = await prisma.$transaction([
       prisma.patient.upsert({
         where: { userId },
         create: {
           userId,
           fullName: p.fullName,
-          email: req.user.email || null,
+          email,
           phoneNumber: p.phoneNumber || null,
           ageGroup: p.ageGroup,
           gender: p.gender,
@@ -580,6 +696,7 @@ app.put(
         },
         update: {
           fullName: p.fullName,
+          email: email ?? undefined,
           phoneNumber: p.phoneNumber || null,
           ageGroup: p.ageGroup,
           gender: p.gender,
@@ -633,12 +750,15 @@ const getPatientGender = async (userId) => {
 
 app.get(
   "/v1/surveys/status",
-  authenticate,
+  requireRole("user"),
   asyncRoute(async (req, res) => {
-    const rows = await prisma.surveySubmission.findMany({
-      where: { userId: req.user.sub },
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    });
+    const [rows, settings] = await Promise.all([
+      prisma.surveySubmission.findMany({
+        where: { userId: req.user.sub },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      }),
+      getSurveySettings(),
+    ]);
     const latest = (type) => rows.find((row) => row.type === type);
     const initial = latest("INITIAL");
     const detailed = latest("DETAILED");
@@ -664,10 +784,10 @@ app.get(
         typeof row.answers === "object" &&
         !Array.isArray(row.answers)
       ) {
-        totalAnswers += Object.keys(row.answers).length;
+        totalAnswers += Object.keys(row.answers).filter((k) => k !== "_triage").length;
       }
     }
-    const unlockScore = 30;
+    const unlockScore = settings.threshold;
     res.json({
       unlockScore,
       stats: { completedSurveys, totalAnswers, surveyDays: surveyDays.size },
@@ -681,7 +801,7 @@ app.get(
               initialAnswers,
             ),
             score: initial.score,
-            answers: initial.answers,
+            answers: initialAnswers,
           }
         : null,
       mental: mental
@@ -716,11 +836,13 @@ app.get(
 
 app.post(
   "/v1/surveys/start",
-  authenticate,
+  requireRole("user"),
   asyncRoute(async (req, res) => {
     const parsed = surveyTypeSchema.safeParse(req.body);
     if (!parsed.success)
       return res.status(400).json({ error: "Choose a valid survey." });
+    const settings = await getSurveySettings();
+    const unlockScore = settings.threshold;
     if (parsed.data.type === "DETAILED") {
       const initial = await prisma.surveySubmission.findFirst({
         where: {
@@ -730,12 +852,12 @@ app.post(
         },
         orderBy: { completedAt: "desc" },
       });
-      if (!initial || (initial.score ?? 0) < 30)
+      if (!initial || (initial.score ?? 0) < unlockScore)
         return res
           .status(403)
           .json({
             error:
-              "Complete the initial assessment with a score of 30 or more to unlock this survey.",
+              `Complete the initial assessment with a score of ${unlockScore} or more to unlock this survey.`,
           });
     }
 
@@ -761,7 +883,7 @@ app.post(
       return tx.surveySubmission.create({
         data: { userId: req.user.sub, type },
       });
-    });
+    }, TX_OPTS);
     const saved =
       type === "INITIAL"
         ? restoreInitialAnswers(submission.answers)
@@ -784,8 +906,10 @@ app.post(
 
 app.put(
   "/v1/surveys/:id/answers",
-  authenticate,
+  requireRole("user"),
   asyncRoute(async (req, res) => {
+    if (!isUuid(req.params.id))
+      return res.status(400).json({ error: "Invalid survey draft ID." });
     const parsed = surveyAnswersSchema.safeParse(req.body);
     if (!parsed.success)
       return res
@@ -828,54 +952,68 @@ app.put(
 
 app.post(
   "/v1/surveys/:id/complete",
-  authenticate,
+  requireRole("user"),
   asyncRoute(async (req, res) => {
-    const submission = await prisma.surveySubmission.findFirst({
-      where: { id: req.params.id, userId: req.user.sub },
-    });
-    if (!submission)
-      return res
-        .status(404)
-        .json({ error: "This survey draft was not found." });
-    const questions = await questionsForType(submission.type);
-    if (submission.completedAt)
-      return res.json({
-        score: submission.score,
-        unlockScore: 30,
-        hasSubstanceUse: hasSubstanceUseAnswer(questions, submission.answers),
+    if (!isUuid(req.params.id))
+      return res.status(400).json({ error: "Invalid survey draft ID." });
+    const settings = await getSurveySettings();
+    const unlockScore = settings.threshold;
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${req.params.id}))) SELECT 1::int AS locked FROM lock`;
+      const submission = await tx.surveySubmission.findFirst({
+        where: { id: req.params.id, userId: req.user.sub },
       });
-    const answers =
-      submission.type === "INITIAL"
-        ? restoreInitialAnswers(submission.answers)
-        : submission.answers;
-    const gender = await getPatientGender(req.user.sub);
-    const visibleQuestions =
-      submission.type === "INITIAL"
-        ? visibleQuestionsForAnswers(questions, answers, { gender })
-        : questions;
-    if (
-      !visibleQuestions.length ||
-      visibleQuestions.some(
-        (question) => !isAnswerValid(question, answers[question.id]),
-      )
-    )
-      return res
-        .status(400)
-        .json({ error: "Answer every question before finishing." });
-    const cleanAnswers =
-      submission.type === "INITIAL"
-        ? pruneHiddenAnswers(questions, answers, { gender })
-        : answers;
-    const score = surveyScore(submission.type, cleanAnswers, visibleQuestions);
-    await prisma.surveySubmission.update({
-      where: { id: submission.id },
-      data: { answers: cleanAnswers, score, completedAt: new Date() },
-    });
-    res.json({
-      score,
-      unlockScore: 30,
-      hasSubstanceUse: hasSubstanceUseAnswer(questions, cleanAnswers),
-    });
+      if (!submission) return { status: 404, error: "This survey draft was not found." };
+      const questions = await questionsForType(submission.type);
+      if (submission.completedAt) {
+        return {
+          status: 200,
+          body: {
+            score: submission.score,
+            unlockScore,
+            hasSubstanceUse: hasSubstanceUseAnswer(questions, submission.answers),
+          },
+        };
+      }
+      const answers =
+        submission.type === "INITIAL"
+          ? restoreInitialAnswers(submission.answers)
+          : submission.answers;
+      const gender = await getPatientGender(req.user.sub);
+      const visibleQuestions =
+        submission.type === "INITIAL"
+          ? visibleQuestionsForAnswers(questions, answers, { gender })
+          : questions;
+      if (
+        !visibleQuestions.length ||
+        visibleQuestions.some(
+          (question) => !isAnswerValid(question, answers[question.id]),
+        )
+      ) {
+        return { status: 400, error: "Answer every question before finishing." };
+      }
+      const cleanAnswers =
+        submission.type === "INITIAL"
+          ? pruneHiddenAnswers(questions, answers, { gender })
+          : answers;
+      const score = surveyScore(submission.type, cleanAnswers, visibleQuestions);
+      await tx.surveySubmission.update({
+        where: { id: submission.id },
+        data: { answers: cleanAnswers, score, completedAt: new Date() },
+      });
+      return {
+        status: 200,
+        body: {
+          score,
+          unlockScore,
+          hasSubstanceUse: hasSubstanceUseAnswer(questions, cleanAnswers),
+        },
+      };
+    }, TX_OPTS);
+    if (outcome.status !== 200) {
+      return res.status(outcome.status).json({ error: outcome.error });
+    }
+    res.json(outcome.body);
   }),
 );
 
@@ -945,7 +1083,7 @@ const wellbeingResponses = {
 
 app.put(
   "/v1/wellbeing/:topic",
-  authenticate,
+  requireRole("user"),
   asyncRoute(async (req, res) => {
     const { topic } = req.params;
     if (!Object.hasOwn(wellbeingResponses, topic)) {
@@ -1013,84 +1151,61 @@ app.get(
 
 app.put(
   "/doctor/profile",
-  authenticate,
+  requireRole("doctor"),
   asyncRoute(async (req, res) => {
-    const { name, fullName, specialization, servicePincode, phoneNumber } =
-      req.body || {};
-    const effectiveName = (fullName !== undefined ? fullName : name);
-    const userId = req.user.sub;
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.role !== "doctor")
-      return res
-        .status(403)
-        .json({ error: "Forbidden: Doctor access required." });
-
-    if (effectiveName !== undefined && String(effectiveName).trim().length < 2) {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const { name, fullName, specialization, servicePincode, phoneNumber } = body;
+    const rawName = fullName !== undefined ? fullName : name;
+    if (rawName !== undefined && (typeof rawName !== "string" || rawName.trim().length < 2 || rawName.trim().length > 100)) {
       return res
         .status(400)
-        .json({ error: "Doctor name must be at least 2 characters." });
+        .json({ error: "Doctor name must be between 2 and 100 characters." });
     }
-
-    if (phoneNumber !== undefined && String(phoneNumber).trim().length > 0) {
-      const digits = String(phoneNumber).replace(/\D/g, "");
+    if (specialization !== undefined && typeof specialization !== "string") {
+      return res.status(400).json({ error: "Invalid specialization value." });
+    }
+    if (phoneNumber !== undefined && phoneNumber !== null && typeof phoneNumber !== "string") {
+      return res.status(400).json({ error: "Invalid phone number." });
+    }
+    const cleanPhoneInput = typeof phoneNumber === "string" ? phoneNumber.trim() : undefined;
+    if (cleanPhoneInput !== undefined && cleanPhoneInput.length > 0) {
+      const digits = cleanPhoneInput.replace(/\D/g, "");
       if (digits.length < 10 || digits.length > 15) {
         return res
           .status(400)
           .json({ error: "Phone number must have between 10 and 15 digits." });
       }
     }
-
-    let cleanPostcode = undefined;
-    if (servicePincode !== undefined) {
-      const rawCodes = String(servicePincode)
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean);
-      for (const code of rawCodes) {
-        if (!/^[a-zA-Z0-9\s]{2,8}$/.test(code)) {
-          return res
-            .status(400)
-            .json({
-              error: `Each service pincode must contain text and numbers with maximum 8 characters (invalid: "${code}").`,
-            });
-        }
-      }
-      cleanPostcode = rawCodes.join(", ");
+    const parsedPins = parseAndValidateServicePincodes(servicePincode);
+    if (parsedPins.error) {
+      return res.status(400).json({ error: parsedPins.error });
     }
 
-    const doctorUser = await prisma.user.findUnique({ where: { id: userId } });
-    const cleanName = (
-      name ||
-      doctorUser?.email?.split("@")[0] ||
-      "Doctor"
-    ).trim();
-    const cleanSpec = (specialization || "General Practitioner").trim();
-    const cleanPhone = (phoneNumber || "").trim();
-    const postcodesStr = (cleanPostcode || "").trim();
+    const userId = req.user.sub;
+    const effectiveName = rawName !== undefined ? rawName.trim() : undefined;
+    const cleanName = effectiveName || req.user.email?.split("@")[0] || "Doctor";
+    const cleanSpec = (typeof specialization === "string" && specialization.trim().length > 0)
+      ? specialization.trim()
+      : "General Practitioner";
+    const nullablePhone = cleanPhoneInput !== undefined ? (cleanPhoneInput || null) : undefined;
+    const postcodesStr = parsedPins.value ?? "";
 
-    const [docRecord] = await Promise.all([
+    const [docRecord] = await prisma.$transaction([
       prisma.doctor.upsert({
         where: { userId },
         create: {
           userId,
           fullName: cleanName,
-          email: doctorUser?.email || "",
+          email: req.user.email || "",
           specialization: cleanSpec,
-          phoneNumber: cleanPhone || null,
+          phoneNumber: nullablePhone ?? null,
           servicePincode: postcodesStr,
         },
         update: {
-          fullName: (effectiveName !== undefined && String(effectiveName).trim().length > 0) ? String(effectiveName).trim() : undefined,
-          specialization:
-            specialization !== undefined
-              ? String(specialization).trim()
-              : undefined,
-          servicePincode:
-            cleanPostcode !== undefined ? cleanPostcode : undefined,
-          phoneNumber:
-            phoneNumber !== undefined
-              ? String(phoneNumber).trim() || null
-              : undefined,
+          fullName: effectiveName,
+          specialization: specialization !== undefined ? cleanSpec : undefined,
+          servicePincode: parsedPins.value !== undefined ? parsedPins.value : undefined,
+          phoneNumber: nullablePhone,
         },
       }),
       prisma.profile.upsert({
@@ -1100,20 +1215,16 @@ app.put(
           fullName: cleanName,
           occupation: cleanSpec,
           postcode: postcodesStr,
-          phoneNumber: cleanPhone,
+          phoneNumber: nullablePhone ?? null,
           ageGroup: "N/A",
           gender: "Not specified",
           maritalStatus: "N/A",
         },
         update: {
-          fullName: (effectiveName !== undefined && String(effectiveName).trim().length > 0) ? String(effectiveName).trim() : undefined,
-          occupation:
-            specialization !== undefined
-              ? String(specialization).trim()
-              : undefined,
-          postcode: cleanPostcode !== undefined ? cleanPostcode : undefined,
-          phoneNumber:
-            phoneNumber !== undefined ? String(phoneNumber).trim() : undefined,
+          fullName: effectiveName,
+          occupation: specialization !== undefined ? cleanSpec : undefined,
+          postcode: parsedPins.value !== undefined ? parsedPins.value : undefined,
+          phoneNumber: nullablePhone,
         },
       }),
     ]);
@@ -1122,8 +1233,8 @@ app.put(
       success: true,
       message: "Doctor profile saved.",
       doctor: {
-        id: doctorUser?.id,
-        email: doctorUser?.email,
+        id: req.user.sub,
+        email: req.user.email,
         name: docRecord.fullName,
         specialization: docRecord.specialization,
         servicePincode: docRecord.servicePincode,
@@ -1135,25 +1246,62 @@ app.put(
 
 app.get(
   "/doctor/patients",
-  authenticate,
+  requireRole("doctor"),
   asyncRoute(async (req, res) => {
-    const doctor = await prisma.user.findUnique({
-      where: { id: req.user.sub },
-      include: { doctor: true, profile: true },
-    });
+    const [doctor, settings] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: req.user.sub },
+        include: { doctor: true, profile: true },
+      }),
+      getSurveySettings(),
+    ]);
     if (!doctor)
       return res.status(404).json({ error: "Doctor account not found." });
-    if (doctor.role !== "doctor")
-      return res
-        .status(403)
-        .json({ error: "Forbidden: Doctor access required." });
 
     const rawPostcodes =
       doctor.doctor?.servicePincode || doctor.profile?.postcode || "";
-    const postcodes = rawPostcodes
-      .split(",")
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0);
+    const postcodes = parsePostcodesList(rawPostcodes);
+    const normalizedDoctorPins = new Set(postcodes.map(normalizePin));
+
+    const docName =
+      doctor.doctor?.fullName ||
+      doctor.profile?.fullName ||
+      doctor.email?.split("@")[0] ||
+      "Doctor";
+    const docSpec =
+      doctor.doctor?.specialization ||
+      doctor.profile?.occupation ||
+      "General Practitioner";
+    const docPin =
+      doctor.doctor?.servicePincode || doctor.profile?.postcode || "";
+    const docPhone =
+      doctor.doctor?.phoneNumber || doctor.profile?.phoneNumber || "";
+
+    const isProfileComplete = Boolean(
+      docName &&
+      docName.trim().length >= 2 &&
+      docName !== "Doctor" &&
+      docPin &&
+      docPin.trim().length >= 2,
+    );
+
+    if (postcodes.length === 0) {
+      return res.json({
+        success: true,
+        isProfileComplete,
+        doctor: {
+          id: doctor.id,
+          email: doctor.email,
+          name: docName,
+          specialization: docSpec,
+          servicePincode: docPin,
+          phoneNumber: docPhone,
+        },
+        doctorPincodes: [],
+        patients: [],
+        matchingCount: 0,
+      });
+    }
 
     const rawPatients = await prisma.user.findMany({
       where: { role: "user" },
@@ -1188,32 +1336,37 @@ app.get(
       orderBy: { createdAt: "desc" },
     });
 
-    const enrichedPatients = rawPatients.map((u) => {
+    const riskThreshold = settings.threshold;
+    const matchingPatients = [];
+    for (const u of rawPatients) {
+      const patientData = u.patient || u.profile;
+      const pinCode = patientData?.postcode || "";
+      if (!pinCode || !normalizedDoctorPins.has(normalizePin(pinCode))) {
+        continue;
+      }
       const subs = u.surveys || [];
       let isCriticalRisk = false;
       let maxScore = 0;
       for (const sub of subs) {
         const score = sub.score ?? 0;
         if (score > maxScore) maxScore = score;
-        if (score >= 30) {
+        if (score >= riskThreshold) {
           isCriticalRisk = true;
         }
       }
-      const category =
-        subs.length > 0
-          ? subs[0].type.includes("MENTAL")
-            ? "MENTAL HEALTH"
-            : "ADDICTION"
-          : "ADDICTION";
+      const latestCompleted = subs.find((s) => s.completedAt != null);
+      const refSub = latestCompleted || subs[0];
+      const category = refSub
+        ? (refSub.type.includes("MENTAL") ? "MENTAL HEALTH" : "ADDICTION")
+        : "ADDICTION";
 
-      const patientData = u.patient || u.profile;
-      return {
+      matchingPatients.push({
         id: u.id,
         email: u.email,
         name: patientData?.fullName || "Anonymous Participant",
         age: patientData?.ageGroup || "",
         gender: patientData?.gender || "",
-        pinCode: patientData?.postcode || "No postcode",
+        pinCode: pinCode || "No postcode",
         phoneNumber: patientData?.phoneNumber || u.phoneNumber || "",
         occupation: patientData?.occupation || "",
         maritalStatus: patientData?.maritalStatus || "",
@@ -1221,41 +1374,8 @@ app.get(
         maxScore,
         surveyCategory: category,
         submissions: subs,
-      };
-    });
-
-    let matchingPatients = enrichedPatients;
-    if (postcodes.length > 0) {
-      matchingPatients = enrichedPatients.filter((p) => {
-        if (!p.pinCode) return false;
-        const userPin = p.pinCode.replace(/\s+/g, "").toLowerCase();
-        return postcodes.some(
-          (pin) => pin.replace(/\s+/g, "").toLowerCase() === userPin,
-        );
       });
     }
-
-    const docName =
-      doctor.doctor?.fullName ||
-      doctor.profile?.fullName ||
-      doctor.email?.split("@")[0] ||
-      "Doctor";
-    const docSpec =
-      doctor.doctor?.specialization ||
-      doctor.profile?.occupation ||
-      "General Practitioner";
-    const docPin =
-      doctor.doctor?.servicePincode || doctor.profile?.postcode || "";
-    const docPhone =
-      doctor.doctor?.phoneNumber || doctor.profile?.phoneNumber || "";
-
-    const isProfileComplete = Boolean(
-      docName &&
-      docName.trim().length >= 2 &&
-      docName !== "Doctor" &&
-      docPin &&
-      docPin.trim().length >= 2,
-    );
 
     res.json({
       success: true,
@@ -1270,9 +1390,7 @@ app.get(
       },
       doctorPincodes: postcodes,
       patients: matchingPatients,
-      allPatients: enrichedPatients,
       matchingCount: matchingPatients.length,
-      totalPatientsCount: enrichedPatients.length,
     });
   }),
 );
@@ -1305,13 +1423,20 @@ app.get(
   "/admin/stats",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
-    const category = req.query.category || req.query.surveyCategory;
+    const category = String(req.query.category || req.query.surveyCategory || "ALL").trim().toUpperCase();
     const filter = {};
     if (category === "ADDICTION") {
       filter.type = { in: ["INITIAL", "DETAILED"] };
     } else if (category === "MENTAL") {
       filter.type = { in: ["MENTAL", "MENTAL_STANDALONE"] };
     }
+
+    const settings = await getSurveySettings();
+    const riskThreshold = settings.threshold;
+
+    const now = Date.now();
+    const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
+    const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
 
     const [
       totalPatients,
@@ -1322,7 +1447,11 @@ app.get(
       totalStage3Unlocked,
       initialSubmissions,
       detailedSubmissions,
+      mentalSurveysCount,
       completedSurveys,
+      active7d,
+      active30d,
+      criticalPatients,
       allProfiles,
       allSurveys,
     ] = await Promise.all([
@@ -1330,20 +1459,47 @@ app.get(
       prisma.doctor.count(),
       prisma.user.count({ where: { role: "user" } }),
       prisma.profile.count(),
-      prisma.surveySubmission.count({
-        where: { type: "INITIAL", completedAt: { not: null }, ...filter },
-      }),
-      prisma.surveySubmission.count({
-        where: { type: "INITIAL", completedAt: { not: null }, score: { gte: 30 }, ...filter },
-      }),
-      prisma.surveySubmission.count({
-        where: { type: "INITIAL", ...filter },
-      }),
-      prisma.surveySubmission.count({
-        where: { type: "DETAILED", ...filter },
-      }),
+      category === "MENTAL"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: "INITIAL", completedAt: { not: null } },
+          }),
+      category === "MENTAL"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: "INITIAL", completedAt: { not: null }, score: { gte: riskThreshold } },
+          }),
+      category === "MENTAL"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: "INITIAL" },
+          }),
+      category === "MENTAL"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: "DETAILED" },
+          }),
+      category === "ADDICTION"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: { in: mentalSurveyTypes }, completedAt: { not: null } },
+          }),
       prisma.surveySubmission.count({
         where: { completedAt: { not: null }, ...filter },
+      }),
+      prisma.surveySubmission.count({
+        where: { createdAt: { gte: sevenDaysAgo }, ...filter },
+      }),
+      prisma.surveySubmission.count({
+        where: { createdAt: { gte: thirtyDaysAgo }, ...filter },
+      }),
+      prisma.user.count({
+        where: {
+          role: "user",
+          surveys: {
+            some: { score: { gte: riskThreshold }, ...filter },
+          },
+        },
       }),
       prisma.patient.findMany({
         select: { ageGroup: true, gender: true, maritalStatus: true },
@@ -1368,45 +1524,23 @@ app.get(
       }),
     ]);
 
-    const now = Date.now();
-    const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
-
-    const [active7d, active30d, criticalPatients] = await Promise.all([
-      prisma.surveySubmission.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
-      prisma.surveySubmission.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
-      prisma.user.count({
-        where: {
-          role: "user",
-          surveys: {
-            some: { score: { gte: 30 } },
-          },
-        },
-      }),
-    ]);
-
     const allDoctorPostcodes = await prisma.doctor.findMany({
       select: { servicePincode: true },
     });
     const uniquePostcodes = new Set();
     for (const d of allDoctorPostcodes) {
-      if (d.servicePincode) {
-        d.servicePincode
-          .split(",")
-          .map((p) => p.trim())
-          .filter(Boolean)
-          .forEach((p) => uniquePostcodes.add(p.toUpperCase()));
+      for (const p of parsePostcodesList(d.servicePincode)) {
+        uniquePostcodes.add(p.toUpperCase());
       }
     }
 
-    // Segmentations matching ezyZip
-    const ageMap = { "18-24": 0, "25-34": 0, "35-44": 0, "45-54": 0, "55+": 0 };
+    const ageMap = { "18-24": 0, "25-34": 0, "35-44": 0, "45-54": 0, "55+": 0, "Other": 0 };
     const genderMap = { "Male": 0, "Female": 0, "Non-Binary": 0, "Other": 0 };
-    const maritalMap = { "Single": 0, "Married": 0, "Divorced / Separated": 0, "Widowed": 0 };
+    const maritalMap = { "Single": 0, "Married": 0, "Divorced / Separated": 0, "Widowed": 0, "Other": 0 };
 
     for (const p of allProfiles) {
       if (p.ageGroup && ageMap[p.ageGroup] !== undefined) ageMap[p.ageGroup]++;
-      else if (p.ageGroup) ageMap["25-34"]++;
+      else if (p.ageGroup && p.ageGroup !== "N/A") ageMap["Other"]++;
 
       const g = (p.gender || "").trim().toLowerCase();
       if (g === "female" || g === "f" || g.startsWith("fem")) {
@@ -1424,7 +1558,7 @@ app.get(
       else if (p.maritalStatus && p.maritalStatus.toLowerCase().includes("married")) maritalMap["Married"]++;
       else if (p.maritalStatus && p.maritalStatus.toLowerCase().includes("divorce")) maritalMap["Divorced / Separated"]++;
       else if (p.maritalStatus && p.maritalStatus.toLowerCase().includes("widow")) maritalMap["Widowed"]++;
-      else if (p.maritalStatus) maritalMap["Single"]++;
+      else if (p.maritalStatus && p.maritalStatus !== "N/A") maritalMap["Other"]++;
     }
 
     const totalReg = Math.max(totalProfiles, totalPatients);
@@ -1440,14 +1574,14 @@ app.get(
         initialSubmissions,
         detailedSubmissions,
         totalCompletedSurveys: completedSurveys,
-        active7d: Math.max(active7d, completedSurveys > 0 ? 1 : 0),
-        active30d: Math.max(active30d, completedSurveys > 0 ? 1 : 0),
+        active7d,
+        active30d,
         criticalCasesCount: criticalPatients,
         totalPatients,
         totalDoctors,
         coverageAreasCount: uniquePostcodes.size,
         addictionSurveysCount: initialSubmissions + detailedSubmissions,
-        mentalSurveysCount: completedSurveys - (initialSubmissions + detailedSubmissions) > 0 ? completedSurveys - (initialSubmissions + detailedSubmissions) : 0,
+        mentalSurveysCount,
         maleCount: genderMap["Male"] || 0,
         femaleCount: genderMap["Female"] || 0,
         otherGenderCount: (genderMap["Non-Binary"] || 0) + (genderMap["Other"] || 0),
@@ -1464,7 +1598,7 @@ app.get(
           postcode: s.user?.patient?.postcode || "",
           ageGroup: s.user?.patient?.ageGroup || "",
           gender: s.user?.patient?.gender || "",
-          isCriticalRisk: (s.score ?? 0) >= 30,
+          isCriticalRisk: (s.score ?? 0) >= riskThreshold,
         })),
       },
       segmentation: {
@@ -1482,38 +1616,60 @@ app.get(
   "/admin/submissions",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
-    const { stage } = req.query;
+    const rawStage = typeof req.query.stage === "string" ? req.query.stage.trim().toUpperCase() : "";
     const where = {};
-    if (stage && stage !== "all") where.type = String(stage);
-    const subs = await prisma.surveySubmission.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      include: {
-        user: {
-          select: {
-            email: true,
-            patient: { select: { fullName: true, postcode: true, ageGroup: true, gender: true } },
+    if (rawStage && rawStage !== "ALL") {
+      if (!surveyTypes.includes(rawStage)) {
+        return res.status(400).json({ error: "Invalid survey stage filter." });
+      }
+      where.type = rawStage;
+    }
+    const rawLimit = Number(req.query.limit ?? 100);
+    const take = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : 100;
+    const rawOffset = Number(req.query.offset ?? 0);
+    const skip = Number.isInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+
+    const [subs, settings] = await Promise.all([
+      prisma.surveySubmission.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        include: {
+          user: {
+            select: {
+              email: true,
+              patient: { select: { fullName: true, postcode: true, ageGroup: true, gender: true } },
+            },
           },
         },
-      },
-      take: 100,
-    });
+        take,
+        skip,
+      }),
+      getSurveySettings(),
+    ]);
+    const riskThreshold = settings.threshold;
+
     res.json({
       success: true,
-      submissions: subs.map((s) => ({
-        id: s.id,
-        userId: s.userId,
-        email: s.user?.email || "Anonymous",
-        patientName: s.user?.patient?.fullName || "Participant",
-        postcode: s.user?.patient?.postcode || "",
-        type: s.type,
-        score: s.score ?? 0,
-        isCriticalRisk: (s.score ?? 0) >= 30,
-        status: s.completedAt ? "COMPLETED" : "IN_PROGRESS",
-        createdAt: s.createdAt,
-        completedAt: s.completedAt,
-        answers: s.answers || {},
-      })),
+      submissions: subs.map((s) => {
+        const rawAnswers = s.answers && typeof s.answers === "object" && !Array.isArray(s.answers) ? s.answers : {};
+        const { _triage, ...cleanAnswers } = rawAnswers;
+        return {
+          id: s.id,
+          userId: s.userId,
+          email: s.user?.email || "Anonymous",
+          patientName: s.user?.patient?.fullName || "Participant",
+          postcode: s.user?.patient?.postcode || "",
+          type: s.type,
+          score: s.score ?? 0,
+          isCriticalRisk: (s.score ?? 0) >= riskThreshold,
+          status: s.completedAt ? "COMPLETED" : "IN_PROGRESS",
+          triage: _triage ?? null,
+          triageStatus: _triage?.triageStatus ?? "NEW",
+          createdAt: s.createdAt,
+          completedAt: s.completedAt,
+          answers: cleanAnswers,
+        };
+      }),
     });
   }),
 );
@@ -1539,7 +1695,7 @@ app.get(
     for (const u of recentUsers) {
       logs.push({
         id: `user-${u.id}`,
-        action: u.role === "admin" ? "ADMIN_SIGN_IN" : (u.role === "doctor" ? "DOCTOR_REGISTERED" : "USER_REGISTERED"),
+        action: u.role === "admin" ? "ADMIN_REGISTERED" : (u.role === "doctor" ? "DOCTOR_REGISTERED" : "USER_REGISTERED"),
         userEmail: u.email || "system",
         details: `Account role: ${u.role}`,
         createdAt: u.createdAt,
@@ -1610,17 +1766,22 @@ app.post(
   "/admin/doctors",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
-    const { email, fullName, name, specialization, phoneNumber, servicePincode } =
-      req.body || {};
-    const effectiveName = (fullName || name || "").trim();
-    if (!email || !email.includes("@"))
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const { email, fullName, name, specialization, phoneNumber, servicePincode } = body;
+    const rawEmail = emailSchema.safeParse(email);
+    if (!rawEmail.success)
       return res.status(400).json({ error: "Valid email is required." });
-    if (!effectiveName || effectiveName.length < 2)
+    const rawName = fullName !== undefined ? fullName : name;
+    if (typeof rawName !== "string" || rawName.trim().length < 2 || rawName.trim().length > 100)
       return res
         .status(400)
-        .json({ error: "Doctor name must be at least 2 characters." });
+        .json({ error: "Doctor name must be between 2 and 100 characters." });
+    if (specialization !== undefined && specialization !== null && typeof specialization !== "string")
+      return res.status(400).json({ error: "Invalid specialization value." });
+    if (phoneNumber !== undefined && phoneNumber !== null && typeof phoneNumber !== "string")
+      return res.status(400).json({ error: "Invalid phone number." });
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = rawEmail.data;
     const existingUser = await prisma.user.findUnique({
       where: { email: cleanEmail },
     });
@@ -1632,38 +1793,26 @@ app.post(
         });
     }
 
-    let cleanPostcode = "";
-    if (servicePincode) {
-      const rawCodes = String(servicePincode)
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean);
-      for (const code of rawCodes) {
-        if (!/^[a-zA-Z0-9\s]{2,8}$/.test(code)) {
-          return res
-            .status(400)
-            .json({
-              error: `Invalid pincode "${code}". Must be text & numbers up to 8 characters.`,
-            });
-        }
-      }
-      cleanPostcode = rawCodes.join(", ");
+    const parsedPins = parseAndValidateServicePincodes(servicePincode);
+    if (parsedPins.error) {
+      return res.status(400).json({ error: parsedPins.error });
     }
+    const cleanPostcode = parsedPins.value ?? "";
+    const cleanName = rawName.trim();
+    const cleanSpec = (typeof specialization === "string" && specialization.trim().length > 0)
+      ? specialization.trim()
+      : "General Practitioner";
+    const cleanPhone = typeof phoneNumber === "string" ? phoneNumber.trim() : "";
 
-    const cleanName = effectiveName;
-    const cleanSpec = (specialization || "General Practitioner").trim();
-    const cleanPhone = (phoneNumber || "").trim();
-
-    const user = await prisma.user.create({
-      data: {
-        email: cleanEmail,
-        role: "doctor",
-        emailVerifiedAt: new Date(),
-      },
-    });
-
-    const [doctor] = await Promise.all([
-      prisma.doctor.create({
+    const doctor = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: cleanEmail,
+          role: "doctor",
+          emailVerifiedAt: new Date(),
+        },
+      });
+      const createdDoctor = await tx.doctor.create({
         data: {
           userId: user.id,
           fullName: cleanName,
@@ -1672,20 +1821,21 @@ app.post(
           phoneNumber: cleanPhone || null,
           servicePincode: cleanPostcode,
         },
-      }),
-      prisma.profile.create({
+      });
+      await tx.profile.create({
         data: {
           userId: user.id,
           fullName: cleanName,
           occupation: cleanSpec,
-          phoneNumber: cleanPhone,
+          phoneNumber: cleanPhone || null,
           postcode: cleanPostcode,
           ageGroup: "N/A",
           gender: "Not specified",
           maritalStatus: "N/A",
         },
-      }),
-    ]);
+      });
+      return createdDoctor;
+    }, TX_OPTS);
 
     res
       .status(201)
@@ -1698,63 +1848,50 @@ app.put(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const { id } = req.params;
-    const { fullName, name, specialization, phoneNumber, servicePincode } =
-      req.body || {};
-    const effectiveName = (fullName !== undefined ? fullName : name);
-    const validName = (effectiveName !== undefined && String(effectiveName).trim().length > 0)
-      ? String(effectiveName).trim()
-      : undefined;
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid doctor ID." });
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const { fullName, name, specialization, phoneNumber, servicePincode } = body;
+    const effectiveName = fullName !== undefined ? fullName : name;
+    if (effectiveName !== undefined && (typeof effectiveName !== "string" || effectiveName.trim().length < 2 || effectiveName.trim().length > 100)) {
+      return res.status(400).json({ error: "Doctor name must be between 2 and 100 characters." });
+    }
+    if (specialization !== undefined && specialization !== null && typeof specialization !== "string") {
+      return res.status(400).json({ error: "Invalid specialization value." });
+    }
+    if (phoneNumber !== undefined && phoneNumber !== null && typeof phoneNumber !== "string") {
+      return res.status(400).json({ error: "Invalid phone number." });
+    }
+    const validName = typeof effectiveName === "string" ? effectiveName.trim() : undefined;
 
     const doctor = await prisma.doctor.findFirst({
       where: { OR: [{ id }, { userId: id }] },
     });
     if (!doctor) return res.status(404).json({ error: "Doctor not found." });
 
-    let cleanPostcode = undefined;
-    if (servicePincode !== undefined) {
-      const rawCodes = String(servicePincode)
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean);
-      for (const code of rawCodes) {
-        if (!/^[a-zA-Z0-9\s]{2,8}$/.test(code)) {
-          return res
-            .status(400)
-            .json({
-              error: `Invalid pincode "${code}". Must be text & numbers up to 8 characters.`,
-            });
-        }
-      }
-      cleanPostcode = rawCodes.join(", ");
+    const parsedPins = parseAndValidateServicePincodes(servicePincode);
+    if (parsedPins.error) {
+      return res.status(400).json({ error: parsedPins.error });
     }
+    const cleanPostcode = parsedPins.value;
+    const cleanSpec = typeof specialization === "string" ? (specialization.trim() || "General Practitioner") : undefined;
+    const nullablePhone = phoneNumber !== undefined ? ((typeof phoneNumber === "string" ? phoneNumber.trim() : "") || null) : undefined;
 
-    const [updatedDoc] = await Promise.all([
+    const [updatedDoc] = await prisma.$transaction([
       prisma.doctor.update({
         where: { id: doctor.id },
         data: {
           fullName: validName,
-          specialization:
-            specialization !== undefined
-              ? String(specialization).trim()
-              : undefined,
-          phoneNumber:
-            phoneNumber !== undefined
-              ? String(phoneNumber).trim() || null
-              : undefined,
-          servicePincode:
-            cleanPostcode !== undefined ? cleanPostcode : undefined,
+          specialization: cleanSpec,
+          phoneNumber: nullablePhone,
+          servicePincode: cleanPostcode !== undefined ? cleanPostcode : undefined,
         },
       }),
       prisma.profile.updateMany({
         where: { userId: doctor.userId },
         data: {
           fullName: validName,
-          occupation:
-            specialization !== undefined
-              ? String(specialization).trim()
-              : undefined,
-          phoneNumber:
-            phoneNumber !== undefined ? String(phoneNumber).trim() : undefined,
+          occupation: cleanSpec,
+          phoneNumber: nullablePhone,
           postcode: cleanPostcode !== undefined ? cleanPostcode : undefined,
         },
       }),
@@ -1769,6 +1906,7 @@ app.delete(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const { id } = req.params;
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid doctor ID." });
     const doctor = await prisma.doctor.findFirst({
       where: { OR: [{ id }, { userId: id }] },
     });
@@ -1783,7 +1921,7 @@ app.get(
   "/admin/patients",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    const [patientsList, doctorsList, submissions] = await Promise.all([
+    const [patientsList, doctorsList, submissions, settings] = await Promise.all([
       prisma.patient.findMany({
         orderBy: { createdAt: "desc" },
       }),
@@ -1800,8 +1938,10 @@ app.get(
         },
         orderBy: { createdAt: "desc" },
       }),
+      getSurveySettings(),
     ]);
 
+    const riskThreshold = settings.threshold;
     const patientMapSubmissions = new Map();
     for (const s of submissions) {
       if (!patientMapSubmissions.has(s.userId))
@@ -1816,16 +1956,13 @@ app.get(
       for (const sub of userSubs) {
         const score = sub.score ?? 0;
         if (score > maxScore) maxScore = score;
-        if (score >= 30) isCriticalRisk = true;
+        if (score >= riskThreshold) isCriticalRisk = true;
       }
 
-      const cleanPin = (pat.postcode || "").replace(/\s+/g, "").toLowerCase();
+      const cleanPin = normalizePin(pat.postcode);
       const coveringDoctors = doctorsList
         .filter((d) => {
-          const docPins = (d.servicePincode || "")
-            .split(",")
-            .map((p) => p.trim().replace(/\s+/g, "").toLowerCase())
-            .filter(Boolean);
+          const docPins = parsePostcodesList(d.servicePincode).map(normalizePin);
           return cleanPin && docPins.includes(cleanPin);
         })
         .map((d) => `${d.fullName} (${d.specialization})`);
@@ -1859,6 +1996,8 @@ app.put(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const { id } = req.params;
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid patient ID." });
+    const body = req.body && typeof req.body === "object" ? req.body : {};
     const {
       fullName,
       phoneNumber,
@@ -1867,54 +2006,56 @@ app.put(
       postcode,
       occupation,
       maritalStatus,
-    } = req.body || {};
+    } = body;
+
+    if (fullName !== undefined && (typeof fullName !== "string" || fullName.trim().length < 2 || fullName.trim().length > 100)) {
+      return res.status(400).json({ error: "Patient full name must be between 2 and 100 characters." });
+    }
+    if (postcode !== undefined && (typeof postcode !== "string" || !/^[a-zA-Z0-9\s]{2,8}$/.test(postcode.trim()))) {
+      return res.status(400).json({ error: "Invalid postcode." });
+    }
+    for (const [k, v] of [["phoneNumber", phoneNumber], ["ageGroup", ageGroup], ["gender", gender], ["occupation", occupation], ["maritalStatus", maritalStatus]]) {
+      if (v !== undefined && v !== null && typeof v !== "string") {
+        return res.status(400).json({ error: `Invalid ${k}.` });
+      }
+    }
+
+    const validName = typeof fullName === "string" ? fullName.trim() : undefined;
+    const nullablePhone = phoneNumber !== undefined ? ((typeof phoneNumber === "string" ? phoneNumber.trim() : "") || null) : undefined;
+    const cleanAgeGroup = typeof ageGroup === "string" ? ageGroup.trim() : undefined;
+    const cleanGender = typeof gender === "string" ? gender.trim() : undefined;
+    const cleanPostcode = typeof postcode === "string" ? postcode.trim() : undefined;
+    const cleanOccupation = typeof occupation === "string" ? occupation.trim() : undefined;
+    const cleanMarital = typeof maritalStatus === "string" ? maritalStatus.trim() : undefined;
 
     const patient = await prisma.patient.findFirst({
       where: { OR: [{ id }, { userId: id }] },
     });
     if (!patient) return res.status(404).json({ error: "Patient not found." });
 
-    const [updatedPat] = await Promise.all([
+    const [updatedPat] = await prisma.$transaction([
       prisma.patient.update({
         where: { id: patient.id },
         data: {
           fullName: validName,
-          phoneNumber:
-            phoneNumber !== undefined
-              ? String(phoneNumber).trim() || null
-              : undefined,
-          ageGroup:
-            ageGroup !== undefined ? String(ageGroup).trim() : undefined,
-          gender: gender !== undefined ? String(gender).trim() : undefined,
-          postcode:
-            postcode !== undefined ? String(postcode).trim() : undefined,
-          occupation:
-            occupation !== undefined ? String(occupation).trim() : undefined,
-          maritalStatus:
-            maritalStatus !== undefined
-              ? String(maritalStatus).trim()
-              : undefined,
+          phoneNumber: nullablePhone,
+          ageGroup: cleanAgeGroup,
+          gender: cleanGender,
+          postcode: cleanPostcode,
+          occupation: cleanOccupation,
+          maritalStatus: cleanMarital,
         },
       }),
       prisma.profile.updateMany({
         where: { userId: patient.userId },
         data: {
           fullName: validName,
-          phoneNumber:
-            phoneNumber !== undefined
-              ? String(phoneNumber).trim() || null
-              : undefined,
-          ageGroup:
-            ageGroup !== undefined ? String(ageGroup).trim() : undefined,
-          gender: gender !== undefined ? String(gender).trim() : undefined,
-          postcode:
-            postcode !== undefined ? String(postcode).trim() : undefined,
-          occupation:
-            occupation !== undefined ? String(occupation).trim() : undefined,
-          maritalStatus:
-            maritalStatus !== undefined
-              ? String(maritalStatus).trim()
-              : undefined,
+          phoneNumber: nullablePhone,
+          ageGroup: cleanAgeGroup,
+          gender: cleanGender,
+          postcode: cleanPostcode,
+          occupation: cleanOccupation,
+          maritalStatus: cleanMarital,
         },
       }),
     ]);
@@ -1932,6 +2073,7 @@ app.delete(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const { id } = req.params;
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid patient ID." });
     const patient = await prisma.patient.findFirst({
       where: { OR: [{ id }, { userId: id }] },
     });
@@ -1946,26 +2088,21 @@ app.delete(
 );
 
 // --- CLINICAL ANALYTICS, DIAGNOSTICS & SURVEY EDITOR EXTENSIONS ---
-let surveySettingsStore = {
-  threshold: 30,
-  criticalValue: 50,
-  followUpEmail: {
-    subject: "Novtek ATK - Your Assessment Summary & Next Steps",
-    body: "Dear Participant,\n\nThank you for completing your clinical assessment with Novtek ATK. Your responses have been triaged by our clinical team.\n\nBest regards,\nNovtek ATK Clinical Care Team",
-  },
-};
-
 app.get(
   "/admin/analytics",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
-    const category = (req.query.category || "ALL").toUpperCase();
+    const category = String(req.query.category || "ALL").trim().toUpperCase();
     const filter = {};
     if (category === "ADDICTION") {
       filter.type = { in: ["INITIAL", "DETAILED"] };
     } else if (category === "MENTAL") {
       filter.type = { in: ["MENTAL", "MENTAL_STANDALONE"] };
     }
+
+    const settings = await getSurveySettings();
+    const threshold = settings.threshold;
+    const criticalValue = settings.criticalValue;
 
     const [
       totalUsers,
@@ -1979,20 +2116,26 @@ app.get(
     ] = await Promise.all([
       prisma.user.count({ where: { role: "user" } }),
       prisma.profile.count(),
-      prisma.surveySubmission.count({
-        where: { type: "INITIAL", completedAt: { not: null }, ...filter },
-      }),
-      prisma.surveySubmission.count({
-        where: { type: "INITIAL", completedAt: { not: null }, score: { gte: surveySettingsStore.threshold }, ...filter },
-      }),
-      prisma.surveySubmission.count({
-        where: { type: "DETAILED", completedAt: { not: null }, ...filter },
-      }),
+      category === "MENTAL"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: "INITIAL", completedAt: { not: null } },
+          }),
+      category === "MENTAL"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: "INITIAL", completedAt: { not: null }, score: { gte: threshold } },
+          }),
+      category === "MENTAL"
+        ? Promise.resolve(0)
+        : prisma.surveySubmission.count({
+            where: { type: "DETAILED", completedAt: { not: null } },
+          }),
       prisma.surveySubmission.count({
         where: { completedAt: { not: null }, ...filter },
       }),
       prisma.surveySubmission.count({
-        where: { completedAt: { not: null }, score: { gte: surveySettingsStore.criticalValue }, ...filter },
+        where: { completedAt: { not: null }, score: { gte: criticalValue }, ...filter },
       }),
       prisma.surveySubmission.findMany({
         where: { completedAt: { not: null }, ...filter },
@@ -2048,16 +2191,17 @@ app.get(
 
     for (const sub of allSubmissionsWithPatients) {
       const score = sub.score || 0;
-      if (score >= surveySettingsStore.criticalValue) severeCount++;
-      else if (score >= surveySettingsStore.threshold) moderateCount++;
+      if (score >= criticalValue) severeCount++;
+      else if (score >= threshold) moderateCount++;
       else mildCount++;
 
-      const pin = (sub.user?.patient?.postcode || "302017").trim().toUpperCase();
+      const rawPin = (sub.user?.patient?.postcode || "").trim().toUpperCase();
+      const pin = rawPin || "Unknown";
       if (!pincodeMap[pin]) {
         pincodeMap[pin] = { total: 0, critical: 0 };
       }
       pincodeMap[pin].total++;
-      if (score >= surveySettingsStore.threshold) {
+      if (score >= threshold) {
         pincodeMap[pin].critical++;
       }
     }
@@ -2073,17 +2217,7 @@ app.get(
       };
     }).sort((a, b) => b.criticalCount - a.criticalCount);
 
-    if (hotspots.length === 0) {
-      hotspots.push({
-        pincode: "302017",
-        totalSubmissions: allCompletedSurveys,
-        criticalCount: severeCount,
-        criticalRate: allCompletedSurveys > 0 ? Math.round((severeCount / allCompletedSurveys) * 100) : 0,
-        riskLevel: severeCount > 0 ? "ALERT" : "STABLE",
-      });
-    }
-
-    const topRiskArea = hotspots[0]?.pincode || "302017";
+    const topRiskArea = hotspots[0]?.pincode || null;
 
     res.json({
       success: true,
@@ -2110,10 +2244,11 @@ app.get(
     const t0 = Date.now();
     await prisma.$queryRaw`SELECT 1`;
     const latencyMs = Math.max(1, Date.now() - t0);
+    const settings = await getSurveySettings();
 
     const [totalSubmissions, criticalSubmissions, totalUsers, totalDoctors] = await Promise.all([
       prisma.surveySubmission.count(),
-      prisma.surveySubmission.count({ where: { score: { gte: surveySettingsStore.threshold } } }),
+      prisma.surveySubmission.count({ where: { score: { gte: settings.threshold } } }),
       prisma.user.count({ where: { role: "user" } }),
       prisma.doctor.count(),
     ]);
@@ -2185,7 +2320,10 @@ app.post(
         });
       }
     } catch (err) {
-      res.status(500).json({ success: false, error: err.message });
+      res.status(500).json({
+        success: false,
+        error: production ? "Diagnostic email send failed." : err.message,
+      });
     }
   }),
 );
@@ -2194,24 +2332,37 @@ app.post(
   "/admin/purge-logs",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    res.json({ success: true, message: "Activity audit logs purged successfully." });
+    res.status(501).json({
+      success: false,
+      error: "Audit logs are derived dynamically from database records and cannot be purged via this endpoint.",
+    });
   }),
 );
+
+const triageSchema = z.object({
+  triageStatus: z.enum(["NEW", "IN_REVIEW", "CONTACTED", "ASSIGNED", "RESOLVED"]).default("NEW"),
+  assignedDoctorId: z.string().uuid().optional().nullable(),
+  clinicalNotes: z.string().max(2000).optional(),
+});
 
 app.put(
   "/admin/submissions/:id/triage",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const { id } = req.params;
-    const { triageStatus, assignedDoctorId, clinicalNotes } = req.body || {};
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid submission ID." });
+    const parsed = triageSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Invalid triage payload." });
+    }
     const sub = await prisma.surveySubmission.findUnique({ where: { id } });
     if (!sub) return res.status(404).json({ error: "Submission not found." });
 
     const answersObj = typeof sub.answers === "object" && sub.answers !== null ? { ...sub.answers } : {};
     answersObj._triage = {
-      triageStatus: triageStatus || "NEW",
-      assignedDoctorId: assignedDoctorId || null,
-      clinicalNotes: clinicalNotes || "",
+      triageStatus: parsed.data.triageStatus,
+      assignedDoctorId: parsed.data.assignedDoctorId || null,
+      clinicalNotes: parsed.data.clinicalNotes || "",
       updatedAt: new Date().toISOString(),
     };
 
@@ -2229,7 +2380,11 @@ app.delete(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const { id } = req.params;
-    await prisma.surveySubmission.delete({ where: { id } });
+    if (!isUuid(id)) return res.status(400).json({ error: "Invalid submission ID." });
+    const result = await prisma.surveySubmission.deleteMany({ where: { id } });
+    if (!result.count) {
+      return res.status(404).json({ error: "Submission not found." });
+    }
     res.json({ success: true, message: "Submission deleted successfully." });
   }),
 );
@@ -2239,7 +2394,7 @@ app.post(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const { userId } = req.body || {};
-    if (!userId) return res.status(400).json({ error: "userId required" });
+    if (!isUuid(userId)) return res.status(400).json({ error: "Valid userId UUID required." });
     await prisma.surveySubmission.deleteMany({ where: { userId } });
     res.json({ success: true, message: "Patient survey state reset successfully." });
   }),
@@ -2249,17 +2404,23 @@ app.get(
   "/admin/survey-editor",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
-    const category = (req.query.category || "ADDICTION").toUpperCase();
+    const category = String(req.query.category || req.query.surveyCategory || "ADDICTION").trim().toUpperCase();
     const surveyType = category === "MENTAL" ? "MENTAL" : "INITIAL";
 
-    const questions = await prisma.surveyQuestion.findMany({
-      where: { surveyType },
-      orderBy: { sourceOrder: "asc" },
-    });
+    const [questions, settings] = await Promise.all([
+      prisma.surveyQuestion.findMany({
+        where: { surveyType },
+        orderBy: [{ sourceOrder: "asc" }, { questionId: "asc" }],
+      }),
+      getSurveySettings(),
+    ]);
 
     const sectionMap = {};
     for (const q of questions) {
       const def = q.definition || {};
+      if (surveyType === "INITIAL" && !isInitialQuestion(q.questionId, def.sectionSlug)) {
+        continue;
+      }
       const sectionName = def.section || "General Assessment";
       if (!sectionMap[sectionName]) {
         sectionMap[sectionName] = {
@@ -2273,7 +2434,7 @@ app.get(
         id: q.id,
         questionId: q.questionId,
         text: def.text || "",
-        kind: def.kind || "select",
+        kind: def.kind || "choice",
         logic: def.logic || "Always show",
         options: def.options || [],
         sourceOrder: q.sourceOrder,
@@ -2283,48 +2444,91 @@ app.get(
     res.json({
       success: true,
       category,
-      settings: surveySettingsStore,
+      settings,
       sections: Object.values(sectionMap),
     });
   }),
 );
 
+const surveySettingsSchema = z.object({
+  threshold: z.coerce.number().int().min(0).max(1000).optional(),
+  criticalValue: z.coerce.number().int().min(0).max(1000).optional(),
+  emailSubject: z.string().trim().min(1).max(200).optional(),
+  emailBody: z.string().trim().min(1).max(5000).optional(),
+});
+
 app.post(
   "/admin/survey-editor/settings",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
-    const { threshold, criticalValue, emailSubject, emailBody } = req.body || {};
-    if (threshold !== undefined) surveySettingsStore.threshold = Number(threshold);
-    if (criticalValue !== undefined) surveySettingsStore.criticalValue = Number(criticalValue);
-    if (emailSubject !== undefined) surveySettingsStore.followUpEmail.subject = String(emailSubject);
-    if (emailBody !== undefined) surveySettingsStore.followUpEmail.body = String(emailBody);
+    const parsed = surveySettingsSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Provide valid numeric thresholds and email template fields." });
+    }
+    const current = await getSurveySettings();
+    const nextThreshold = parsed.data.threshold ?? current.threshold;
+    const nextCritical = parsed.data.criticalValue ?? current.criticalValue;
+    if (nextCritical < nextThreshold) {
+      return res.status(400).json({ error: "Critical risk threshold must be greater than or equal to the Stage 3 unlock threshold." });
+    }
+    const updated = await saveSurveySettings({
+      threshold: nextThreshold,
+      criticalValue: nextCritical,
+      followUpEmail: {
+        subject: parsed.data.emailSubject ?? current.followUpEmail.subject,
+        body: parsed.data.emailBody ?? current.followUpEmail.body,
+      },
+    });
 
-    res.json({ success: true, settings: surveySettingsStore });
+    res.json({ success: true, settings: updated });
   }),
 );
+
+const questionEditorSchema = z.object({
+  id: z.string().trim().max(120).optional(),
+  surveyType: z.enum(["INITIAL", "DETAILED", "MENTAL"]).default("INITIAL"),
+  questionId: z.string().trim().min(1).max(60).optional(),
+  text: z.string().trim().min(2).max(500),
+  kind: z.enum(["choice", "number", "text", "select"]).default("choice"),
+  section: z.string().trim().min(1).max(120).default("Risk Assessment & Screening"),
+  logic: z.string().trim().max(300).default("Always show"),
+  min: z.coerce.number().int().min(0).max(200).optional(),
+  max: z.coerce.number().int().min(1).max(200).optional(),
+  options: z.array(
+    z.union([
+      z.string().trim().min(1).transform((label) => ({ label, score: 0 })),
+      z.object({ label: z.string().trim().min(1), score: z.coerce.number().optional() }),
+    ]),
+  ).optional(),
+});
 
 app.post(
   "/admin/survey-editor/question",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
-    const { id, surveyType, questionId, text, kind, section, options, logic } = req.body || {};
-    const qType = surveyType || "INITIAL";
-    const qId = questionId || String(Date.now());
-    const compositeId = id || (qType + ":" + qId);
+    const parsed = questionEditorSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Invalid question payload. Text and valid question fields are required." });
+    }
+    const d = parsed.data;
+    const qType = d.surveyType;
+    const qId = d.questionId || String(Date.now());
+    const compositeId = d.id || `${qType}:${qId}`;
 
     const definition = {
       id: qId,
-      kind: kind || "choice",
-      text: text || "",
-      logic: logic || "Always show",
-      options: options || [],
-      section: section || "Risk Assessment & Screening",
-      sectionSlug: (section || "Risk Assessment & Screening").toLowerCase().replace(/[^a-z0-9]+/g, "_"),
+      kind: d.kind === "select" ? "choice" : d.kind,
+      text: d.text,
+      logic: d.logic,
+      options: d.options ?? (d.kind === "number" ? [] : [{ label: "Yes", score: 5 }, { label: "No", score: 0 }]),
+      ...(d.kind === "number" ? { min: d.min ?? 0, max: d.max ?? 120 } : {}),
+      section: d.section,
+      sectionSlug: d.section.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
       sectionOrder: 1,
     };
 
     const record = await prisma.surveyQuestion.upsert({
-      where: { id: compositeId },
+      where: { surveyType_questionId: { surveyType: qType, questionId: qId } },
       update: { definition, updatedAt: new Date() },
       create: {
         id: compositeId,
@@ -2343,28 +2547,34 @@ app.get(
   "/admin/submissions/export",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    const subs = await prisma.surveySubmission.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        user: {
-          select: {
-            email: true,
-            patient: { select: { fullName: true, postcode: true } },
+    const [subs, settings] = await Promise.all([
+      prisma.surveySubmission.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          user: {
+            select: {
+              email: true,
+              patient: { select: { fullName: true, postcode: true } },
+            },
           },
         },
-      },
-    });
+      }),
+      getSurveySettings(),
+    ]);
 
     const lines = [
       "Submission ID,Participant Name,Email,Postcode,Stage,Score,Risk Status,Status,Completed At",
     ];
     for (const s of subs) {
-      const name = `"${(s.user?.patient?.fullName || "Participant").replace(/"/g, '""')}"`;
-      const email = `"${(s.user?.email || "").replace(/"/g, '""')}"`;
-      const pin = `"${(s.user?.patient?.postcode || "").replace(/"/g, '""')}"`;
-      const risk = (s.score || 0) >= 30 ? "CRITICAL" : "NORMAL";
-      const status = s.completedAt ? "COMPLETED" : "IN_PROGRESS";
-      lines.push(`${s.id},${name},${email},${pin},${s.type},${s.score ?? 0},${risk},${status},${s.completedAt ? s.completedAt.toISOString() : s.createdAt.toISOString()}`);
+      const id = csvCell(s.id);
+      const name = csvCell(s.user?.patient?.fullName || "Participant");
+      const email = csvCell(s.user?.email || "");
+      const pin = csvCell(s.user?.patient?.postcode || "");
+      const stage = csvCell(s.type);
+      const risk = csvCell((s.score || 0) >= settings.threshold ? "CRITICAL" : "NORMAL");
+      const status = csvCell(s.completedAt ? "COMPLETED" : "IN_PROGRESS");
+      const ts = csvCell(s.completedAt ? s.completedAt.toISOString() : s.createdAt.toISOString());
+      lines.push(`${id},${name},${email},${pin},${stage},${s.score ?? 0},${risk},${status},${ts}`);
     }
 
     res.setHeader("Content-Type", "text/csv");
@@ -2398,6 +2608,7 @@ if (fs.existsSync(webDistPath)) {
     if (
       (req.method !== "GET" && req.method !== "HEAD") ||
       req.path.startsWith("/auth") ||
+      req.path.startsWith("/v1/") ||
       req.path.startsWith("/admin/") ||
       req.path.startsWith("/doctor/") ||
       req.path.startsWith("/user/") ||
@@ -2486,9 +2697,10 @@ async function shutdown(signal) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
-process.on("unhandledRejection", (reason, promise) => {
+process.on("unhandledRejection", (reason) => {
   console.error(JSON.stringify({ event: "unhandled_rejection", reason: String(reason) }));
 });
 process.on("uncaughtException", (error) => {
   console.error(JSON.stringify({ event: "uncaught_exception", error: String(error) }));
+  shutdown("uncaughtException").catch(() => process.exit(1));
 });
