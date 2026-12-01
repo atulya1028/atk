@@ -660,8 +660,6 @@ class PatientDashboardHome extends StatelessWidget {
           // ---- header ----
           Row(
             children: [
-              if (isWide && (ModalRoute.of(context)?.canPop ?? false))
-                const BackButton(color: _dark),
               const CircleAvatar(
                 radius: 28,
                 backgroundColor: _primary,

@@ -124,6 +124,48 @@ void main() {
     }
   });
 
+  testWidgets('patient dashboard hides back button and path selection resets stack', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MyApp());
+        await tester.pumpAndSettle();
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        navigator.pushNamed('/path_selection');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Addiction Assessment'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BackButton), findsNothing);
+        expect(navigator.canPop(), isFalse);
+
+        // Switch path to Mental Health -> still a single clean root dashboard
+        await tester.tap(find.text('Addiction Assessment').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mental Health Evaluation'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BackButton), findsNothing);
+        expect(navigator.canPop(), isFalse);
+      },
+      () => MockClient((request) async {
+        final json = switch (request.url.path) {
+          '/user/profile' =>
+            '{"email":"test@example.invalid","profile":{"fullName":"Test User"}}',
+          '/v1/surveys/status' =>
+            '{"stats":{"completedSurveys":1,"totalAnswers":5,"surveyDays":1},"detailed":{"unlocked":false},"initial":{"status":"NOT_STARTED"},"mental":{"status":"NOT_STARTED"}}',
+          _ => '{}',
+        };
+        return http.Response(json, 200);
+      }),
+    );
+  });
+
   const viewports = {
     'small phone': (Size(320, 568), 1.0),
     'landscape phone': (Size(568, 320), 1.0),

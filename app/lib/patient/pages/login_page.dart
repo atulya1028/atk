@@ -106,9 +106,10 @@ class _LoginPageState extends State<LoginPage> {
       listener: (context, state) {
         final profileComplete = state.profileComplete;
         if (profileComplete != null) {
-          Navigator.pushReplacementNamed(
+          Navigator.pushNamedAndRemoveUntil(
             context,
             profileComplete ? '/home' : '/profile-setup',
+            (_) => false,
             arguments: _email.text.trim(),
           );
         }

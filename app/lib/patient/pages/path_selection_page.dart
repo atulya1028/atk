@@ -66,40 +66,41 @@ class PathSelectionPage extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: wide ? 32 : 24),
-                        if (wide)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: _PathCard.addiction(
-                                  onTap: () => Navigator.pushNamed(
-                                    context,
-                                    '/addiction',
-                                  ),
-                                ),
+                        Builder(
+                          builder: (context) {
+                            final addictionCard = _PathCard.addiction(
+                              onTap: () => Navigator.pushNamedAndRemoveUntil(
+                                context,
+                                '/addiction',
+                                (_) => false,
                               ),
-                              const SizedBox(width: 18),
-                              Expanded(
-                                child: _PathCard.mentalHealth(
-                                  onTap: () => Navigator.pushNamed(
-                                    context,
-                                    '/mental_health',
-                                  ),
-                                ),
+                            );
+                            final mentalCard = _PathCard.mentalHealth(
+                              onTap: () => Navigator.pushNamedAndRemoveUntil(
+                                context,
+                                '/mental_health',
+                                (_) => false,
                               ),
-                            ],
-                          )
-                        else ...[
-                          _PathCard.addiction(
-                            onTap: () =>
-                                Navigator.pushNamed(context, '/addiction'),
-                          ),
-                          const SizedBox(height: 14),
-                          _PathCard.mentalHealth(
-                            onTap: () =>
-                                Navigator.pushNamed(context, '/mental_health'),
-                          ),
-                        ],
+                            );
+                            if (wide) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: addictionCard),
+                                  const SizedBox(width: 18),
+                                  Expanded(child: mentalCard),
+                                ],
+                              );
+                            }
+                            return Column(
+                              children: [
+                                addictionCard,
+                                const SizedBox(height: 14),
+                                mentalCard,
+                              ],
+                            );
+                          },
+                        ),
                         const SizedBox(height: 28),
                         const Center(
                           child: Text(
