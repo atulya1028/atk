@@ -15,7 +15,11 @@ class DoctorDashboardPage extends StatefulWidget {
   State<DoctorDashboardPage> createState() => _DoctorDashboardPageState();
 }
 
-typedef _DashboardUpdate = ({_DashboardData? data, String? error});
+typedef _DashboardUpdate = ({
+  _DashboardData? data,
+  String? error,
+  bool isRefreshing,
+});
 
 typedef _DashboardData = ({
   Map<String, dynamic> doctor,
@@ -46,11 +50,12 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     super.dispose();
   }
 
-  Future<void> _loadDashboardData() async {
+  Future<void> _loadDashboardData({bool showFeedback = false}) async {
     if (!mounted) return;
     final requestId = ++_requestId;
+    _dashboard.add((data: _latestData, error: null, isRefreshing: true));
     try {
-      final result = await DoctorService.getPatients();
+      final result = await DoctorService.getPatients(forceRefresh: showFeedback);
       if (!mounted || requestId != _requestId) return;
 
       final isProfileComplete = (result['isProfileComplete'] as bool?) ?? true;
@@ -76,13 +81,33 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
             .map((pin) => pin.toString())
             .toList(),
       );
-      _dashboard.add((data: _latestData, error: null));
+      _dashboard.add((data: _latestData, error: null, isRefreshing: false));
+      if (showFeedback && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Dashboard refreshed'),
+            duration: Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } catch (error) {
       if (mounted && requestId == _requestId) {
+        final message = error.toString().replaceFirst('Exception: ', '');
         _dashboard.add((
           data: _latestData,
-          error: error.toString().replaceFirst('Exception: ', ''),
+          error: message,
+          isRefreshing: false,
         ));
+        if (showFeedback) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Refresh failed: $message'),
+              backgroundColor: Colors.red.shade700,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       }
     }
   }
@@ -551,9 +576,19 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
         elevation: 1,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+            icon: (update?.isRefreshing ?? false)
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _primaryColor,
+                    ),
+                  )
+                : const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',
-            onPressed: _loadDashboardData,
+            onPressed: (update?.isRefreshing ?? false)
+                ? null
+                : () => _loadDashboardData(showFeedback: true),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12),

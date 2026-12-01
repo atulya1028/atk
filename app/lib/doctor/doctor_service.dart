@@ -148,9 +148,17 @@ class DoctorService {
     return <String, dynamic>{};
   }
 
-  static Future<Map<String, dynamic>> getPatients() async {
+  static Future<Map<String, dynamic>> getPatients({bool forceRefresh = false}) async {
     final headers = await _authHeaders();
-    final uri = Uri.parse('$baseUrl/doctor/patients');
+    final baseUri = Uri.parse('$baseUrl/doctor/patients');
+    final uri = forceRefresh
+        ? baseUri.replace(
+            queryParameters: {
+              ...baseUri.queryParameters,
+              '_ts': DateTime.now().millisecondsSinceEpoch.toString(),
+            },
+          )
+        : baseUri;
     final response = await _sendSafe(() => http
         .get(uri, headers: headers)
         .timeout(const Duration(seconds: 30)));
