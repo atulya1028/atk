@@ -144,8 +144,34 @@ async function getSurveySettings() {
   return cachedSurveySettings;
 }
 
+let schemaCompatPromise = null;
+async function ensureSurveySchemaCompat() {
+  if (!schemaCompatPromise) {
+    schemaCompatPromise = (async () => {
+      try {
+        await prisma.$executeRawUnsafe(`
+          ALTER TABLE survey_questions
+            DROP CONSTRAINT IF EXISTS survey_questions_survey_type_check,
+            ADD CONSTRAINT survey_questions_survey_type_check
+            CHECK (survey_type IN ('INITIAL', 'DETAILED', 'MENTAL', 'CONFIG'))
+        `);
+      } catch (err) {
+        schemaCompatPromise = null;
+        console.warn(
+          JSON.stringify({
+            event: "survey_schema_compat_warning",
+            code: err?.code,
+            message: err?.message,
+          }),
+        );
+      }
+    })();
+  }
+  return schemaCompatPromise;
+}
+
 async function saveSurveySettings(nextSettings) {
-  cachedSurveySettings = nextSettings;
+  await ensureSurveySchemaCompat();
   await prisma.surveyQuestion.upsert({
     where: {
       surveyType_questionId: { surveyType: "CONFIG", questionId: "SETTINGS" },
@@ -159,6 +185,7 @@ async function saveSurveySettings(nextSettings) {
       definition: nextSettings,
     },
   });
+  cachedSurveySettings = nextSettings;
   return cachedSurveySettings;
 }
 
@@ -2888,6 +2915,7 @@ app.post(
       sectionOrder: 1,
     };
 
+    await ensureSurveySchemaCompat();
     const record = await prisma.surveyQuestion.upsert({
       where: { surveyType_questionId: { surveyType: qType, questionId: qId } },
       update: { definition, updatedAt: new Date() },
@@ -2998,7 +3026,8 @@ app.use((err, _req, res, _next) => {
     });
 });
 const port = Number(process.env.PORT || 8080);
-const server = app.listen(port, process.env.HOST, () =>
+const server = app.listen(port, process.env.HOST, () => {
+  ensureSurveySchemaCompat().catch(() => {});
   console.info(
     JSON.stringify({
       event: "server_started",
@@ -3007,8 +3036,8 @@ const server = app.listen(port, process.env.HOST, () =>
       url: `http://localhost:${port}/`,
       healthUrl: `http://localhost:${port}/health/live`,
     }),
-  ),
-);
+  );
+});
 server.requestTimeout = 30000;
 server.headersTimeout = 35000;
 const cleanupTimer = setInterval(

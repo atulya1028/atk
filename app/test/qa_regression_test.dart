@@ -1003,6 +1003,8 @@ void main() {
     tester.view.physicalSize = const Size(1440, 960);
     addTearDown(tester.view.reset);
     FlutterSecureStorage.setMockInitialValues({'atk_admin_token': 'test'});
+    int savedThreshold = 30;
+    int savedCritical = 50;
 
     await http.runWithClient(
       () async {
@@ -1046,11 +1048,28 @@ void main() {
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
 
-        // Tap 3rd card -> opens Participant Directory showing all registered patients
+        // Dashboard SCORE THRESHOLD card opens dual-field Score Thresholds modal and saves cleanly
+        await tester.tap(find.text('SCORE THRESHOLD'));
+        await tester.pumpAndSettle();
+        expect(find.text('Score Thresholds'), findsOneWidget);
+        final dialogFields = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        );
+        expect(dialogFields, findsNWidgets(2));
+        await tester.enterText(dialogFields.at(0), '35');
+        await tester.enterText(dialogFields.at(1), '55');
+        await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
+        await tester.pumpAndSettle();
+        expect(find.text('Threshold setting updated successfully.'), findsOneWidget);
+        expect(find.text('35 / 55'), findsOneWidget);
+
+        // Tap 3rd card -> opens Participant Directory showing all registered patients (without Reset Survey)
         await tester.tap(find.text('REGISTERED PATIENTS'));
         await tester.pumpAndSettle();
         expect(find.text('PARTICIPANT DIRECTORY'), findsOneWidget);
         expect(find.text('Registered Two'), findsOneWidget);
+        expect(find.text('Reset Survey'), findsNothing);
 
         // Switch to Doctors tab -> no Dr. prefix & multi-specializations shown
         await tester.tap(find.text('Doctors (1)'));
@@ -1082,7 +1101,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('302017 (4)'), findsOneWidget);
         expect(find.text('4 CRITICAL • 6 TOTAL'), findsOneWidget);
-        await tester.tap(find.text('SCORE >= 50 • TAP TO SET THRESHOLD'));
+        await tester.tap(find.text('SCORE >= 55 • TAP TO SET THRESHOLD'));
         await tester.pumpAndSettle();
         expect(find.text('Critical Value Threshold'), findsOneWidget);
       },
@@ -1095,8 +1114,8 @@ void main() {
               jsonEncode({
                 'stats': {
                   'totalUsers': 5,
-                  'threshold': 30,
-                  'criticalValue': 50,
+                  'threshold': savedThreshold,
+                  'criticalValue': savedCritical,
                   'topRiskArea': '302017',
                   'topRiskAreaCount': 4,
                   'registeredPatientsCount': 2,
@@ -1203,8 +1222,8 @@ void main() {
           case '/admin/analytics':
             return http.Response(
               jsonEncode({
-                'threshold': 30,
-                'criticalValue': 50,
+                'threshold': savedThreshold,
+                'criticalValue': savedCritical,
                 'totalCompletedSubmissions': 6,
                 'criticalAlertsCount': 4,
                 'topRiskArea': '302017',
@@ -1234,6 +1253,35 @@ void main() {
                     'servicePincode': '302017',
                   },
                 ],
+              }),
+              200,
+            );
+          case '/admin/survey-editor/settings':
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            if (body['threshold'] is num) {
+              savedThreshold = (body['threshold'] as num).toInt();
+            }
+            if (body['criticalValue'] is num) {
+              savedCritical = (body['criticalValue'] as num).toInt();
+            }
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'settings': {
+                  'threshold': savedThreshold,
+                  'criticalValue': savedCritical,
+                },
+              }),
+              200,
+            );
+          case '/admin/survey-editor':
+            return http.Response(
+              jsonEncode({
+                'settings': {
+                  'threshold': savedThreshold,
+                  'criticalValue': savedCritical,
+                },
+                'sections': [],
               }),
               200,
             );

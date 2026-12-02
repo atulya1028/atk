@@ -1753,7 +1753,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               'UNLOCK / CRITICAL • SET NUMBER',
               Icons.tune_rounded,
               _indigo600,
-              onTap: () => _openEditThresholdDialog('threshold', _riskThreshold),
+              onTap: () => _openEditThresholdDialog(
+                'threshold',
+                _riskThreshold,
+                editBoth: true,
+              ),
             ),
           ],
         ),
@@ -3411,7 +3415,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('PARTICIPANT DIRECTORY', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _adminPrimary)),
-        const Text('REGISTERED PATIENTS, DEMOGRAPHICS & SURVEY RESET CONTROLS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+        const Text('REGISTERED PATIENTS & DEMOGRAPHIC DIRECTORY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
         const SizedBox(height: 10),
 
         // Demographic summary pills
@@ -3478,7 +3482,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (ctx, i) {
               final p = filtered[i] as Map<String, dynamic>;
-              final id = (p['userId'] ?? p['id'] ?? '').toString();
               final isFemale = p['gender']?.toString().toLowerCase() == 'female';
               final isMale = p['gender']?.toString().toLowerCase() == 'male';
 
@@ -3544,54 +3547,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         ),
                       ],
                     );
-                    final isResetting = _busyActionIds.contains('reset:$id');
                     final viewUserBtn = OutlinedButton.icon(
                       icon: const Icon(Icons.visibility_outlined, size: 14, color: _indigo600),
                       label: const Text('View User', style: TextStyle(fontSize: 11, color: _indigo600)),
                       onPressed: () => _openPatientDetailsAndHistoryModal(
                         Map<String, dynamic>.from(p),
                       ),
-                    );
-                    final resetBtn = OutlinedButton.icon(
-                      icon: isResetting
-                          ? const LottieLoadingIndicator(size: 14, color: _amber600)
-                          : const Icon(Icons.restart_alt_rounded, size: 14, color: _amber600),
-                      label: const Text('Reset Survey', style: TextStyle(fontSize: 11, color: _amber600)),
-                      onPressed: (id.isEmpty || isResetting)
-                          ? null
-                          : () async {
-                              final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (c) => AlertDialog(
-                                  title: const Text('Reset Patient Survey'),
-                                  content: Text('Clear survey progress and answers for ${p['email']}?'),
-                                  actions: [
-                                    TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
-                                    FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _amber600), child: const Text('Reset')),
-                                  ],
-                                ),
-                              );
-                              if (ok == true) {
-                                _updateState(() => _busyActionIds.add('reset:$id'));
-                                try {
-                                  await AdminService.resetPatientSurvey(id);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Patient survey progress reset successfully.')),
-                                    );
-                                  }
-                                  await _loadAllData();
-                                } catch (e) {
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Error resetting survey: ${e.toString().replaceFirst('Exception: ', '')}'), backgroundColor: _rose600),
-                                    );
-                                  }
-                                } finally {
-                                  if (mounted) _updateState(() => _busyActionIds.remove('reset:$id'));
-                                }
-                              }
-                            },
                     );
 
                     if (constraints.maxWidth < 680) {
@@ -3615,10 +3576,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               alignment: WrapAlignment.spaceBetween,
                               children: [
                                 metaRow,
-                                Wrap(
-                                  spacing: 8,
-                                  children: [viewUserBtn, resetBtn],
-                                ),
+                                viewUserBtn,
                               ],
                             ),
                           ),
@@ -3633,8 +3591,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         Expanded(flex: 2, child: participantInfo),
                         Expanded(flex: 2, child: metaRow),
                         viewUserBtn,
-                        const SizedBox(width: 8),
-                        resetBtn,
                       ],
                     );
                   },
@@ -4489,158 +4445,33 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  Future<void> _openEditThresholdDialog(String key, int currentVal) async {
-    final ctrl = TextEditingController(text: '$currentVal');
-    final isCritical = key == 'criticalValue';
+  Future<void> _openEditThresholdDialog(
+    String key,
+    int currentVal, {
+    bool editBoth = false,
+  }) async {
+    final initialUnlock = editBoth ? _riskThreshold : currentVal;
+    final initialCritical = _criticalThreshold;
     await showDialog<void>(
       context: context,
-      builder: (ctx) {
-        bool isSubmitting = false;
-        String? dialogError;
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) => Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            backgroundColor: Colors.white,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isCritical
-                                  ? [_rose600, const Color(0xFFF43F5E)]
-                                  : [_indigo600, const Color(0xFF6366F1)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            isCritical ? Icons.notification_important_rounded : Icons.lock_open_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isCritical ? 'Critical Value Threshold' : 'Stage 3 Unlock Threshold',
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary),
-                              ),
-                              Text(
-                                isCritical ? 'Triggers high-priority clinical triage flags' : 'Required score to unlock in-depth modules',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
-                          onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    const Text('Score Threshold', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: ctrl,
-                      enabled: !isSubmitting,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        hintText: 'Enter numeric score threshold (e.g. 30)',
-                        prefixIcon: Icon(Icons.speed_rounded, color: isCritical ? _rose600 : _indigo600, size: 20),
-                        errorText: dialogError,
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isCritical ? _rose600 : _indigo600, width: 2)),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.end,
-                        children: [
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF64748B),
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                            ),
-                            onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
-                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                          ),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: isCritical ? _rose600 : _indigo600,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                            ),
-                            onPressed: isSubmitting
-                                ? null
-                                : () async {
-                                    final val = int.tryParse(ctrl.text.trim());
-                                    if (val == null || val < 0 || val > 1000) {
-                                      setDialogState(() => dialogError = 'Enter a whole number between 0 and 1000.');
-                                      return;
-                                    }
-                                    setDialogState(() {
-                                      isSubmitting = true;
-                                      dialogError = null;
-                                    });
-                                    try {
-                                      await AdminService.saveSurveySettings({key: val});
-                                      if (ctx.mounted) Navigator.of(ctx).pop();
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Threshold setting updated successfully.')),
-                                        );
-                                      }
-                                      _loadSurveyEditor();
-                                    } catch (e) {
-                                      if (ctx.mounted) {
-                                        setDialogState(() {
-                                          isSubmitting = false;
-                                          dialogError = e.toString().replaceFirst('Exception: ', '');
-                                        });
-                                      }
-                                    }
-                                  },
-                            child: isSubmitting
-                                ? const LottieLoadingIndicator(size: 18, color: Colors.white)
-                                : const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.w700)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+      builder: (_) => _ThresholdEditDialog(
+        settingKey: key,
+        initialUnlock: initialUnlock,
+        initialCritical: initialCritical,
+        editBoth: editBoth,
+        onSave: (payload) async {
+          await AdminService.saveSurveySettings(payload);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Threshold setting updated successfully.'),
               ),
-            ),
-          ),
-        );
-      },
+            );
+          }
+          await _loadAllData();
+        },
+      ),
     );
-    ctrl.dispose();
   }
 
   Future<void> _openEditEmailTemplateDialog() async {
@@ -5044,6 +4875,329 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             },
           ),
       ],
+    );
+  }
+}
+
+class _ThresholdEditDialog extends StatefulWidget {
+  const _ThresholdEditDialog({
+    required this.settingKey,
+    required this.initialUnlock,
+    required this.initialCritical,
+    required this.editBoth,
+    required this.onSave,
+  });
+
+  final String settingKey;
+  final int initialUnlock;
+  final int initialCritical;
+  final bool editBoth;
+  final Future<void> Function(Map<String, dynamic> payload) onSave;
+
+  @override
+  State<_ThresholdEditDialog> createState() => _ThresholdEditDialogState();
+}
+
+class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
+  late final TextEditingController _unlockCtrl;
+  late final TextEditingController _criticalCtrl;
+  final ValueNotifier<({bool isSubmitting, String? error})> _status =
+      ValueNotifier((isSubmitting: false, error: null));
+
+  @override
+  void initState() {
+    super.initState();
+    _unlockCtrl = TextEditingController(text: '${widget.initialUnlock}');
+    _criticalCtrl = TextEditingController(text: '${widget.initialCritical}');
+  }
+
+  @override
+  void dispose() {
+    _unlockCtrl.dispose();
+    _criticalCtrl.dispose();
+    _status.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final Map<String, dynamic> payload;
+    if (widget.editBoth) {
+      final unlockVal = int.tryParse(_unlockCtrl.text.trim());
+      final critVal = int.tryParse(_criticalCtrl.text.trim());
+      if (unlockVal == null || unlockVal < 0 || unlockVal > 1000) {
+        _status.value = (
+          isSubmitting: false,
+          error: 'Stage 3 unlock threshold must be 0–1000.',
+        );
+        return;
+      }
+      if (critVal == null || critVal < 0 || critVal > 1000) {
+        _status.value = (
+          isSubmitting: false,
+          error: 'Critical value threshold must be 0–1000.',
+        );
+        return;
+      }
+      if (critVal < unlockVal) {
+        _status.value = (
+          isSubmitting: false,
+          error: 'Critical value must be >= Stage 3 unlock threshold ($unlockVal).',
+        );
+        return;
+      }
+      payload = {'threshold': unlockVal, 'criticalValue': critVal};
+    } else {
+      final val = int.tryParse(_unlockCtrl.text.trim());
+      if (val == null || val < 0 || val > 1000) {
+        _status.value = (
+          isSubmitting: false,
+          error: 'Enter a whole number between 0 and 1000.',
+        );
+        return;
+      }
+      payload = {widget.settingKey: val};
+    }
+
+    _status.value = (isSubmitting: true, error: null);
+    try {
+      await widget.onSave(payload);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        _status.value = (
+          isSubmitting: false,
+          error: e.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCritical = !widget.editBoth && widget.settingKey == 'criticalValue';
+    return ValueListenableBuilder<({bool isSubmitting, String? error})>(
+      valueListenable: _status,
+      builder: (context, status, _) {
+        return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          backgroundColor: Colors.white,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: isCritical
+                                ? [_rose600, const Color(0xFFF43F5E)]
+                                : [_indigo600, const Color(0xFF6366F1)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          isCritical
+                              ? Icons.notification_important_rounded
+                              : Icons.lock_open_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.editBoth
+                                  ? 'Score Thresholds'
+                                  : (isCritical
+                                        ? 'Critical Value Threshold'
+                                        : 'Stage 3 Unlock Threshold'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                                color: _adminPrimary,
+                              ),
+                            ),
+                            Text(
+                              widget.editBoth
+                                  ? 'Configure Stage 3 unlock and critical risk cutoffs'
+                                  : (isCritical
+                                        ? 'Triggers high-priority clinical triage flags'
+                                        : 'Required score to unlock in-depth modules'),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        onPressed: status.isSubmitting
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    widget.editBoth
+                        ? 'Stage 3 Unlock Threshold'
+                        : 'Score Threshold',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _unlockCtrl,
+                    enabled: !status.isSubmitting,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      hintText: 'Enter numeric score threshold (e.g. 30)',
+                      prefixIcon: Icon(
+                        Icons.speed_rounded,
+                        color: isCritical ? _rose600 : _indigo600,
+                        size: 20,
+                      ),
+                      errorText: widget.editBoth ? null : status.error,
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isCritical ? _rose600 : _indigo600,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (widget.editBoth) ...[
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Critical Value Threshold',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _criticalCtrl,
+                      enabled: !status.isSubmitting,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        hintText: 'Enter critical score threshold (e.g. 50)',
+                        prefixIcon: const Icon(
+                          Icons.notification_important_rounded,
+                          color: _rose600,
+                          size: 20,
+                        ),
+                        errorText: status.error,
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: _rose600, width: 2),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF64748B),
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
+                          ),
+                          onPressed: status.isSubmitting
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: isCritical ? _rose600 : _indigo600,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 12,
+                            ),
+                          ),
+                          onPressed: status.isSubmitting ? null : _submit,
+                          child: status.isSubmitting
+                              ? const LottieLoadingIndicator(
+                                  size: 18,
+                                  color: Colors.white,
+                                )
+                              : const Text(
+                                  'Save Changes',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
