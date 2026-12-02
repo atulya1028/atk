@@ -17,12 +17,44 @@ class DoctorService {
     return AppStorage.read(key: _tokenKey);
   }
 
+  static Future<bool> isSavedProfileComplete() async {
+    final flag = await AppStorage.read(key: 'atk_doctor_profile_complete');
+    return flag == 'true';
+  }
+
+  static Future<String> savedEmail() async {
+    return (await AppStorage.read(key: 'atk_doctor_email')) ?? '';
+  }
+
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
     if (token != null && token.isNotEmpty && !AtkHttpHelpers.isJwtExpired(token)) {
       return true;
     }
-    return _refreshSession();
+    return false;
+  }
+
+  /// Returns `/doctor-dashboard` or `/doctor-setup` when a doctor token is
+  /// persisted, or `null` when signed out.
+  static Future<String?> resolveAuthenticatedRoute() async {
+    if (!await isLoggedIn()) return null;
+    final savedFlag = await AppStorage.read(key: 'atk_doctor_profile_complete');
+    if (savedFlag == 'true') return '/doctor-dashboard';
+    if (savedFlag == 'false') return '/doctor-setup';
+    try {
+      final doc = await getProfile();
+      final fullName = (doc['fullName'] as String?)?.trim() ?? '';
+      final pin = (doc['servicePincode'] as String?)?.trim() ?? '';
+      final complete =
+          fullName.length >= 2 && fullName != 'Doctor' && pin.length >= 2;
+      await AppStorage.write(
+        key: 'atk_doctor_profile_complete',
+        value: complete ? 'true' : 'false',
+      );
+      return complete ? '/doctor-dashboard' : '/doctor-setup';
+    } catch (_) {
+      return '/doctor-dashboard';
+    }
   }
 
   static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
@@ -75,6 +107,7 @@ class DoctorService {
       await AppStorage.delete(key: _refreshKey);
       await AppStorage.delete(key: 'atk_doctor_email');
       await AppStorage.delete(key: 'atk_doctor_name');
+      await AppStorage.delete(key: 'atk_doctor_profile_complete');
     }
   }
 
@@ -227,6 +260,11 @@ class DoctorService {
       await AppStorage.delete(key: _refreshKey);
     }
     await AppStorage.write(key: 'atk_doctor_email', value: email.trim().toLowerCase());
+    final profileComplete = decoded['isProfileComplete'] as bool? ?? false;
+    await AppStorage.write(
+      key: 'atk_doctor_profile_complete',
+      value: profileComplete ? 'true' : 'false',
+    );
 
     return decoded;
   }
@@ -245,6 +283,10 @@ class DoctorService {
       );
     }
 
+    return _extractDoctorMap(decoded);
+  }
+
+  static Map<String, dynamic> _extractDoctorMap(Map<String, dynamic> decoded) {
     final doc = decoded['doctor'];
     if (doc is Map<String, dynamic>) return doc;
     if (doc is Map) return Map<String, dynamic>.from(doc);
@@ -281,10 +323,8 @@ class DoctorService {
       );
     }
 
-    final doc = decoded['doctor'];
-    if (doc is Map<String, dynamic>) return doc;
-    if (doc is Map) return Map<String, dynamic>.from(doc);
-    return <String, dynamic>{};
+    await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
+    return _extractDoctorMap(decoded);
   }
 
   static Future<Map<String, dynamic>> getPatients({bool forceRefresh = false}) async {

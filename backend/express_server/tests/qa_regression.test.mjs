@@ -92,3 +92,30 @@ test("scrypt password hashing verifies matching password and rejects wrong/malfo
   assert.equal(await verifyPassword("WrongPass123!", digest), false);
   assert.equal(await verifyPassword("StrongPass123!", "invalid-hash"), false);
 });
+
+test("persistent JWTs without exp and ignoreExpiration verification do not time out", async () => {
+  const { default: jwt } = await import("jsonwebtoken");
+  const secret = process.env.JWT_SECRET;
+  const noExpiryToken = jwt.sign({ sub: "user-1", role: "user" }, secret, {
+    issuer: "atk-api",
+    audience: "atk-app",
+  });
+  const pastExpToken = jwt.sign(
+    { sub: "user-1", role: "user", exp: 1 },
+    secret,
+    { issuer: "atk-api", audience: "atk-app" },
+  );
+  const decodedNoExp = jwt.verify(noExpiryToken, secret, {
+    issuer: "atk-api",
+    audience: "atk-app",
+    ignoreExpiration: true,
+  });
+  const decodedPastExp = jwt.verify(pastExpToken, secret, {
+    issuer: "atk-api",
+    audience: "atk-app",
+    ignoreExpiration: true,
+  });
+  assert.equal(decodedNoExp.exp, undefined);
+  assert.equal(decodedNoExp.sub, "user-1");
+  assert.equal(decodedPastExp.sub, "user-1");
+});

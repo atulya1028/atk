@@ -2,15 +2,19 @@ import 'dart:convert';
 
 import 'package:atk/admin/admin_dashboard_page.dart';
 import 'package:atk/admin/admin_service.dart';
+import 'package:atk/common/services/http_helpers.dart';
 import 'package:atk/doctor/doctor_dashboard_page.dart';
 import 'package:atk/doctor/doctor_login_page.dart';
 import 'package:atk/doctor/doctor_service.dart';
+import 'package:atk/main.dart';
 import 'package:atk/patient/bloc/login_cubit.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/pages/login_page.dart';
 import 'package:atk/patient/pages/survey_question_page.dart';
 import 'package:atk/patient/pages/survey_questions.dart';
+import 'package:atk/patient/services/api_client.dart';
+import 'package:atk/patient/services/app_storage.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -310,5 +314,82 @@ void main() {
     expect(emailY < passY, isTrue);
     expect(passY < confirmY, isTrue);
     expect(confirmY < otpY, isTrue);
+  });
+
+  testWidgets('persisted patient and doctor tokens stay logged in without timeout until logout', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AppStorage.deleteAll);
+
+    String makeJwt(Map<String, dynamic> claims) {
+      final header = base64Url.encode(utf8.encode('{"alg":"HS256","typ":"JWT"}')).replaceAll('=', '');
+      final payload = base64Url.encode(utf8.encode(jsonEncode(claims))).replaceAll('=', '');
+      return '$header.$payload.sig';
+    }
+
+    final noExpJwt = makeJwt({'sub': 'p-1', 'role': 'user'});
+    final oldExpJwt = makeJwt({'sub': 'p-1', 'role': 'user', 'exp': 1});
+    expect(AtkHttpHelpers.isJwtExpired(noExpJwt), isFalse);
+    expect(AtkHttpHelpers.isJwtExpired(oldExpJwt), isFalse);
+
+    FlutterSecureStorage.setMockInitialValues({});
+    await AppStorage.deleteAll();
+
+    await AppStorage.write(key: 'atk_access_token', value: noExpJwt);
+    await AppStorage.write(key: 'atk_patient_profile_complete', value: 'true');
+    await AppStorage.write(key: 'atk_patient_email', value: 'patient@test.invalid');
+    expect(await AppStorage.read(key: 'atk_access_token'), noExpJwt);
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MyApp());
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome to NovTek ATK'), findsNothing);
+        expect(find.text('View Progress'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/v1/surveys/status') {
+          return http.Response(
+            '{"stats":{"completedSurveys":0,"totalAnswers":0,"surveyDays":0}}',
+            200,
+          );
+        }
+        if (request.url.path == '/user/profile') {
+          return http.Response(
+            '{"email":"patient@test.invalid","profile":{"fullName":"Patient One","postcode":"302017"}}',
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await ApiClient.logout();
+    expect(await AppStorage.read(key: 'atk_access_token'), isNull);
+    expect(await ApiClient.isLoggedIn(), isFalse);
+
+    final doctorJwt = makeJwt({'sub': 'd-1', 'role': 'doctor'});
+    await AppStorage.write(key: 'atk_doctor_token', value: doctorJwt);
+    await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
+    await AppStorage.write(key: 'atk_doctor_email', value: 'doc@test.invalid');
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            routes: {
+              '/': (_) => const DoctorLoginPage(),
+              '/doctor-dashboard': (_) => const Scaffold(body: Text('Doctor Dashboard Restored')),
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Doctor Dashboard Restored'), findsOneWidget);
+      },
+      () => MockClient((_) async => http.Response('{}', 200)),
+    );
   });
 }

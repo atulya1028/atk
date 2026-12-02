@@ -248,7 +248,7 @@ app.post(
     const accessToken = jwt.sign(
       { sub: user.id, role: user.role },
       process.env.JWT_SECRET,
-      { expiresIn: "1h", issuer: "atk-api", audience: "atk-app" },
+      { issuer: "atk-api", audience: "atk-app" },
     );
     res.json({ accessToken, user: { id: user.id, email: user.email, role: user.role } });
   }),
@@ -471,7 +471,7 @@ async function issueSessionPayload(tx, user, refreshToken) {
   const accessToken = jwt.sign(
     { sub: user.id, role: user.role },
     process.env.JWT_SECRET,
-    { expiresIn: "1h", issuer: "atk-api", audience: "atk-app" },
+    { issuer: "atk-api", audience: "atk-app" },
   );
   await tx.refreshToken.create({
     data: {
@@ -756,7 +756,7 @@ app.post(
         where: { tokenHash: oldTokenHash },
         include: { user: { select: { role: true } } },
       });
-      if (!session || session.revokedAt || session.expiresAt <= new Date())
+      if (!session || session.revokedAt)
         return { error: true };
       await tx.refreshToken.update({
         where: { id: session.id },
@@ -772,7 +772,7 @@ app.post(
       const accessToken = jwt.sign(
         { sub: session.userId, role: session.user.role },
         process.env.JWT_SECRET,
-        { expiresIn: "1h", issuer: "atk-api", audience: "atk-app" },
+        { issuer: "atk-api", audience: "atk-app" },
       );
       return { accessToken };
     }, TX_OPTS);
@@ -2814,18 +2814,9 @@ const cleanupTimer = setInterval(
       }),
       prisma.refreshToken.deleteMany({
         where: {
-          OR: [
-            {
-              expiresAt: {
-                lt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
-              },
-            },
-            {
-              revokedAt: {
-                lt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
-              },
-            },
-          ],
+          revokedAt: {
+            lt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+          },
         },
       }),
     ]).catch((error) =>

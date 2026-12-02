@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_storage_stub.dart' if (dart.library.html) 'app_storage_web.dart';
 
 class AppStorage {
@@ -8,16 +9,31 @@ class AppStorage {
   static const _secureStorage = FlutterSecureStorage();
   static final Map<String, String> _memory = <String, String>{};
 
+  static Future<SharedPreferences?> _prefs() async {
+    if (kIsWeb) return null;
+    try {
+      return await SharedPreferences.getInstance();
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> write({required String key, required String value}) async {
     _memory[key] = value;
     if (kIsWeb) {
       setWebLocalStorage(key, value);
     }
+    final prefs = await _prefs();
+    if (prefs != null) {
+      try {
+        await prefs.setString(key, value);
+      } catch (_) {}
+    }
     try {
       await _secureStorage.write(key: key, value: value);
     } catch (_) {
       // Insecure web contexts (HTTP non-localhost) lack window.crypto.subtle.
-      // Gracefully fall back to localStorage and memory without throwing.
+      // Gracefully fall back to localStorage, SharedPreferences, and memory.
     }
   }
 
@@ -31,6 +47,16 @@ class AppStorage {
         _memory[key] = local;
         return local;
       }
+    }
+    final prefs = await _prefs();
+    if (prefs != null) {
+      try {
+        final prefValue = prefs.getString(key);
+        if (prefValue != null && prefValue.isNotEmpty) {
+          _memory[key] = prefValue;
+          return prefValue;
+        }
+      } catch (_) {}
     }
     try {
       final secure = await _secureStorage.read(key: key);
@@ -49,6 +75,12 @@ class AppStorage {
     if (kIsWeb) {
       removeWebLocalStorage(key);
     }
+    final prefs = await _prefs();
+    if (prefs != null) {
+      try {
+        await prefs.remove(key);
+      } catch (_) {}
+    }
     try {
       await _secureStorage.delete(key: key);
     } catch (_) {}
@@ -58,6 +90,14 @@ class AppStorage {
     _memory.clear();
     if (kIsWeb) {
       clearWebLocalStorage();
+    }
+    final prefs = await _prefs();
+    if (prefs != null) {
+      try {
+        for (final key in prefs.getKeys().where((k) => k.startsWith('atk_'))) {
+          await prefs.remove(key);
+        }
+      } catch (_) {}
     }
     try {
       await _secureStorage.deleteAll();

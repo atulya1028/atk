@@ -46,16 +46,15 @@ class AtkHttpHelpers {
     }
   }
 
-  /// Returns `true` if [token] is malformed or expired (with a 15-second leeway).
+  /// Returns `true` only if [token] is malformed (not a valid 3-part JWT payload).
+  /// Session timeout is disabled, so tokens remain valid until explicit logout.
   static bool isJwtExpired(String token) {
     try {
       final parts = token.split('.');
       if (parts.length != 3) return true;
       final normalized = base64Url.normalize(parts[1]);
       final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
-      if (payload is! Map || payload['exp'] is! num) return true;
-      final expMs = (payload['exp'] as num).toInt() * 1000;
-      return expMs <= DateTime.now().millisecondsSinceEpoch + 15000;
+      return payload is! Map;
     } catch (_) {
       return true;
     }
@@ -85,15 +84,17 @@ class AtkHttpHelpers {
               body: jsonEncode({'refreshToken': refreshToken}),
             )
             .timeout(const Duration(seconds: 30)));
-        if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (response.statusCode == 401 || response.statusCode == 403) {
           await clearTokens();
+          return false;
+        }
+        if (response.statusCode < 200 || response.statusCode >= 300) {
           return false;
         }
         final decoded = safeJsonDecode(response.body);
         final newAccess = decoded['accessToken'] as String?;
         final newRefresh = decoded['refreshToken'] as String?;
         if (newAccess == null || newAccess.isEmpty) {
-          await clearTokens();
           return false;
         }
         await writeTokens(
@@ -102,7 +103,7 @@ class AtkHttpHelpers {
         );
         return true;
       } catch (_) {
-        await clearTokens();
+        // Keep stored tokens on transient network/offline failures so user stays signed in.
         return false;
       }
     }();

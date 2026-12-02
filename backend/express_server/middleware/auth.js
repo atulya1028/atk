@@ -50,6 +50,7 @@ async function verifyAndLoadUser(req, res, requiredRole) {
     payload = jwt.verify(token, process.env.JWT_SECRET, {
       issuer: "atk-api",
       audience: "atk-app",
+      ignoreExpiration: true,
     });
   } catch {
     res

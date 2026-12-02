@@ -189,6 +189,47 @@ class ApiClient {
     return _saveAuthSession(result, email);
   }
 
+  static Future<bool> isLoggedIn() async {
+    final token = await AppStorage.read(key: 'atk_access_token');
+    if (token != null &&
+        token.isNotEmpty &&
+        !AtkHttpHelpers.isJwtExpired(token)) {
+      return true;
+    }
+    return false;
+  }
+
+  static Future<bool> isSavedProfileComplete() async {
+    final flag = await AppStorage.read(key: 'atk_patient_profile_complete');
+    return flag == 'true';
+  }
+
+  static Future<String> savedEmail() async {
+    return (await AppStorage.read(key: 'atk_patient_email')) ?? '';
+  }
+
+  /// Returns the target dashboard/setup route when a patient token is persisted,
+  /// or `null` when signed out.
+  static Future<String?> resolveAuthenticatedRoute() async {
+    if (!await isLoggedIn()) return null;
+    final savedFlag = await AppStorage.read(key: 'atk_patient_profile_complete');
+    if (savedFlag == 'true') return '/home';
+    if (savedFlag == 'false') return '/profile-setup';
+    try {
+      final profile = await getProfile();
+      final fullName = (profile?['fullName'] as String?)?.trim() ?? '';
+      final postcode = (profile?['postcode'] as String?)?.trim() ?? '';
+      final complete = fullName.length >= 2 && postcode.length >= 2;
+      await AppStorage.write(
+        key: 'atk_patient_profile_complete',
+        value: complete ? 'true' : 'false',
+      );
+      return complete ? '/home' : '/profile-setup';
+    } catch (_) {
+      return '/home';
+    }
+  }
+
   static Future<bool> _saveAuthSession(
     Map<String, dynamic> result,
     String email,
@@ -203,15 +244,24 @@ class ApiClient {
     } else {
       await AppStorage.delete(key: 'atk_refresh_token');
     }
-    await AppStorage.write(key: 'atk_access_token', value: accessToken);
-    _cachedDisplayName = email.trim();
+    final normalizedEmail = email.trim().toLowerCase();
     final user = result['user'] as Map<String, dynamic>?;
     final fullName = user?['fullName'] as String?;
-    if (fullName != null && fullName.trim().isNotEmpty) {
-      _cachedDisplayName = fullName.trim();
-    }
-    return (result['isProfileComplete'] ?? user?['isProfileComplete']) as bool? ??
+    final resolvedName = (fullName != null && fullName.trim().isNotEmpty)
+        ? fullName.trim()
+        : normalizedEmail;
+    final profileComplete =
+        (result['isProfileComplete'] ?? user?['isProfileComplete']) as bool? ??
         false;
+    _cachedDisplayName = resolvedName;
+    await AppStorage.write(key: 'atk_access_token', value: accessToken);
+    await AppStorage.write(key: 'atk_patient_email', value: normalizedEmail);
+    await AppStorage.write(key: 'atk_patient_name', value: resolvedName);
+    await AppStorage.write(
+      key: 'atk_patient_profile_complete',
+      value: profileComplete ? 'true' : 'false',
+    );
+    return profileComplete;
   }
 
   static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
@@ -254,9 +304,17 @@ class ApiClient {
       body: profile,
       authenticated: true,
     );
+    await AppStorage.write(
+      key: 'atk_patient_profile_complete',
+      value: 'true',
+    );
     final fullName = profile['fullName'] as String?;
     if (fullName != null && fullName.trim().isNotEmpty) {
       _cachedDisplayName = fullName.trim();
+      await AppStorage.write(
+        key: 'atk_patient_name',
+        value: _cachedDisplayName!,
+      );
     }
   }
 
@@ -318,6 +376,9 @@ class ApiClient {
       _cachedDisplayName = null;
       await AppStorage.delete(key: 'atk_access_token');
       await AppStorage.delete(key: 'atk_refresh_token');
+      await AppStorage.delete(key: 'atk_patient_email');
+      await AppStorage.delete(key: 'atk_patient_name');
+      await AppStorage.delete(key: 'atk_patient_profile_complete');
     }
   }
 }
