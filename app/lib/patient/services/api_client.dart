@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:atk/common/services/http_helpers.dart';
@@ -13,8 +14,12 @@ class ApiClient {
   static const _configuredBaseUrl = String.fromEnvironment('ATK_API_URL');
   static String? _customBaseUrl;
   static String? _cachedDisplayName;
+  static final _profileUpdates =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   static String? get cachedDisplayName => _cachedDisplayName;
+  static Stream<Map<String, dynamic>> get profileUpdates =>
+      _profileUpdates.stream;
 
   static String get baseUrl => _baseUrl;
 
@@ -316,6 +321,7 @@ class ApiClient {
         value: _cachedDisplayName!,
       );
     }
+    _profileUpdates.add(Map<String, dynamic>.from(profile));
   }
 
   static Future<Map<String, dynamic>> surveyStatus() =>

@@ -34,6 +34,7 @@ typedef _MentalDashboardState = ({
 
 class _MentalHealthPageState extends State<MentalHealthPage> {
   final _updates = StreamController<_MentalDashboardState>.broadcast();
+  StreamSubscription<Map<String, dynamic>>? _profileSub;
 
   _MentalDashboardState get _currentState => (
     tab: _tab,
@@ -70,6 +71,12 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   @override
   void initState() {
     super.initState();
+    _profileSub = ApiClient.profileUpdates.listen((profile) {
+      final fullName = (profile['fullName'] as String?)?.trim();
+      if (fullName != null && fullName.isNotEmpty) {
+        _updateState(() => _name = fullName);
+      }
+    });
     _loadAssessmentStatus();
     _loadName();
   }
@@ -188,6 +195,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
 
   @override
   void dispose() {
+    _profileSub?.cancel();
     _updates.close();
     super.dispose();
   }

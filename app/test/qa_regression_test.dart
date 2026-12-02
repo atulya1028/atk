@@ -9,10 +9,12 @@ import 'package:atk/doctor/doctor_login_page.dart';
 import 'package:atk/doctor/doctor_service.dart';
 import 'package:atk/main.dart';
 import 'package:atk/patient/bloc/addiction_dashboard_cubit.dart';
+import 'package:atk/patient/bloc/home_cubit.dart';
 import 'package:atk/patient/bloc/login_cubit.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/pages/addiction_assignment_page.dart';
+import 'package:atk/patient/pages/home_page.dart';
 import 'package:atk/patient/pages/login_page.dart';
 import 'package:atk/patient/pages/mental_health_page.dart';
 import 'package:atk/patient/pages/path_selection_page.dart';
@@ -780,6 +782,95 @@ void main() {
         if (request.url.path == '/user/profile') {
           return http.Response(
             '{"email":"patient@test.invalid","profile":{"fullName":"Atulya","postcode":"302017"}}',
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
+
+  testWidgets('changing name in edit profile automatically displays on account page and dashboard', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+
+    var savedProfile = <String, dynamic>{
+      'fullName': 'Batty J',
+      'ageGroup': '18-25',
+      'phoneNumber': '7655667887',
+      'postcode': 'EM576578',
+      'gender': 'Male',
+      'occupation': 'Sports Coach',
+      'maritalStatus': 'Single',
+    };
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider(
+              create: (_) => HomeCubit()..loadSurveyStats(),
+              child: const HomePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Welcome, Batty'), findsOneWidget);
+
+        await tester.tap(find.text('Account'));
+        await tester.pumpAndSettle();
+        expect(find.text('Batty J'), findsOneWidget);
+
+        await tester.tap(find.text('Edit Profile'));
+        await tester.pumpAndSettle();
+
+        final nameField = find.widgetWithText(TextFormField, 'Batty J');
+        expect(nameField, findsOneWidget);
+        await tester.enterText(nameField, 'Rahul Sharma');
+        await tester.ensureVisible(find.text('Save Changes'));
+        await tester.tap(find.text('Save Changes'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Rahul Sharma'), findsOneWidget);
+        expect(find.text('Batty J'), findsNothing);
+
+        await tester.tap(find.text('Home'));
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome, Rahul'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/user/profile' && request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'email': 'vafehen725@dcodesign.com',
+              'profile': savedProfile,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/user/profile' && request.method == 'PUT') {
+          final updated = jsonDecode(request.body) as Map<String, dynamic>;
+          savedProfile = Map<String, dynamic>.from(updated);
+          return http.Response(
+            jsonEncode({'message': 'Profile saved.', 'patient': savedProfile}),
+            200,
+          );
+        }
+        if (request.url.path == '/v1/surveys/status') {
+          return http.Response(
+            jsonEncode({
+              'unlockScore': 30,
+              'mentalUnlocked': false,
+              'stats': {'completedSurveys': 0, 'totalAnswers': 0, 'surveyDays': 0},
+              'initial': null,
+              'mental': null,
+              'detailed': {'unlocked': false, 'latest': null},
+            }),
             200,
           );
         }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
@@ -115,7 +117,22 @@ class AddictionDashboardState {
 
 class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
   AddictionDashboardCubit()
-    : super(AddictionDashboardState(name: ApiClient.cachedDisplayName));
+    : super(AddictionDashboardState(name: ApiClient.cachedDisplayName)) {
+    _profileSub = ApiClient.profileUpdates.listen((profile) {
+      final fullName = (profile['fullName'] as String?)?.trim();
+      if (!isClosed && fullName != null && fullName.isNotEmpty) {
+        emit(state.copyWith(name: fullName));
+      }
+    });
+  }
+
+  StreamSubscription<Map<String, dynamic>>? _profileSub;
+
+  @override
+  Future<void> close() async {
+    await _profileSub?.cancel();
+    return super.close();
+  }
 
   void selectTab(int index) => emit(state.copyWith(tab: index));
   void setOpeningSurvey(bool opening) =>

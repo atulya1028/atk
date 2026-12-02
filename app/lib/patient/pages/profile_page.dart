@@ -30,6 +30,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _updates = StreamController<_ProfileViewState>.broadcast();
+  StreamSubscription<Map<String, dynamic>>? _profileSub;
   bool _isLoading = true;
   Map<String, dynamic>? _accountData;
   Object? _loadError;
@@ -52,20 +53,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _profileSub = ApiClient.profileUpdates.listen((savedProfile) {
+      _emitState(() {
+        _isLoading = false;
+        _loadError = null;
+        _accountData = {
+          ...?_accountData,
+          'profile': savedProfile,
+        };
+      });
+    });
     _loadAccount();
   }
 
   @override
   void dispose() {
+    _profileSub?.cancel();
     _updates.close();
     super.dispose();
   }
 
-  Future<void> _loadAccount() async {
-    _emitState(() {
-      _isLoading = true;
-      _loadError = null;
-    });
+  Future<void> _loadAccount({bool showLoader = true}) async {
+    if (showLoader || _accountData == null) {
+      _emitState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+    }
     try {
       final data = await ApiClient.getAccountProfile();
       _emitState(() {
@@ -73,10 +87,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _accountData = data;
       });
     } catch (e) {
-      _emitState(() {
-        _isLoading = false;
-        _loadError = e;
-      });
+      if (_accountData == null) {
+        _emitState(() {
+          _isLoading = false;
+          _loadError = e;
+        });
+      }
     }
   }
 
@@ -92,7 +108,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
       if (mounted && saved == true) {
-        _reload();
+        unawaited(_loadAccount(showLoader: false));
         widget.onProfileUpdated?.call();
       }
     } catch (_) {
