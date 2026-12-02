@@ -1634,7 +1634,10 @@ app.get(
     const [
       totalPatients,
       totalDoctors,
+      totalDoctorUsers,
       totalUsers,
+      totalAdminsTable,
+      adminUsersList,
       totalProfiles,
       totalStage2,
       totalStage3Unlocked,
@@ -1650,7 +1653,19 @@ app.get(
     ] = await Promise.all([
       prisma.patient.count(),
       prisma.doctor.count(),
+      prisma.user.count({ where: { role: "doctor" } }),
       prisma.user.count({ where: { role: "user" } }),
+      prisma.admin.count(),
+      prisma.user.findMany({
+        where: { role: "admin" },
+        select: {
+          id: true,
+          email: true,
+          createdAt: true,
+          admin: { select: { fullName: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
       prisma.profile.count(),
       category === "MENTAL"
         ? Promise.resolve(0)
@@ -1754,13 +1769,16 @@ app.get(
       else if (p.maritalStatus && p.maritalStatus !== "N/A") maritalMap["Other"]++;
     }
 
-    const totalReg = Math.max(totalProfiles, totalPatients);
-    const totalAllUsers = Math.max(totalUsers, totalReg);
+    const registeredPatientsCount = Math.max(totalUsers, totalPatients);
+    const registeredDoctorsCount = Math.max(totalDoctors, totalDoctorUsers);
+    const registeredAdminsCount = Math.max(totalAdminsTable, adminUsersList.length);
+    const totalAllUsers =
+      registeredPatientsCount + registeredDoctorsCount + registeredAdminsCount;
 
     res.json({
       success: true,
       stats: {
-        totalRegistered: totalReg,
+        totalRegistered: totalAllUsers,
         totalUsers: totalAllUsers,
         totalStage2,
         totalStage3Unlocked,
@@ -1770,15 +1788,25 @@ app.get(
         active7d,
         active30d,
         criticalCasesCount: criticalPatients,
-        totalPatients,
-        totalDoctors,
+        totalPatients: registeredPatientsCount,
+        registeredPatientsCount,
+        totalDoctors: registeredDoctorsCount,
+        registeredDoctorsCount,
+        totalAdmins: registeredAdminsCount,
+        registeredAdminsCount,
+        admins: adminUsersList.map((a) => ({
+          id: a.id,
+          email: a.email,
+          fullName: a.admin?.fullName || "Administrator",
+          createdAt: a.createdAt,
+        })),
         coverageAreasCount: uniquePostcodes.size,
         addictionSurveysCount: initialSubmissions + detailedSubmissions,
         mentalSurveysCount,
         maleCount: genderMap["Male"] || 0,
         femaleCount: genderMap["Female"] || 0,
         otherGenderCount: (genderMap["Non-Binary"] || 0) + (genderMap["Other"] || 0),
-        profileCompleted: totalPatients,
+        profileCompleted: totalProfiles > 0 ? totalPatients : 0,
         initialSurveyCompleted: totalStage2,
         detailedSurveyCompleted: totalStage3Unlocked,
         recentSubmissions: allSurveys.map((s) => ({
@@ -1913,8 +1941,10 @@ app.get(
   "/admin/doctors",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    const [doctorsList, allPatients] = await Promise.all([
-      prisma.doctor.findMany({
+    const [doctorUsers, allPatients] = await Promise.all([
+      prisma.user.findMany({
+        where: { role: "doctor" },
+        include: { doctor: true, profile: true },
         orderBy: { createdAt: "desc" },
       }),
       prisma.patient.findMany({
@@ -1922,8 +1952,16 @@ app.get(
       }),
     ]);
 
-    const doctorsWithStats = doctorsList.map((doc) => {
-      const rawCodes = doc.servicePincode || "";
+    const doctorsWithStats = doctorUsers.map((user) => {
+      const doc = user.doctor;
+      const prof = user.profile;
+      const fullName =
+        doc?.fullName ||
+        prof?.fullName ||
+        (user.email ? user.email.split("@")[0] : "Doctor");
+      const rawSpec =
+        doc?.specialization || prof?.occupation || "General Practitioner";
+      const rawCodes = doc?.servicePincode || prof?.postcode || "";
       const codes = rawCodes
         .split(",")
         .map((c) => c.trim().toLowerCase())
@@ -1937,19 +1975,20 @@ app.get(
       }).length;
 
       return {
-        id: doc.id,
-        userId: doc.userId,
-        fullName: doc.fullName,
-        name: doc.fullName,
-        email: doc.email,
-        specialization: doc.specialization,
-        specializations: parseSpecializationsList(doc.specialization),
-        phoneNumber: doc.phoneNumber || "",
-        servicePincode: doc.servicePincode,
+        id: doc?.id || user.id,
+        userId: user.id,
+        fullName,
+        name: fullName,
+        email: doc?.email || user.email,
+        specialization: rawSpec,
+        specializations: parseSpecializationsList(rawSpec),
+        phoneNumber: doc?.phoneNumber || prof?.phoneNumber || user.phoneNumber || "",
+        servicePincode: rawCodes,
         pincodesList: codes,
         assignedPatientsCount: matchedPatientsCount,
-        createdAt: doc.createdAt,
-        updatedAt: doc.updatedAt,
+        profileComplete: Boolean(doc),
+        createdAt: doc?.createdAt || user.createdAt,
+        updatedAt: doc?.updatedAt || user.updatedAt,
       };
     });
 
@@ -2144,9 +2183,12 @@ app.delete(
     const doctor = await prisma.doctor.findFirst({
       where: { OR: [{ id }, { userId: id }] },
     });
-    if (!doctor) return res.status(404).json({ error: "Doctor not found." });
+    const doctorUser = doctor
+      ? { id: doctor.userId }
+      : await prisma.user.findFirst({ where: { id, role: "doctor" }, select: { id: true } });
+    if (!doctorUser) return res.status(404).json({ error: "Doctor not found." });
 
-    await prisma.user.delete({ where: { id: doctor.userId } });
+    await prisma.user.delete({ where: { id: doctorUser.id } });
     res.json({ success: true, message: "Doctor deleted successfully." });
   }),
 );
@@ -2155,8 +2197,10 @@ app.get(
   "/admin/patients",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    const [patientsList, doctorsList, submissions, settings] = await Promise.all([
-      prisma.patient.findMany({
+    const [patientUsers, doctorsList, submissions, settings] = await Promise.all([
+      prisma.user.findMany({
+        where: { role: "user" },
+        include: { patient: true, profile: true },
         orderBy: { createdAt: "desc" },
       }),
       prisma.doctor.findMany({
@@ -2184,8 +2228,9 @@ app.get(
       patientMapSubmissions.get(s.userId).push(s);
     }
 
-    const enrichedPatients = patientsList.map((pat) => {
-      const userSubs = patientMapSubmissions.get(pat.userId) || [];
+    const enrichedPatients = patientUsers.map((user) => {
+      const pat = user.patient || user.profile;
+      const userSubs = patientMapSubmissions.get(user.id) || [];
       let maxScore = 0;
       let isCriticalRisk = false;
       for (const sub of userSubs) {
@@ -2194,7 +2239,8 @@ app.get(
         if (score >= riskThreshold) isCriticalRisk = true;
       }
 
-      const cleanPin = normalizePin(pat.postcode);
+      const rawPostcode = pat?.postcode || "";
+      const cleanPin = normalizePin(rawPostcode);
       const coveringDoctors = doctorsList
         .filter((d) => {
           const docPins = parsePostcodesList(d.servicePincode).map(normalizePin);
@@ -2203,17 +2249,20 @@ app.get(
         .map((d) => `${d.fullName} (${d.specialization})`);
 
       return {
-        id: pat.id,
-        userId: pat.userId,
-        fullName: pat.fullName,
-        email: pat.email,
-        phoneNumber: pat.phoneNumber || "",
-        ageGroup: pat.ageGroup,
-        gender: pat.gender,
-        postcode: pat.postcode,
-        occupation: pat.occupation,
-        maritalStatus: pat.maritalStatus,
-        createdAt: pat.createdAt,
+        id: user.patient?.id || user.id,
+        userId: user.id,
+        fullName:
+          pat?.fullName ||
+          (user.email ? user.email.split("@")[0] : "Participant"),
+        email: user.email,
+        phoneNumber: pat?.phoneNumber || user.phoneNumber || "",
+        ageGroup: pat?.ageGroup || "",
+        gender: pat?.gender || "Not specified",
+        postcode: rawPostcode,
+        occupation: pat?.occupation || "",
+        maritalStatus: pat?.maritalStatus || "",
+        profileComplete: Boolean(user.patient),
+        createdAt: user.patient?.createdAt || user.createdAt,
         maxScore,
         isCriticalRisk,
         submissionsCount: userSubs.length,

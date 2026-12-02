@@ -1549,8 +1549,117 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return completed.toList();
   }
 
+  void _showRegisteredAdminsDialog(int registeredAdminsCount) {
+    final adminsRaw = (_stats['admins'] as List<dynamic>?) ?? const [];
+    final admins = adminsRaw.isNotEmpty
+        ? adminsRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : [
+            if ((_adminProfile['email'] ?? '').toString().isNotEmpty)
+              {
+                'fullName': _adminProfile['fullName'] ?? 'Administrator',
+                'email': _adminProfile['email'],
+              },
+          ];
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.admin_panel_settings_outlined, color: _indigo600, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Registered Admins ($registeredAdminsCount)',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _adminPrimary),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Colors.grey),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (admins.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('No admin directory details available.'),
+                  )
+                else
+                  ...admins.map(
+                    (admin) => Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.verified_user_outlined, size: 18, color: _indigo600),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (admin['fullName'] ?? 'Administrator').toString(),
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _adminPrimary),
+                                ),
+                                Text(
+                                  (admin['email'] ?? '').toString(),
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildOverviewTab() {
-    final totalUsers = (_stats['totalUsers'] as num?)?.toInt() ?? _patients.length;
+    final registeredPatients = math.max(
+      _patients.length,
+      (_stats['registeredPatientsCount'] as num?)?.toInt() ??
+          (_stats['totalPatients'] as num?)?.toInt() ??
+          0,
+    );
+    final registeredDoctors = math.max(
+      _doctors.length,
+      (_stats['registeredDoctorsCount'] as num?)?.toInt() ??
+          (_stats['totalDoctors'] as num?)?.toInt() ??
+          0,
+    );
+    final adminsListCount = (_stats['admins'] as List?)?.length ?? 0;
+    final registeredAdmins = math.max(
+      adminsListCount,
+      (_stats['registeredAdminsCount'] as num?)?.toInt() ??
+          (_stats['totalAdmins'] as num?)?.toInt() ??
+          1,
+    );
+    final totalUsers = math.max(
+      (_stats['totalUsers'] as num?)?.toInt() ?? 0,
+      registeredPatients + registeredDoctors + registeredAdmins,
+    );
     final initialSurvey = (_stats['initialSurveyCompleted'] as num?)?.toInt() ?? (_stats['totalStage2'] as num?)?.toInt() ?? 0;
     final active7d = (_stats['active7d'] as num?)?.toInt() ?? 0;
     final active30d = (_stats['active30d'] as num?)?.toInt() ?? 0;
@@ -1579,11 +1688,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         ),
         const SizedBox(height: 16),
 
-        // 5 KPI Summary Cards (Grid)
+        // Registered Users, Assessments, Patients, Doctors & Admins Summary Cards
         _responsiveKpiGrid(
-          wideCols: 5,
+          wideCols: 4,
           children: [
-            _buildKpiCard('REGISTERED USERS', '$totalUsers', '$_malePatientCount MALE • $_femalePatientCount FEMALE', Icons.people_outline, _indigo600),
+            _buildKpiCard(
+              'REGISTERED USERS',
+              '$totalUsers',
+              '$registeredPatients PAT • $registeredDoctors DOC • $registeredAdmins ADM',
+              Icons.people_outline,
+              _indigo600,
+            ),
             _buildKpiCard(
               'STAGE 2 COMPLETED',
               '$initialSurvey',
@@ -1594,13 +1709,29 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
             _buildKpiCard(
               'REGISTERED PATIENTS',
-              '${_patients.length}',
-              '$_malePatientCount MALE • $_femalePatientCount FEMALE',
+              '$registeredPatients',
+              'ALL PATIENTS • $_malePatientCount M / $_femalePatientCount F',
               Icons.person_search_outlined,
               const Color(0xFF9333EA),
               onTap: () => _updateState(() => _currentTab = 3),
             ),
-            _buildKpiCard('TOTAL SUBMISSIONS', '${visibleSubs.length}', _currentCategory.isEmpty ? 'STAGE 2 & 3 COMBINED' : '$_currentCategory PATH', Icons.folder_shared_outlined, _amber600),
+            _buildKpiCard(
+              'REGISTERED DOCTORS',
+              '$registeredDoctors',
+              'ALL DOCTORS REGISTERED',
+              Icons.medical_services_outlined,
+              _indigo600,
+              onTap: () => _updateState(() => _currentTab = 2),
+            ),
+            _buildKpiCard(
+              'REGISTERED ADMINS',
+              '$registeredAdmins',
+              'PLATFORM ADMINISTRATORS',
+              Icons.admin_panel_settings_outlined,
+              const Color(0xFF0F766E),
+              onTap: () => _showRegisteredAdminsDialog(registeredAdmins),
+            ),
+            _buildKpiCard('TOTAL SUBMISSIONS', '${visibleSubs.length}', _currentCategory.isEmpty ? 'COMPLETED ASSESSMENTS' : '$_currentCategory PATH', Icons.folder_shared_outlined, _amber600),
             _buildKpiCard('ACTIVE USERS', '$active7d', 'LAST 7D ($active30d IN 30D)', Icons.show_chart_rounded, _emerald600),
           ],
         ),

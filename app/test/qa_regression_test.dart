@@ -1005,8 +1005,18 @@ void main() {
         expect(find.text('INITIAL SURVEY'), findsNothing);
         expect(find.text('VIEW DETAILS'), findsOneWidget);
         expect(find.text('REGISTERED PATIENTS'), findsOneWidget);
+        expect(find.text('REGISTERED DOCTORS'), findsOneWidget);
+        expect(find.text('REGISTERED ADMINS'), findsOneWidget);
+        expect(find.text('2 PAT • 1 DOC • 2 ADM'), findsOneWidget);
         expect(find.text('Pending Patient'), findsNothing);
         expect(find.text('Completed Patient'), findsOneWidget);
+
+        await tester.tap(find.text('REGISTERED ADMINS'));
+        await tester.pumpAndSettle();
+        expect(find.text('Registered Admins (2)'), findsOneWidget);
+        expect(find.text('admin2@test.invalid'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pumpAndSettle();
 
         // Open View Details modal and check Name, Pincode, Stage, Score
         await tester.tap(find.text('View Details').first);
@@ -1042,7 +1052,14 @@ void main() {
             return http.Response(
               jsonEncode({
                 'stats': {
-                  'totalUsers': 2,
+                  'totalUsers': 5,
+                  'registeredPatientsCount': 2,
+                  'registeredDoctorsCount': 1,
+                  'registeredAdminsCount': 2,
+                  'admins': [
+                    {'id': 'a1', 'fullName': 'Admin User', 'email': 'admin@test.invalid'},
+                    {'id': 'a2', 'fullName': 'Co Admin', 'email': 'admin2@test.invalid'},
+                  ],
                   'initialSurveyCompleted': 1,
                   'totalStage3Unlocked': 0,
                   'active7d': 1,
