@@ -545,7 +545,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Resume Initial Assessment'), findsOneWidget);
-        expect(find.textContaining('Mental Assessment'), findsNothing);
+        expect(find.text('Retake Mental Assessment'), findsNothing);
+        expect(find.text('Start Mental Assessment'), findsNothing);
 
         await tester.tap(find.byTooltip('Profile menu'));
         await tester.pumpAndSettle();
@@ -555,19 +556,41 @@ void main() {
         await tester.tapAt(Offset.zero);
         await tester.pumpAndSettle();
 
+        await tester.tap(find.text('View Progress'));
+        await tester.pumpAndSettle();
+        expect(find.text('Initial Assessment'), findsOneWidget);
+        expect(find.text('Mental Assessment'), findsOneWidget);
+        expect(find.text('Detailed Assessment'), findsOneWidget);
+        expect(find.text('38 pts'), findsOneWidget);
+        expect(find.text('13 pts'), findsOneWidget);
+
         await tester.pumpWidget(const MaterialApp(home: MentalHealthPage()));
         await tester.pumpAndSettle();
 
         expect(find.text('Retake Mental Assessment'), findsOneWidget);
-        expect(find.textContaining('Initial Assessment'), findsNothing);
+        expect(find.text('Resume Initial Assessment'), findsNothing);
+        expect(find.text('Start Initial Assessment'), findsNothing);
+
+        await tester.tap(find.text('View Progress'));
+        await tester.pumpAndSettle();
+        expect(find.text('Initial Assessment'), findsOneWidget);
+        expect(find.text('Mental Assessment'), findsOneWidget);
+        expect(find.text('Detailed Assessment'), findsOneWidget);
+        expect(find.text('38 pts'), findsOneWidget);
+        expect(find.text('13 pts'), findsOneWidget);
+        expect(find.text('52 pts'), findsOneWidget);
       },
       () => MockClient((request) async {
         if (request.url.path == '/v1/surveys/status') {
           return http.Response(
             jsonEncode({
-              'stats': {'completedSurveys': 1, 'totalAnswers': 10, 'surveyDays': 1},
-              'initial': {'status': 'IN_PROGRESS'},
-              'mental': {'status': 'COMPLETED', 'score': 13},
+              'stats': {'completedSurveys': 3, 'totalAnswers': 30, 'surveyDays': 2},
+              'initial': {'status': 'IN_PROGRESS', 'hasCompleted': true, 'score': 38},
+              'mental': {'status': 'COMPLETED', 'hasCompleted': true, 'score': 13},
+              'detailed': {
+                'unlocked': true,
+                'latest': {'status': 'COMPLETED', 'hasCompleted': true, 'score': 52},
+              },
               'standaloneMentalStatus': 'COMPLETED',
             }),
             200,

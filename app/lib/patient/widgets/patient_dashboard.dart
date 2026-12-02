@@ -1,4 +1,5 @@
 import 'package:atk/common/widgets/novtek_brand_widgets.dart';
+import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/pages/profile_setup_page.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
@@ -883,6 +884,186 @@ class DashboardStatTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Shared View Progress section displaying status and score for every assessment.
+class AssessmentProgressSection extends StatelessWidget {
+  const AssessmentProgressSection({
+    super.key,
+    required this.summary,
+    this.headingColor = const Color(0xFF283D3B),
+  });
+
+  final SurveyProgressSummary summary;
+  final Color headingColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final initialStatus = summary.initialInProgress
+        ? 'In Progress'
+        : (summary.initialDone ? 'Completed' : 'Not Started');
+    final initialColor = summary.initialDone
+        ? const Color(0xFF197278)
+        : (summary.initialInProgress
+              ? const Color(0xFFD97706)
+              : Colors.grey);
+
+    final mentalStatus = summary.mentalInProgress
+        ? 'In Progress'
+        : (summary.mentalDone ? 'Completed' : 'Not Started');
+    final mentalColor = summary.mentalDone
+        ? const Color(0xFF197278)
+        : (summary.mentalInProgress
+              ? const Color(0xFFD97706)
+              : Colors.grey);
+
+    final detailedStatus = summary.detailedInProgress
+        ? 'In Progress'
+        : summary.detailedDone
+        ? 'Completed'
+        : summary.detailedUnlocked
+        ? 'Unlocked'
+        : 'Locked (Score ${summary.unlockScore}+ in Initial)';
+    final detailedColor = summary.detailedDone
+        ? const Color(0xFF2E7D32)
+        : (summary.detailedInProgress
+              ? const Color(0xFFD97706)
+              : (summary.detailedUnlocked
+                    ? const Color(0xFF0284C7)
+                    : Colors.grey));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Assessment Scores',
+          style: TextStyle(
+            color: headingColor,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x08000000),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              _AssessmentProgressRow(
+                title: 'Initial Assessment',
+                status: initialStatus,
+                score: summary.initialScore != null
+                    ? '${summary.initialScore} pts'
+                    : '—',
+                color: initialColor,
+                isCompleted: summary.initialDone,
+              ),
+              const Divider(height: 24),
+              _AssessmentProgressRow(
+                title: 'Mental Assessment',
+                status: mentalStatus,
+                score: summary.mentalScore != null
+                    ? '${summary.mentalScore} pts'
+                    : '—',
+                color: mentalColor,
+                isCompleted: summary.mentalDone,
+              ),
+              const Divider(height: 24),
+              _AssessmentProgressRow(
+                title: 'Detailed Assessment',
+                status: detailedStatus,
+                score: summary.detailedScore != null
+                    ? '${summary.detailedScore} pts'
+                    : '—',
+                color: detailedColor,
+                isCompleted: summary.detailedDone,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AssessmentProgressRow extends StatelessWidget {
+  const _AssessmentProgressRow({
+    required this.title,
+    required this.status,
+    required this.score,
+    required this.color,
+    required this.isCompleted,
+  });
+
+  final String title;
+  final String status;
+  final String score;
+  final Color color;
+  final bool isCompleted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            isCompleted ? Icons.check_circle_rounded : Icons.pending_outlined,
+            color: color,
+            size: 20,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: Color(0xFF283D3B),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                status,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          score,
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+            color: score != '—' ? const Color(0xFF283D3B) : Colors.grey,
+          ),
+        ),
+      ],
     );
   }
 }

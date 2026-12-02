@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
+import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 
@@ -27,6 +28,7 @@ typedef _MentalDashboardState = ({
   int daysActive,
   bool openingAssessment,
   String? assessmentStatus,
+  SurveyProgressSummary progress,
 });
 
 class _MentalHealthPageState extends State<MentalHealthPage> {
@@ -41,6 +43,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
     daysActive: _daysActive,
     openingAssessment: _openingAssessment,
     assessmentStatus: _assessmentStatus,
+    progress: _progress,
   );
 
   void _updateState(VoidCallback update) {
@@ -59,6 +62,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   int _daysActive = 0;
   bool _openingAssessment = false;
   String? _assessmentStatus;
+  SurveyProgressSummary _progress = const SurveyProgressSummary();
 
   @override
   void initState() {
@@ -90,6 +94,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         _completedSurveys = stats?['completedSurveys'] as int? ?? 0;
         _totalAnswers = stats?['totalAnswers'] as int? ?? 0;
         _daysActive = stats?['surveyDays'] as int? ?? 0;
+        _progress = SurveyProgressSummary.fromStatusJson(status);
         if (!_openingAssessment) {
           _assessmentStatus = status['standaloneMentalStatus'] as String? ??
               (status['mental'] as Map<String, dynamic>?)?['status'] as String?;
@@ -175,11 +180,6 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   }
 
   Widget _buildDashboard(BuildContext context, _MentalDashboardState state) {
-    final status = switch (state.assessmentStatus) {
-      'IN_PROGRESS' => 'In progress',
-      'COMPLETED' => 'Completed',
-      _ => 'Not started',
-    };
     return PatientDashboard(
       tab: state.tab,
       onTabSelected: (tab) => _updateState(() => _tab = tab),
@@ -223,17 +223,28 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       progress: _dashboardList([
         Text('View Progress', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: const Icon(
-              Icons.psychology_outlined,
-              color: teal,
-            ),
-            title: const Text('Mental Assessment'),
-            subtitle: Text(status),
-            trailing: state.score == null ? null : Text('${state.score} points'),
-          ),
+        DashboardStatTile(
+          icon: Icons.assignment_turned_in,
+          label: 'Surveys Completed',
+          value: '${state.completedSurveys}',
+          color: teal,
         ),
+        const SizedBox(height: 12),
+        DashboardStatTile(
+          icon: Icons.question_answer,
+          label: 'Total Answers',
+          value: '${state.totalAnswers}',
+          color: const Color(0xFFC44536),
+        ),
+        const SizedBox(height: 12),
+        DashboardStatTile(
+          icon: Icons.calendar_today,
+          label: 'Days Active',
+          value: '${state.daysActive}',
+          color: const Color(0xFF283D3B),
+        ),
+        const SizedBox(height: 24),
+        AssessmentProgressSection(summary: state.progress),
       ]),
       account: ProfileScreen(onLogout: _logout, onProfileUpdated: _loadName),
     );

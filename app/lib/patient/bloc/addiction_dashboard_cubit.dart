@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 
 class AddictionDashboardState {
@@ -43,6 +44,19 @@ class AddictionDashboardState {
   final bool openingSurvey;
   final String? error;
   final bool signedOut;
+
+  SurveyProgressSummary get progressSummary => SurveyProgressSummary(
+    initialDone: initialDone,
+    initialInProgress: initialInProgress,
+    initialScore: initialScore,
+    mentalDone: mentalDone,
+    mentalInProgress: mentalInProgress,
+    mentalScore: mentalScore,
+    detailedDone: detailedDone,
+    detailedInProgress: detailedInProgress,
+    detailedUnlocked: detailedUnlocked,
+    detailedScore: detailedScore,
+  );
 
   AddictionDashboardState copyWith({
     int? tab,

@@ -222,6 +222,11 @@ class HomePage extends StatelessWidget {
           const SizedBox(height: 12),
           _StatCard.days(value: state.surveyDays?.toString() ?? '—'),
           const SizedBox(height: 24),
+          AssessmentProgressSection(
+            summary: state.progress,
+            headingColor: HomePage._ink,
+          ),
+          const SizedBox(height: 24),
           _AssessmentCard(
             onTap: () => _openAssessment(context),
             isCompleted: (state.completedSurveys ?? 0) > 0,

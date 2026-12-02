@@ -918,9 +918,15 @@ app.get(
     const initial = latest("INITIAL");
     const detailed = latest("DETAILED");
     const mental = rows.find((row) => mentalSurveyTypes.includes(row.type));
-    const completedInitial = rows
-      .filter((row) => row.type === "INITIAL" && row.completedAt)
-      .sort((a, b) => b.completedAt - a.completedAt)[0];
+    const completedInitial = rows.find(
+      (row) => row.type === "INITIAL" && row.completedAt,
+    );
+    const completedMental = rows.find(
+      (row) => mentalSurveyTypes.includes(row.type) && row.completedAt,
+    );
+    const completedDetailed = rows.find(
+      (row) => row.type === "DETAILED" && row.completedAt,
+    );
     const initialQuestions = initial ? await questionsForType("INITIAL") : [];
     const initialAnswers = initial
       ? restoreInitialAnswers(initial.answers)
@@ -955,7 +961,7 @@ app.get(
               initialQuestions,
               initialAnswers,
             ),
-            score: initial.score,
+            score: initial.score ?? completedInitial?.score ?? null,
             answers: initialAnswers,
           }
         : null,
@@ -963,7 +969,8 @@ app.get(
         ? {
             id: mental.id,
             status: mental.completedAt ? "COMPLETED" : "IN_PROGRESS",
-            score: mental.score ?? 0,
+            hasCompleted: Boolean(completedMental),
+            score: mental.score ?? completedMental?.score ?? 0,
             answers: mental.answers,
           }
         : null,
@@ -980,7 +987,8 @@ app.get(
           ? {
               id: detailed.id,
               status: detailed.completedAt ? "COMPLETED" : "IN_PROGRESS",
-              score: detailed.score,
+              hasCompleted: Boolean(completedDetailed),
+              score: detailed.score ?? completedDetailed?.score ?? null,
               answers: detailed.answers,
             }
           : null,

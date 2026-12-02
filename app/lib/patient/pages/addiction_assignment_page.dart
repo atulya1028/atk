@@ -220,60 +220,9 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
             color: _dark,
           ),
           const SizedBox(height: 28),
-          const Text(
-            'Assessment Scores',
-            style: TextStyle(
-              color: _dark,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x08000000),
-                  blurRadius: 10,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                _ScoreRow(
-                  title: 'Initial Assessment (Stage 2)',
-                  score: state.initialDone
-                      ? '${state.initialScore ?? 0} pts'
-                      : 'Pending',
-                  badge: state.detailedUnlocked
-                      ? 'Stage 3 Qualified'
-                      : (state.initialDone ? 'Screened' : null),
-                  color: _primary,
-                  isCompleted: state.initialDone,
-                ),
-                const Divider(height: 24),
-                _ScoreRow(
-                  title: 'Detailed Assessment (Stage 3)',
-                  score: state.detailedDone
-                      ? '${state.detailedScore ?? 0} pts'
-                      : (state.detailedUnlocked ? 'Unlocked' : 'Locked'),
-                  badge: state.detailedDone
-                      ? 'Complete'
-                      : (state.detailedUnlocked
-                            ? 'Available'
-                            : 'Needs Score 30+'),
-                  color: state.detailedUnlocked
-                      ? const Color(0xFF2E7D32)
-                      : Colors.grey,
-                  isCompleted: state.detailedDone,
-                ),
-              ],
-            ),
+          AssessmentProgressSection(
+            summary: state.progressSummary,
+            headingColor: _dark,
           ),
           const SizedBox(height: 28),
           const Text(
@@ -288,77 +237,6 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
           ..._assessmentActions(state),
         ],
       ),
-    );
-  }
-}
-
-class _ScoreRow extends StatelessWidget {
-  const _ScoreRow({
-    required this.title,
-    required this.score,
-    required this.color,
-    required this.isCompleted,
-    this.badge,
-  });
-
-  final String title;
-  final String score;
-  final Color color;
-  final bool isCompleted;
-  final String? badge;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            isCompleted ? Icons.check_circle_rounded : Icons.pending_outlined,
-            color: color,
-            size: 20,
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Color(0xFF283D3B),
-                ),
-              ),
-              if (badge != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  badge!,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        Text(
-          score,
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 16,
-            color: isCompleted ? const Color(0xFF283D3B) : Colors.grey,
-          ),
-        ),
-      ],
     );
   }
 }

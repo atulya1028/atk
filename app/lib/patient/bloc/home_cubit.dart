@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 
 class HomeState {
@@ -8,6 +9,7 @@ class HomeState {
     this.completedSurveys,
     this.totalAnswers,
     this.surveyDays,
+    this.progress = const SurveyProgressSummary(),
     this.loading = true,
     this.loggingOut = false,
     this.error,
@@ -19,6 +21,7 @@ class HomeState {
   final int? completedSurveys;
   final int? totalAnswers;
   final int? surveyDays;
+  final SurveyProgressSummary progress;
   final bool loading;
   final bool loggingOut;
   final String? error;
@@ -30,6 +33,7 @@ class HomeState {
     int? completedSurveys,
     int? totalAnswers,
     int? surveyDays,
+    SurveyProgressSummary? progress,
     bool? loading,
     bool? loggingOut,
     String? error,
@@ -41,6 +45,7 @@ class HomeState {
     completedSurveys: completedSurveys ?? this.completedSurveys,
     totalAnswers: totalAnswers ?? this.totalAnswers,
     surveyDays: surveyDays ?? this.surveyDays,
+    progress: progress ?? this.progress,
     loading: loading ?? this.loading,
     loggingOut: loggingOut ?? this.loggingOut,
     error: clearError ? null : error ?? this.error,
@@ -75,6 +80,7 @@ class HomeCubit extends Cubit<HomeState> {
           completedSurveys: stats['completedSurveys'] as int,
           totalAnswers: stats['totalAnswers'] as int,
           surveyDays: stats['surveyDays'] as int,
+          progress: SurveyProgressSummary.fromStatusJson(data),
         ),
       );
     } on ApiException catch (error) {
