@@ -14,6 +14,7 @@ import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/pages/addiction_assignment_page.dart';
 import 'package:atk/patient/pages/login_page.dart';
+import 'package:atk/patient/pages/mental_health_page.dart';
 import 'package:atk/patient/pages/survey_question_page.dart';
 import 'package:atk/patient/pages/survey_questions.dart';
 import 'package:atk/patient/services/api_client.dart';
@@ -516,6 +517,59 @@ void main() {
         if (request.url.path.endsWith('/complete')) {
           initialCompleted = true;
           return http.Response('{"score":45}', 200);
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
+
+  testWidgets('addiction and mental dashboards show only their respective assessment cards', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AppStorage.deleteAll);
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider(
+              create: (_) => AddictionDashboardCubit()..loadSurveyStatus(),
+              child: const AddictionAssignmentPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Resume Initial Assessment'), findsOneWidget);
+        expect(find.textContaining('Mental Assessment'), findsNothing);
+
+        await tester.pumpWidget(const MaterialApp(home: MentalHealthPage()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Retake Mental Assessment'), findsOneWidget);
+        expect(find.textContaining('Initial Assessment'), findsNothing);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/v1/surveys/status') {
+          return http.Response(
+            jsonEncode({
+              'stats': {'completedSurveys': 1, 'totalAnswers': 10, 'surveyDays': 1},
+              'initial': {'status': 'IN_PROGRESS'},
+              'mental': {'status': 'COMPLETED', 'score': 13},
+              'standaloneMentalStatus': 'COMPLETED',
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/user/profile') {
+          return http.Response(
+            '{"email":"patient@test.invalid","profile":{"fullName":"Atulya","postcode":"302017"}}',
+            200,
+          );
         }
         return http.Response('{}', 200);
       }),

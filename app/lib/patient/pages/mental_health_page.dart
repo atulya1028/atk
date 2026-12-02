@@ -20,15 +20,12 @@ class MentalHealthPage extends StatefulWidget {
 
 typedef _MentalDashboardState = ({
   int? score,
-  int? initialScore,
-  bool? initialHasSubstanceUse,
   String? name,
   int completedSurveys,
   int totalAnswers,
   int daysActive,
   bool openingAssessment,
   String? assessmentStatus,
-  String? initialStatus,
 });
 
 class _MentalHealthPageState extends State<MentalHealthPage> {
@@ -36,15 +33,12 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
 
   _MentalDashboardState get _currentState => (
     score: _score,
-    initialScore: _initialScore,
-    initialHasSubstanceUse: _initialHasSubstanceUse,
     name: _name,
     completedSurveys: _completedSurveys,
     totalAnswers: _totalAnswers,
     daysActive: _daysActive,
     openingAssessment: _openingAssessment,
     assessmentStatus: _assessmentStatus,
-    initialStatus: _initialStatus,
   );
 
   void _updateState(VoidCallback update) {
@@ -57,15 +51,12 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
 
   int _tab = 0;
   int? _score;
-  int? _initialScore;
-  bool? _initialHasSubstanceUse;
   String? _name = ApiClient.cachedDisplayName;
   int _completedSurveys = 0;
   int _totalAnswers = 0;
   int _daysActive = 0;
   bool _openingAssessment = false;
   String? _assessmentStatus;
-  String? _initialStatus;
 
   @override
   void initState() {
@@ -107,62 +98,9 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
             _score = null;
           }
         }
-        final initial = status['initial'] as Map<String, dynamic>?;
-        _initialStatus = initial?['status'] as String?;
-        if (initial?['hasCompleted'] == true) {
-          _initialStatus = 'COMPLETED';
-        }
-        _initialHasSubstanceUse = initial?['hasSubstanceUse'] as bool?;
-        _initialScore = initial?['score'] as int?;
       });
     } on ApiException {
       // The assessment action can still be used if status is unavailable.
-    }
-  }
-
-  Future<void> _openInitialAssessment() async {
-    if (_openingAssessment) return;
-    _updateState(() => _openingAssessment = true);
-    int? completed;
-    try {
-      final response = await ApiClient.startSurvey('INITIAL');
-      if (!mounted) return;
-      final args = SurveyArgs.fromJson(response);
-      completed = await Navigator.of(context).push<int>(
-        MaterialPageRoute(
-          builder: (_) => BlocProvider(
-            create: (_) => SurveyQuestionCubit(args),
-            child: SurveyQuestionPage(args: args),
-          ),
-        ),
-      );
-      if (!mounted || completed == null) return;
-      _updateState(() {
-        _initialStatus = 'COMPLETED';
-        _initialScore = completed;
-      });
-    } on ApiException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
-      }
-    } on FormatException {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('The assessment data is invalid.')),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not connect to the assessment.')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        _updateState(() => _openingAssessment = false);
-        await _loadAssessmentStatus();
-      }
     }
   }
 
@@ -262,65 +200,27 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         onProfileUpdated: _loadName,
         actions: [
           DashboardActionTile(
-            icon: Icons.assignment_turned_in,
+            icon: Icons.psychology_outlined,
             title: state.openingAssessment
                 ? 'Opening assessment…'
-                : switch (state.initialStatus) {
-                    'IN_PROGRESS' => 'Resume Initial Assessment',
-                    'COMPLETED' => 'Retake Initial Assessment',
-                    _ => 'Start Initial Assessment',
+                : switch (state.assessmentStatus) {
+                    'IN_PROGRESS' => 'Resume Mental Assessment',
+                    'COMPLETED' => 'Retake Mental Assessment',
+                    _ => 'Start Mental Assessment',
                   },
-            description: state.initialStatus == 'IN_PROGRESS'
+            description: state.assessmentStatus == 'IN_PROGRESS'
                 ? 'Continue where you left off.'
-                : state.initialStatus == 'COMPLETED'
-                    ? 'Completed • Score: ${state.initialScore ?? 0} pts'
-                    : 'Complete this first step in your journey.',
-            color: const Color(0xFF4F46E5),
-            onTap: state.openingAssessment ? null : _openInitialAssessment,
+                : state.assessmentStatus == 'COMPLETED'
+                    ? 'Completed • Score: ${state.score ?? 0} pts'
+                    : 'Emotional balance, anxiety, stress, and wellbeing telemetry.',
+            color: teal,
+            onTap: state.openingAssessment ? null : _openMentalAssessment,
           ),
-          const SizedBox(height: 16),
-          if (!(state.initialStatus == 'COMPLETED' &&
-              state.initialHasSubstanceUse == false &&
-              (state.initialScore ?? 0) <= 30))
-            DashboardActionTile(
-              icon: Icons.psychology_outlined,
-              title: state.openingAssessment
-                  ? 'Opening assessment…'
-                  : switch (state.assessmentStatus) {
-                      'IN_PROGRESS' => 'Resume Mental Assessment',
-                      'COMPLETED' => 'Retake Mental Assessment',
-                      _ => 'Start Mental Assessment',
-                    },
-              description: state.assessmentStatus == 'IN_PROGRESS'
-                  ? 'Continue where you left off.'
-                  : state.assessmentStatus == 'COMPLETED'
-                      ? 'Completed • Score: ${state.score ?? 0} pts'
-                      : 'Emotional balance, anxiety, stress, and wellbeing telemetry.',
-              color: teal,
-              onTap: state.openingAssessment ? null : _openMentalAssessment,
-            ),
         ],
       ),
       progress: _dashboardList([
         Text('View Progress', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: const Icon(
-              Icons.assignment_turned_in_outlined,
-              color: Color(0xFF4F46E5),
-            ),
-            title: const Text('Initial Assessment'),
-            subtitle: Text(switch (state.initialStatus) {
-              'IN_PROGRESS' => 'In progress',
-              'COMPLETED' => 'Completed',
-              _ => 'Not started',
-            }),
-            trailing:
-                state.initialScore == null ? null : Text('${state.initialScore} points'),
-          ),
-        ),
-        const SizedBox(height: 12),
         Card(
           child: ListTile(
             leading: const Icon(

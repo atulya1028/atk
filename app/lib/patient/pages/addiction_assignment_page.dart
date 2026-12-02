@@ -147,17 +147,6 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   );
 
   List<Widget> _assessmentActions(AddictionDashboardState state) {
-    final suppressMental =
-        state.initialDone &&
-        state.initialHasSubstanceUse == false &&
-        (state.initialScore ?? 0) <= 30;
-    final showMental =
-        !suppressMental &&
-        ((state.initialHasSubstanceUse ?? false) ||
-            (state.initialScore ?? 0) > 30 ||
-            state.mentalDone ||
-            state.mentalInProgress);
-
     return [
       DashboardActionTile(
         icon: Icons.assignment_turned_in,
@@ -174,25 +163,6 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
         color: _primary,
         onTap: () => _openSurvey('INITIAL'),
       ),
-      if (showMental) ...[
-        const SizedBox(height: 16),
-        DashboardActionTile(
-          icon: Icons.psychology_outlined,
-          title: state.mentalInProgress
-              ? 'Resume Mental Assessment'
-              : state.mentalDone
-              ? 'Retake Mental Assessment'
-              : 'Start Mental Assessment',
-          description: state.mentalInProgress
-              ? 'Continue where you left off.'
-              : state.mentalDone
-              ? 'Completed • Score: ${state.mentalScore ?? 0} pts'
-              : 'Complete a short mental health check-in.',
-          color: _dark,
-          onTap: () =>
-              _openSurvey(state.initialDone ? 'MENTAL' : 'MENTAL_STANDALONE'),
-        ),
-      ],
       if (state.detailedUnlocked) ...[
         const SizedBox(height: 16),
         DashboardActionTile(
@@ -285,18 +255,6 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
                       : (state.initialDone ? 'Screened' : null),
                   color: _primary,
                   isCompleted: state.initialDone,
-                ),
-                const Divider(height: 24),
-                _ScoreRow(
-                  title: 'Mental Health Evaluation',
-                  score: state.mentalDone
-                      ? '${state.mentalScore ?? 0} pts'
-                      : (state.mentalInProgress
-                            ? 'In Progress'
-                            : 'Not Started'),
-                  badge: state.mentalDone ? 'Evaluated' : null,
-                  color: _dark,
-                  isCompleted: state.mentalDone,
                 ),
                 const Divider(height: 24),
                 _ScoreRow(
