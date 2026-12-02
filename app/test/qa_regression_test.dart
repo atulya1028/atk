@@ -8,9 +8,11 @@ import 'package:atk/doctor/doctor_dashboard_page.dart';
 import 'package:atk/doctor/doctor_login_page.dart';
 import 'package:atk/doctor/doctor_service.dart';
 import 'package:atk/main.dart';
+import 'package:atk/patient/bloc/addiction_dashboard_cubit.dart';
 import 'package:atk/patient/bloc/login_cubit.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
+import 'package:atk/patient/pages/addiction_assignment_page.dart';
 import 'package:atk/patient/pages/login_page.dart';
 import 'package:atk/patient/pages/survey_question_page.dart';
 import 'package:atk/patient/pages/survey_questions.dart';
@@ -427,5 +429,96 @@ void main() {
 
     await AdminService.signOut();
     expect((await SessionRouter.resolveStartupDestination()).route, '/');
+  });
+
+  testWidgets('completing initial assessment returns directly to dashboard without auto-opening mental assessment', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AppStorage.deleteAll);
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+
+    final startedTypes = <String>[];
+    var initialCompleted = false;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider(
+              create: (_) => AddictionDashboardCubit()..loadSurveyStatus(),
+              child: const AddictionAssignmentPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Start Initial Assessment'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sample Initial Question'), findsOneWidget);
+        await tester.tap(find.text('Choice A'));
+        await tester.pumpAndSettle();
+
+        expect(startedTypes, ['INITIAL']);
+        expect(find.byType(AddictionAssignmentPage), findsOneWidget);
+        expect(find.byType(SurveyQuestionPage), findsNothing);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/v1/surveys/status') {
+          return http.Response(
+            jsonEncode({
+              'stats': {
+                'completedSurveys': initialCompleted ? 1 : 0,
+                'totalAnswers': initialCompleted ? 1 : 0,
+                'surveyDays': initialCompleted ? 1 : 0,
+              },
+              'surveys': initialCompleted
+                  ? {
+                      'INITIAL': {'status': 'COMPLETED', 'score': 45},
+                    }
+                  : {},
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/user/profile') {
+          return http.Response(
+            '{"email":"patient@test.invalid","profile":{"fullName":"Patient One","postcode":"302017"}}',
+            200,
+          );
+        }
+        if (request.url.path == '/v1/surveys/start') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          startedTypes.add(body['type'] as String);
+          return http.Response(
+            jsonEncode({
+              'id': 's-init-1',
+              'type': body['type'],
+              'answers': {},
+              'questions': [
+                {
+                  'id': 'q1',
+                  'text': 'Sample Initial Question',
+                  'kind': 'choice',
+                  'options': [
+                    {'label': 'Choice A'},
+                    {'label': 'Choice B'},
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/complete')) {
+          initialCompleted = true;
+          return http.Response('{"score":45}', 200);
+        }
+        return http.Response('{}', 200);
+      }),
+    );
   });
 }

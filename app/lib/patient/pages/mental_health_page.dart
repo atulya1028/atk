@@ -164,9 +164,6 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         await _loadAssessmentStatus();
       }
     }
-    if (completed != null && completed > 30 && mounted) {
-      await _openMentalAssessment();
-    }
   }
 
   Future<void> _openMentalAssessment() async {

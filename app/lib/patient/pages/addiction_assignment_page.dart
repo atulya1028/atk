@@ -31,10 +31,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
     if (cubit.state.openingSurvey) return;
     cubit.setOpeningSurvey(true);
     try {
-      final score = await _takeSurvey(type);
-      if (type == 'INITIAL' && score != null && score > 30 && mounted) {
-        await _takeSurvey('MENTAL');
-      }
+      await _takeSurvey(type);
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
