@@ -26,6 +26,7 @@ typedef _MentalDashboardState = ({
   int completedSurveys,
   int totalAnswers,
   int daysActive,
+  bool loadingStatus,
   bool openingAssessment,
   String? assessmentStatus,
   SurveyProgressSummary progress,
@@ -41,6 +42,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
     completedSurveys: _completedSurveys,
     totalAnswers: _totalAnswers,
     daysActive: _daysActive,
+    loadingStatus: _loadingStatus,
     openingAssessment: _openingAssessment,
     assessmentStatus: _assessmentStatus,
     progress: _progress,
@@ -60,6 +62,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   int _completedSurveys = 0;
   int _totalAnswers = 0;
   int _daysActive = 0;
+  bool _loadingStatus = true;
   bool _openingAssessment = false;
   String? _assessmentStatus;
   SurveyProgressSummary _progress = const SurveyProgressSummary();
@@ -108,10 +111,29 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       });
     } on ApiException {
       // The assessment action can still be used if status is unavailable.
+    } catch (_) {
+      // Keeps locked default if status could not be loaded.
+    } finally {
+      if (mounted && _loadingStatus) {
+        _updateState(() => _loadingStatus = false);
+      }
     }
   }
 
   Future<void> _openMentalAssessment() async {
+    if (!_progress.mentalUnlocked) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Complete the Initial Assessment with a score of ${_progress.unlockScore}+ first.',
+            ),
+          ),
+        );
+        Navigator.of(context).pushNamedAndRemoveUntil('/addiction', (_) => false);
+      }
+      return;
+    }
     if (_openingAssessment) return;
     _updateState(() => _openingAssessment = true);
     try {
@@ -201,23 +223,41 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         onOpenAccount: () => _updateState(() => _tab = 2),
         onProfileUpdated: _loadName,
         actions: [
-          DashboardActionTile(
-            icon: Icons.psychology_outlined,
-            title: state.openingAssessment
-                ? 'Opening assessment…'
-                : switch (state.assessmentStatus) {
-                    'IN_PROGRESS' => 'Resume Mental Assessment',
-                    'COMPLETED' => 'Retake Mental Assessment',
-                    _ => 'Start Mental Assessment',
-                  },
-            description: state.assessmentStatus == 'IN_PROGRESS'
-                ? 'Continue where you left off.'
-                : state.assessmentStatus == 'COMPLETED'
-                    ? 'Completed • Score: ${state.score ?? 0} pts'
-                    : 'Emotional balance, anxiety, stress, and wellbeing telemetry.',
-            color: teal,
-            onTap: state.openingAssessment ? null : _openMentalAssessment,
-          ),
+          if (state.loadingStatus)
+            const DashboardActionTile(
+              icon: Icons.hourglass_top_rounded,
+              title: 'Checking Assessment Status…',
+              description: 'Verifying your Initial Assessment progress.',
+              color: Color(0xFF64748B),
+              onTap: null,
+            )
+          else if (!state.progress.mentalUnlocked)
+            DashboardActionTile(
+              icon: Icons.lock_outline_rounded,
+              title: 'Complete Initial Assessment First',
+              description:
+                  'Score ${state.progress.unlockScore}+ in Initial Assessment to unlock Mental Assessment.',
+              color: const Color(0xFF64748B),
+              onTap: _openMentalAssessment,
+            )
+          else
+            DashboardActionTile(
+              icon: Icons.psychology_outlined,
+              title: state.openingAssessment
+                  ? 'Opening assessment…'
+                  : switch (state.assessmentStatus) {
+                      'IN_PROGRESS' => 'Resume Mental Assessment',
+                      'COMPLETED' => 'Retake Mental Assessment',
+                      _ => 'Start Mental Assessment',
+                    },
+              description: state.assessmentStatus == 'IN_PROGRESS'
+                  ? 'Continue where you left off.'
+                  : state.assessmentStatus == 'COMPLETED'
+                      ? 'Completed • Score: ${state.score ?? 0} pts'
+                      : 'Initial score ${state.progress.initialScore ?? state.progress.unlockScore} pts • Mental Assessment unlocked.',
+              color: teal,
+              onTap: state.openingAssessment ? null : _openMentalAssessment,
+            ),
         ],
       ),
       progress: _dashboardList([

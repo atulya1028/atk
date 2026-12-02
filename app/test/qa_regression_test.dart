@@ -15,6 +15,7 @@ import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/pages/addiction_assignment_page.dart';
 import 'package:atk/patient/pages/login_page.dart';
 import 'package:atk/patient/pages/mental_health_page.dart';
+import 'package:atk/patient/pages/path_selection_page.dart';
 import 'package:atk/patient/pages/survey_question_page.dart';
 import 'package:atk/patient/pages/survey_questions.dart';
 import 'package:atk/patient/services/api_client.dart';
@@ -592,6 +593,186 @@ void main() {
                 'latest': {'status': 'COMPLETED', 'hasCompleted': true, 'score': 52},
               },
               'standaloneMentalStatus': 'COMPLETED',
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/user/profile') {
+          return http.Response(
+            '{"email":"patient@test.invalid","profile":{"fullName":"Atulya","postcode":"302017"}}',
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
+
+  testWidgets('initial < 30 keeps mental locked while >= 30 unlocks and routes with separate scores', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+
+    var completedScore = 29;
+    var mentalScore = 0;
+    var initialCompleted = false;
+    var mentalCompleted = false;
+    var startedMental = false;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            routes: {
+              '/': (_) => const PathSelectionPage(),
+              '/addiction': (_) => BlocProvider(
+                create: (_) => AddictionDashboardCubit()..loadSurveyStatus(),
+                child: const AddictionAssignmentPage(),
+              ),
+              '/mental_health': (_) => const MentalHealthPage(),
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Locked • Score 30+ in Initial Assessment required'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Mental Health Evaluation'));
+        await tester.pumpAndSettle();
+        expect(find.text('Complete Initial Assessment First'), findsOneWidget);
+        expect(find.text('Start Mental Assessment'), findsNothing);
+        expect(startedMental, isFalse);
+
+        await tester.tap(find.text('Complete Initial Assessment First'));
+        await tester.pumpAndSettle();
+        expect(find.text('Start Initial Assessment'), findsOneWidget);
+
+        // First complete Initial with score 29 (< 30): stays on Addiction dashboard
+        completedScore = 29;
+        await tester.tap(find.text('Start Initial Assessment'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Low'));
+        await tester.tap(find.text('Low'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Retake Initial Assessment'), findsOneWidget);
+        expect(find.text('Start Mental Assessment'), findsNothing);
+        await tester.tap(find.text('View Progress'));
+        await tester.pumpAndSettle();
+        expect(find.text('29 pts'), findsOneWidget);
+        expect(find.text('Locked (Score 30+ in Initial)'), findsNWidgets(2));
+
+        // Now complete Initial with threshold score 30: passes directly to Mental Health
+        await tester.tap(find.text('Home'));
+        await tester.pumpAndSettle();
+        completedScore = 30;
+        await tester.tap(find.text('Retake Initial Assessment'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Low'));
+        await tester.tap(find.text('Low'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Start Mental Assessment'), findsOneWidget);
+        await tester.tap(find.text('Start Mental Assessment'));
+        await tester.pumpAndSettle();
+        expect(startedMental, isTrue);
+        await tester.ensureVisible(find.text('Calm'));
+        await tester.tap(find.text('Calm'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('30 pts'), findsOneWidget);
+        expect(find.text('14 pts'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/v1/surveys/status') {
+          final unlocked = initialCompleted && completedScore >= 30;
+          return http.Response(
+            jsonEncode({
+              'unlockScore': 30,
+              'mentalUnlocked': unlocked,
+              'stats': {
+                'completedSurveys':
+                    (initialCompleted ? 1 : 0) + (mentalCompleted ? 1 : 0),
+                'totalAnswers':
+                    (initialCompleted ? 1 : 0) + (mentalCompleted ? 1 : 0),
+                'surveyDays': initialCompleted ? 1 : 0,
+              },
+              'initial': initialCompleted
+                  ? {
+                      'status': 'COMPLETED',
+                      'hasCompleted': true,
+                      'score': completedScore,
+                    }
+                  : null,
+              'mental': mentalCompleted
+                  ? {
+                      'status': 'COMPLETED',
+                      'hasCompleted': true,
+                      'unlocked': unlocked,
+                      'score': mentalScore,
+                    }
+                  : null,
+              'standaloneMentalStatus': mentalCompleted ? 'COMPLETED' : null,
+              'detailed': {'unlocked': unlocked, 'latest': null},
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/v1/surveys/start') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final isMental =
+              body['type'] == 'MENTAL_STANDALONE' || body['type'] == 'MENTAL';
+          if (isMental) {
+            startedMental = true;
+          }
+          return http.Response(
+            jsonEncode({
+              'id': isMental ? 'sub-mental' : 'sub-init',
+              'type': body['type'],
+              'answers': {},
+              'questions': [
+                {
+                  'id': isMental ? 'm1' : 'q1',
+                  'text': isMental ? 'Mental question' : 'Check-in question',
+                  'kind': 'choice',
+                  'options': [
+                    {'label': isMental ? 'Calm' : 'Low'},
+                    {'label': isMental ? 'Anxious' : 'High'},
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/answers')) {
+          return http.Response('{}', 200);
+        }
+        if (request.url.path == '/v1/surveys/sub-init/complete') {
+          initialCompleted = true;
+          return http.Response(
+            jsonEncode({
+              'score': completedScore,
+              'unlockScore': 30,
+              'hasSubstanceUse': false,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/v1/surveys/sub-mental/complete') {
+          mentalCompleted = true;
+          mentalScore = 14;
+          return http.Response(
+            jsonEncode({
+              'score': mentalScore,
+              'unlockScore': 30,
+              'hasSubstanceUse': false,
             }),
             200,
           );

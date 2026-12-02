@@ -7,6 +7,7 @@ process.env.JWT_SECRET ??= "0123456789abcdef0123456789abcdef";
 const { restoreInitialAnswers } = await import("../survey_question_bank.js");
 const {
   calculateOptionScore,
+  hasPassedInitialThreshold,
   surveyScore,
   visibleQuestionsForAnswers,
 } = await import("../services/scoring.js");
@@ -118,4 +119,27 @@ test("persistent JWTs without exp and ignoreExpiration verification do not time 
   assert.equal(decodedNoExp.exp, undefined);
   assert.equal(decodedNoExp.sub, "user-1");
   assert.equal(decodedPastExp.sub, "user-1");
+});
+
+test("hasPassedInitialThreshold unlocks mental/detailed iff INITIAL is completed with score >= 30", () => {
+  const now = new Date();
+  assert.equal(hasPassedInitialThreshold(null, 30), false);
+  assert.equal(hasPassedInitialThreshold({ completedAt: null, score: 45 }, 30), false);
+  assert.equal(hasPassedInitialThreshold({ completedAt: now, score: 0 }, 30), false);
+  assert.equal(hasPassedInitialThreshold({ completedAt: now, score: 29 }, 30), false);
+  assert.equal(hasPassedInitialThreshold({ completedAt: now, score: 30 }, 30), true);
+  assert.equal(hasPassedInitialThreshold({ completedAt: now, score: 48 }, 30), true);
+
+  const initScore = surveyScore(
+    "INITIAL",
+    { q1: 1 },
+    [{ id: "q1", kind: "choice", options: [{ label: "No", score: 0 }, { label: "Yes", score: 12 }] }],
+  );
+  const mentalScore = surveyScore(
+    "MENTAL_STANDALONE",
+    { m1: 1 },
+    [{ id: "m1", kind: "choice", options: [{ label: "Calm", score: 0 }, { label: "Anxious", score: 9 }] }],
+  );
+  assert.equal(initScore, 12);
+  assert.equal(mentalScore, 9);
 });

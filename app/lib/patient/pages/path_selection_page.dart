@@ -1,13 +1,56 @@
+import 'dart:async';
+
+import 'package:atk/patient/models/survey_progress.dart';
+import 'package:atk/patient/services/api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 
-class PathSelectionPage extends StatelessWidget {
+class PathSelectionPage extends StatefulWidget {
   const PathSelectionPage({super.key});
 
+  @override
+  State<PathSelectionPage> createState() => _PathSelectionPageState();
+}
+
+class _PathSelectionPageState extends State<PathSelectionPage> {
   static const _slate = Color(0xFF0F172A);
+
+  final _updates = StreamController<SurveyProgressSummary>.broadcast();
+  SurveyProgressSummary _progress = const SurveyProgressSummary();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProgress();
+  }
+
+  Future<void> _loadProgress() async {
+    try {
+      final status = await ApiClient.surveyStatus();
+      if (!mounted) return;
+      _progress = SurveyProgressSummary.fromStatusJson(status);
+      _updates.add(_progress);
+    } on ApiException {
+      // Keeps locked default until Initial status is confirmed.
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _updates.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<SurveyProgressSummary>(
+      stream: _updates.stream,
+      initialData: _progress,
+      builder: (context, snapshot) => _buildPage(context, snapshot.requireData),
+    );
+  }
+
+  Widget _buildPage(BuildContext context, SurveyProgressSummary progress) {
     return Scaffold(
       backgroundColor: _slate,
       body: Container(
@@ -23,6 +66,24 @@ class PathSelectionPage extends StatelessWidget {
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 760;
               final horizontalPadding = wide ? 32.0 : 24.0;
+              final mentalLocked = !progress.mentalUnlocked;
+              final addictionCard = _PathCard.addiction(
+                onTap: () => Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/addiction',
+                  (_) => false,
+                ),
+              );
+              final mentalCard = _PathCard.mentalHealth(
+                lockedHint: mentalLocked
+                    ? 'Locked • Score ${progress.unlockScore}+ in Initial Assessment required'
+                    : null,
+                onTap: () => Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/mental_health',
+                  (_) => false,
+                ),
+              );
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   horizontalPadding,
@@ -66,41 +127,23 @@ class PathSelectionPage extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: wide ? 32 : 24),
-                        Builder(
-                          builder: (context) {
-                            final addictionCard = _PathCard.addiction(
-                              onTap: () => Navigator.pushNamedAndRemoveUntil(
-                                context,
-                                '/addiction',
-                                (_) => false,
-                              ),
-                            );
-                            final mentalCard = _PathCard.mentalHealth(
-                              onTap: () => Navigator.pushNamedAndRemoveUntil(
-                                context,
-                                '/mental_health',
-                                (_) => false,
-                              ),
-                            );
-                            if (wide) {
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: addictionCard),
-                                  const SizedBox(width: 18),
-                                  Expanded(child: mentalCard),
-                                ],
-                              );
-                            }
-                            return Column(
-                              children: [
-                                addictionCard,
-                                const SizedBox(height: 14),
-                                mentalCard,
-                              ],
-                            );
-                          },
-                        ),
+                        if (wide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: addictionCard),
+                              const SizedBox(width: 18),
+                              Expanded(child: mentalCard),
+                            ],
+                          )
+                        else
+                          Column(
+                            children: [
+                              addictionCard,
+                              const SizedBox(height: 14),
+                              mentalCard,
+                            ],
+                          ),
                         const SizedBox(height: 28),
                         const Center(
                           child: Text(
@@ -132,6 +175,7 @@ class _PathCard extends StatelessWidget {
     required this.icon,
     required this.accentColor,
     required this.onTap,
+    this.lockedHint,
   });
 
   const _PathCard.addiction({required VoidCallback onTap})
@@ -143,13 +187,14 @@ class _PathCard extends StatelessWidget {
           onTap: onTap,
         );
 
-  const _PathCard.mentalHealth({required VoidCallback onTap})
+  const _PathCard.mentalHealth({required VoidCallback onTap, String? lockedHint})
       : this(
           title: 'Mental Health Evaluation',
           description: 'Emotional balance, anxiety, stress, and wellbeing telemetry',
           icon: Icons.psychology_rounded,
           accentColor: const Color(0xFF06B6D4),
           onTap: onTap,
+          lockedHint: lockedHint,
         );
 
   final String title;
@@ -157,9 +202,11 @@ class _PathCard extends StatelessWidget {
   final IconData icon;
   final Color accentColor;
   final VoidCallback onTap;
+  final String? lockedHint;
 
   @override
   Widget build(BuildContext context) {
+    final isLocked = lockedHint != null;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
@@ -182,21 +229,26 @@ class _PathCard extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [accentColor, accentColor.withValues(alpha: 0.8)],
+                    colors: [
+                      isLocked ? const Color(0xFF64748B) : accentColor,
+                      (isLocked ? const Color(0xFF64748B) : accentColor)
+                          .withValues(alpha: 0.8),
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: accentColor.withValues(alpha: 0.3),
+                      color: (isLocked ? const Color(0xFF64748B) : accentColor)
+                          .withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
                   ],
                 ),
                 child: Icon(
-                  icon,
+                  isLocked ? Icons.lock_outline_rounded : icon,
                   color: Colors.white,
                   size: 30,
                 ),
@@ -227,13 +279,27 @@ class _PathCard extends StatelessWidget {
                         height: 1.4,
                       ),
                     ),
+                    if (lockedHint != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        lockedHint!,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: Color(0xFF94A3B8),
+              Icon(
+                isLocked
+                    ? Icons.lock_outline_rounded
+                    : Icons.arrow_forward_ios_rounded,
+                size: 16,
+                color: isLocked ? const Color(0xFFB45309) : const Color(0xFF94A3B8),
               ),
             ],
           ),

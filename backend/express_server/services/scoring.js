@@ -318,3 +318,14 @@ export const surveyScore = (type, answers, questions) => {
   }
   return total;
 };
+
+/**
+ * Returns true when a completed Initial assessment meets or exceeds the
+ * threshold required to unlock Mental and Detailed assessments.
+ */
+export const hasPassedInitialThreshold = (completedInitial, unlockScore = 30) =>
+  Boolean(
+    completedInitial &&
+      completedInitial.completedAt != null &&
+      (completedInitial.score ?? 0) >= unlockScore,
+  );

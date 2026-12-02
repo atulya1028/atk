@@ -912,12 +912,18 @@ class AssessmentProgressSection extends StatelessWidget {
 
     final mentalStatus = summary.mentalInProgress
         ? 'In Progress'
-        : (summary.mentalDone ? 'Completed' : 'Not Started');
+        : summary.mentalDone
+        ? 'Completed'
+        : summary.mentalUnlocked
+        ? 'Unlocked'
+        : 'Locked (Score ${summary.unlockScore}+ in Initial)';
     final mentalColor = summary.mentalDone
         ? const Color(0xFF197278)
         : (summary.mentalInProgress
               ? const Color(0xFFD97706)
-              : Colors.grey);
+              : (summary.mentalUnlocked
+                    ? const Color(0xFF0284C7)
+                    : Colors.grey));
 
     final detailedStatus = summary.detailedInProgress
         ? 'In Progress'
@@ -1025,7 +1031,11 @@ class _AssessmentProgressRow extends StatelessWidget {
             shape: BoxShape.circle,
           ),
           child: Icon(
-            isCompleted ? Icons.check_circle_rounded : Icons.pending_outlined,
+            isCompleted
+                ? Icons.check_circle_rounded
+                : (status.startsWith('Locked')
+                      ? Icons.lock_outline_rounded
+                      : Icons.pending_outlined),
             color: color,
             size: 20,
           ),

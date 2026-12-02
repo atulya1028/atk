@@ -15,11 +15,13 @@ class AddictionDashboardState {
     this.initialScore,
     this.mentalDone = false,
     this.mentalInProgress = false,
+    this.mentalUnlocked = false,
     this.mentalScore,
     this.detailedDone = false,
     this.detailedInProgress = false,
     this.detailedUnlocked = false,
     this.detailedScore,
+    this.unlockScore = 30,
     this.openingSurvey = false,
     this.error,
     this.signedOut = false,
@@ -36,11 +38,13 @@ class AddictionDashboardState {
   final int? initialScore;
   final bool mentalDone;
   final bool mentalInProgress;
+  final bool mentalUnlocked;
   final int? mentalScore;
   final bool detailedDone;
   final bool detailedInProgress;
   final bool detailedUnlocked;
   final int? detailedScore;
+  final int unlockScore;
   final bool openingSurvey;
   final String? error;
   final bool signedOut;
@@ -51,11 +55,13 @@ class AddictionDashboardState {
     initialScore: initialScore,
     mentalDone: mentalDone,
     mentalInProgress: mentalInProgress,
+    mentalUnlocked: mentalUnlocked,
     mentalScore: mentalScore,
     detailedDone: detailedDone,
     detailedInProgress: detailedInProgress,
     detailedUnlocked: detailedUnlocked,
     detailedScore: detailedScore,
+    unlockScore: unlockScore,
   );
 
   AddictionDashboardState copyWith({
@@ -70,11 +76,13 @@ class AddictionDashboardState {
     int? initialScore,
     bool? mentalDone,
     bool? mentalInProgress,
+    bool? mentalUnlocked,
     int? mentalScore,
     bool? detailedDone,
     bool? detailedInProgress,
     bool? detailedUnlocked,
     int? detailedScore,
+    int? unlockScore,
     bool? openingSurvey,
     String? error,
     bool clearError = false,
@@ -92,11 +100,13 @@ class AddictionDashboardState {
     initialScore: initialScore ?? this.initialScore,
     mentalDone: mentalDone ?? this.mentalDone,
     mentalInProgress: mentalInProgress ?? this.mentalInProgress,
+    mentalUnlocked: mentalUnlocked ?? this.mentalUnlocked,
     mentalScore: mentalScore ?? this.mentalScore,
     detailedDone: detailedDone ?? this.detailedDone,
     detailedInProgress: detailedInProgress ?? this.detailedInProgress,
     detailedUnlocked: detailedUnlocked ?? this.detailedUnlocked,
     detailedScore: detailedScore ?? this.detailedScore,
+    unlockScore: unlockScore ?? this.unlockScore,
     openingSurvey: openingSurvey ?? this.openingSurvey,
     error: clearError ? null : error ?? this.error,
     signedOut: signedOut ?? this.signedOut,
@@ -139,32 +149,30 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
       final account = await accountFuture;
       if (isClosed) return;
       final initial = data['initial'] as Map<String, dynamic>?;
-      final mental = data['mental'] as Map<String, dynamic>?;
-      final detailed = data['detailed'] as Map<String, dynamic>?;
-      final detailedLatest = detailed?['latest'] as Map<String, dynamic>?;
-      final stats = data['stats'] as Map<String, dynamic>;
+      final summary = SurveyProgressSummary.fromStatusJson(data);
+      final stats = data['stats'] as Map<String, dynamic>?;
       final profile = account['profile'] as Map<String, dynamic>?;
       final resolvedName =
           (profile?['fullName'] ?? account['email']) as String?;
       emit(
         state.copyWith(
           name: resolvedName,
-          initialDone:
-              initial?['hasCompleted'] == true ||
-              initial?['status'] == 'COMPLETED',
-          initialInProgress: initial?['status'] == 'IN_PROGRESS',
+          initialDone: summary.initialDone,
+          initialInProgress: summary.initialInProgress,
           initialHasSubstanceUse: initial?['hasSubstanceUse'] as bool?,
-          initialScore: initial?['score'] as int?,
-          mentalDone: mental?['status'] == 'COMPLETED',
-          mentalInProgress: mental?['status'] == 'IN_PROGRESS',
-          mentalScore: mental?['score'] as int?,
-          detailedDone: detailedLatest?['status'] == 'COMPLETED',
-          detailedInProgress: detailedLatest?['status'] == 'IN_PROGRESS',
-          detailedScore: detailedLatest?['score'] as int?,
-          detailedUnlocked: detailed?['unlocked'] as bool? ?? false,
-          completedSurveys: stats['completedSurveys'] as int,
-          totalAnswers: stats['totalAnswers'] as int,
-          surveyDays: stats['surveyDays'] as int,
+          initialScore: summary.initialScore,
+          mentalDone: summary.mentalDone,
+          mentalInProgress: summary.mentalInProgress,
+          mentalUnlocked: summary.mentalUnlocked,
+          mentalScore: summary.mentalScore,
+          detailedDone: summary.detailedDone,
+          detailedInProgress: summary.detailedInProgress,
+          detailedScore: summary.detailedScore,
+          detailedUnlocked: summary.detailedUnlocked,
+          unlockScore: summary.unlockScore,
+          completedSurveys: stats?['completedSurveys'] as int? ?? 0,
+          totalAnswers: stats?['totalAnswers'] as int? ?? 0,
+          surveyDays: stats?['surveyDays'] as int? ?? 0,
         ),
       );
     } on ApiException catch (error) {

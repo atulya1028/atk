@@ -29,9 +29,34 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   Future<void> _openSurvey(String type) async {
     final cubit = context.read<AddictionDashboardCubit>();
     if (cubit.state.openingSurvey) return;
+    final hadCompletedMental = cubit.state.mentalDone;
+    var statusRefreshed = false;
     cubit.setOpeningSurvey(true);
     try {
-      await _takeSurvey(type);
+      final score = await _takeSurvey(type);
+      if (!cubit.isClosed) {
+        await cubit.loadSurveyStatus();
+        statusRefreshed = true;
+      }
+      if (!mounted || type != 'INITIAL' || score == null) return;
+      final unlockScore = cubit.state.unlockScore;
+      if (score >= unlockScore && !hadCompletedMental) {
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/mental_health',
+          (_) => false,
+        );
+        return;
+      }
+      if (score < unlockScore) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Initial score: $score pts. Score $unlockScore+ to unlock Mental & Detailed assessments.',
+            ),
+          ),
+        );
+      }
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -55,9 +80,11 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
       }
     } finally {
       if (!cubit.isClosed) {
-        try {
-          await cubit.loadSurveyStatus();
-        } catch (_) {}
+        if (!statusRefreshed) {
+          try {
+            await cubit.loadSurveyStatus();
+          } catch (_) {}
+        }
         if (!cubit.isClosed) cubit.setOpeningSurvey(false);
       }
     }

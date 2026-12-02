@@ -25,6 +25,7 @@ import {
   verifyPassword,
 } from "./middleware/auth.js";
 import {
+  hasPassedInitialThreshold,
   hasSubstanceUseAnswer,
   isAnswerValid,
   mentalSurveyTypes,
@@ -949,8 +950,13 @@ app.get(
       }
     }
     const unlockScore = settings.threshold;
+    const thresholdUnlocked = hasPassedInitialThreshold(
+      completedInitial,
+      unlockScore,
+    );
     res.json({
       unlockScore,
+      mentalUnlocked: thresholdUnlocked,
       stats: { completedSurveys, totalAnswers, surveyDays: surveyDays.size },
       initial: initial
         ? {
@@ -968,9 +974,10 @@ app.get(
       mental: mental
         ? {
             id: mental.id,
+            unlocked: thresholdUnlocked,
             status: mental.completedAt ? "COMPLETED" : "IN_PROGRESS",
             hasCompleted: Boolean(completedMental),
-            score: mental.score ?? completedMental?.score ?? 0,
+            score: mental.score ?? completedMental?.score ?? null,
             answers: mental.answers,
           }
         : null,
@@ -980,9 +987,7 @@ app.get(
           : "IN_PROGRESS"
         : null,
       detailed: {
-        unlocked: Boolean(
-          completedInitial && (completedInitial.score ?? 0) >= unlockScore,
-        ),
+        unlocked: thresholdUnlocked,
         latest: detailed
           ? {
               id: detailed.id,
@@ -1006,7 +1011,10 @@ app.post(
       return res.status(400).json({ error: "Choose a valid survey." });
     const settings = await getSurveySettings();
     const unlockScore = settings.threshold;
-    if (parsed.data.type === "DETAILED") {
+    const requiresInitialThreshold =
+      parsed.data.type === "DETAILED" ||
+      mentalSurveyTypes.includes(parsed.data.type);
+    if (requiresInitialThreshold) {
       const initial = await prisma.surveySubmission.findFirst({
         where: {
           userId: req.user.sub,
@@ -1015,13 +1023,11 @@ app.post(
         },
         orderBy: { completedAt: "desc" },
       });
-      if (!initial || (initial.score ?? 0) < unlockScore)
-        return res
-          .status(403)
-          .json({
-            error:
-              `Complete the initial assessment with a score of ${unlockScore} or more to unlock this survey.`,
-          });
+      if (!hasPassedInitialThreshold(initial, unlockScore)) {
+        return res.status(403).json({
+          error: `Complete the initial assessment with a score of ${unlockScore} or more to unlock this assessment.`,
+        });
+      }
     }
 
     const questions = await questionsForType(parsed.data.type);
