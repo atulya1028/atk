@@ -20,16 +20,22 @@ typedef _ProfileFormState = ({
   bool isSaving,
   String? loadError,
   bool isUnauthorized,
+  String? selectedAgeGroup,
+  String? selectedGender,
+  String? selectedMaritalStatus,
 });
 
 class _ProfileSetupPageState extends State<ProfileSetupPage> {
-  final _updates = StreamController<_ProfileFormState>();
+  final _updates = StreamController<_ProfileFormState>.broadcast();
 
   _ProfileFormState get _currentState => (
     isLoading: _isLoading,
     isSaving: _isSaving,
     loadError: _loadError,
     isUnauthorized: _isUnauthorized,
+    selectedAgeGroup: _selectedAgeGroup,
+    selectedGender: _selectedGender,
+    selectedMaritalStatus: _selectedMaritalStatus,
   );
 
   void _updateState(VoidCallback update) {
@@ -256,11 +262,14 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
                           isExpanded: true,
-                          initialValue: _selectedAgeGroup,
+                          initialValue: state.selectedAgeGroup,
                           decoration: const InputDecoration(
                             labelText: 'Age Group',
                           ),
-                          items: _withSavedOption(_ageGroups, _selectedAgeGroup)
+                          items: _withSavedOption(
+                                _ageGroups,
+                                state.selectedAgeGroup,
+                              )
                               .map(
                                 (group) => DropdownMenuItem(
                                   value: group,
@@ -270,7 +279,8 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                               .toList(),
                           onChanged: state.isSaving
                               ? null
-                              : (v) => setState(() => _selectedAgeGroup = v),
+                              : (v) =>
+                                  _updateState(() => _selectedAgeGroup = v),
                           validator: (v) =>
                               v == null ? 'Age selection is mandatory' : null,
                         ),
@@ -327,11 +337,11 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
                           isExpanded: true,
-                          initialValue: _selectedGender,
+                          initialValue: state.selectedGender,
                           decoration: const InputDecoration(
                             labelText: 'Gender (Mandatory)',
                           ),
-                          items: _withSavedOption(_genders, _selectedGender)
+                          items: _withSavedOption(_genders, state.selectedGender)
                               .map(
                                 (g) =>
                                     DropdownMenuItem(value: g, child: Text(g)),
@@ -339,7 +349,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                               .toList(),
                           onChanged: state.isSaving
                               ? null
-                              : (v) => setState(() => _selectedGender = v),
+                              : (v) => _updateState(() => _selectedGender = v),
                           validator: (v) =>
                               v == null ? 'Gender is mandatory' : null,
                         ),
@@ -359,14 +369,14 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
                           isExpanded: true,
-                          initialValue: _selectedMaritalStatus,
+                          initialValue: state.selectedMaritalStatus,
                           decoration: const InputDecoration(
                             labelText: 'Marital Status (Mandatory)',
                           ),
                           items:
                               _withSavedOption(
                                     _maritalOptions,
-                                    _selectedMaritalStatus,
+                                    state.selectedMaritalStatus,
                                   )
                                   .map(
                                     (g) => DropdownMenuItem(
@@ -377,8 +387,9 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                                   .toList(),
                           onChanged: state.isSaving
                               ? null
-                              : (v) =>
-                                    setState(() => _selectedMaritalStatus = v),
+                              : (v) => _updateState(
+                                    () => _selectedMaritalStatus = v,
+                                  ),
                           validator: (v) =>
                               v == null ? 'Marital status is mandatory' : null,
                         ),

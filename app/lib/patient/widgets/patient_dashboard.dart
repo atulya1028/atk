@@ -21,25 +21,6 @@ class PatientProfileMenu extends StatelessWidget {
   final VoidCallback? onOpenAccount;
   final VoidCallback? onProfileUpdated;
 
-  static bool _openingProfile = false;
-
-  Future<void> _openEditProfile(BuildContext context) async {
-    if (_openingProfile) return;
-    _openingProfile = true;
-    try {
-      final saved = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => const ProfileSetupPage(isEditing: true),
-        ),
-      );
-      if (saved == true) {
-        onProfileUpdated?.call();
-      }
-    } finally {
-      _openingProfile = false;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final initial = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'P';
@@ -48,38 +29,11 @@ class PatientProfileMenu extends StatelessWidget {
       offset: const Offset(0, 48),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (value) {
-        switch (value) {
-          case 'profile':
-            _openEditProfile(context);
-          case 'account':
-            onOpenAccount?.call();
-          case 'logout':
-            onLogout();
+        if (value == 'logout') {
+          onLogout();
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem<String>(
-          value: 'profile',
-          child: Row(
-            children: [
-              Icon(Icons.person_outline_rounded, size: 19, color: color),
-              const SizedBox(width: 10),
-              const Text('Edit Profile'),
-            ],
-          ),
-        ),
-        if (onOpenAccount != null)
-          PopupMenuItem<String>(
-            value: 'account',
-            child: Row(
-              children: [
-                Icon(Icons.account_circle_outlined, size: 19, color: color),
-                const SizedBox(width: 10),
-                const Text('Account'),
-              ],
-            ),
-          ),
-        const PopupMenuDivider(),
         const PopupMenuItem<String>(
           value: 'logout',
           child: Row(

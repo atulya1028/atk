@@ -6,6 +6,8 @@ import 'package:atk/patient/services/api_client.dart';
 class LoginState {
   const LoginState({
     this.isRegisterMode = false,
+    this.obscurePassword = true,
+    this.obscureConfirmPassword = true,
     this.otpSent = false,
     this.loading = false,
     this.error,
@@ -14,6 +16,8 @@ class LoginState {
   });
 
   final bool isRegisterMode;
+  final bool obscurePassword;
+  final bool obscureConfirmPassword;
   final bool otpSent;
   final bool loading;
   final String? error;
@@ -22,6 +26,8 @@ class LoginState {
 
   LoginState copyWith({
     bool? isRegisterMode,
+    bool? obscurePassword,
+    bool? obscureConfirmPassword,
     bool? otpSent,
     bool? loading,
     String? error,
@@ -31,6 +37,9 @@ class LoginState {
     bool clearProfileComplete = false,
   }) => LoginState(
     isRegisterMode: isRegisterMode ?? this.isRegisterMode,
+    obscurePassword: obscurePassword ?? this.obscurePassword,
+    obscureConfirmPassword:
+        obscureConfirmPassword ?? this.obscureConfirmPassword,
     otpSent: otpSent ?? this.otpSent,
     loading: loading ?? this.loading,
     error: clearError ? null : error ?? this.error,
@@ -50,11 +59,20 @@ class LoginCubit extends Cubit<LoginState> {
 
   void showError(String message) => emit(state.copyWith(error: message));
 
+  void togglePasswordVisibility() =>
+      emit(state.copyWith(obscurePassword: !state.obscurePassword));
+
+  void toggleConfirmPasswordVisibility() => emit(
+    state.copyWith(obscureConfirmPassword: !state.obscureConfirmPassword),
+  );
+
   void toggleAuthMode() {
     _timer?.cancel();
     emit(
       state.copyWith(
         isRegisterMode: !state.isRegisterMode,
+        obscurePassword: true,
+        obscureConfirmPassword: true,
         otpSent: false,
         seconds: 0,
         clearError: true,

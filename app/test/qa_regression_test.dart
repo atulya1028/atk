@@ -547,6 +547,14 @@ void main() {
         expect(find.text('Resume Initial Assessment'), findsOneWidget);
         expect(find.textContaining('Mental Assessment'), findsNothing);
 
+        await tester.tap(find.byTooltip('Profile menu'));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(PopupMenuItem<String>, 'Log out'), findsOneWidget);
+        expect(find.widgetWithText(PopupMenuItem<String>, 'Edit Profile'), findsNothing);
+        expect(find.widgetWithText(PopupMenuItem<String>, 'Account'), findsNothing);
+        await tester.tapAt(Offset.zero);
+        await tester.pumpAndSettle();
+
         await tester.pumpWidget(const MaterialApp(home: MentalHealthPage()));
         await tester.pumpAndSettle();
 

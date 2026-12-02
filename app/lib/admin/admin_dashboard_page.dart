@@ -35,10 +35,22 @@ typedef _AdminDashboardState = ({
   int doctorCount,
   int patientCount,
   int logCount,
+  int currentTab,
+  bool isDrawerCollapsed,
+  String currentCategory,
+  String analyticsCategory,
+  String surveyEditorCategory,
+  String submissionSearch,
+  String submissionStageFilter,
+  String doctorSearch,
+  String patientSearch,
+  String? selectedSectionKey,
+  String questionSearch,
+  int busyCount,
 });
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
-  final _updates = StreamController<_AdminDashboardState>();
+  final _updates = StreamController<_AdminDashboardState>.broadcast();
   int _loadRequest = 0;
   int _analyticsRequest = 0;
   int _surveyEditorRequest = 0;
@@ -57,12 +69,26 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     doctorCount: _doctors.length,
     patientCount: _patients.length,
     logCount: _logs.length,
+    currentTab: _currentTab,
+    isDrawerCollapsed: _isDrawerCollapsed,
+    currentCategory: _currentCategory,
+    analyticsCategory: _analyticsCategory,
+    surveyEditorCategory: _surveyEditorCategory,
+    submissionSearch: _submissionSearch,
+    submissionStageFilter: _submissionStageFilter,
+    doctorSearch: _doctorSearch,
+    patientSearch: _patientSearch,
+    selectedSectionKey: _selectedSectionKey,
+    questionSearch: _questionSearch,
+    busyCount: _busyActionIds.length,
   );
 
   void _updateState(VoidCallback update) {
     if (!mounted) return;
     update();
-    _updates.add(_currentState);
+    if (!_updates.isClosed) {
+      _updates.add(_currentState);
+    }
   }
 
   // Navigation: 0: Dashboard, 1: Submissions, 2: Doctors, 3: Participants, 4: Analytics, 5: Survey Editor, 6: Audit Logs
@@ -1091,7 +1117,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
             onPressed: isDrawer
                 ? () => Navigator.of(context).pop()
-                : () => setState(() => _isDrawerCollapsed = !_isDrawerCollapsed),
+                : () => _updateState(
+                      () => _isDrawerCollapsed = !_isDrawerCollapsed,
+                    ),
             tooltip: isDrawer
                 ? 'Close menu'
                 : (collapsed ? 'Expand sidebar' : 'Collapse sidebar'),
@@ -1108,7 +1136,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 0,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => setState(() => _currentTab = 0),
+        onSelect: () => _updateState(() => _currentTab = 0),
       ),
       _buildSidebarNavTile(
         label: 'Submissions (${state.submissionCount})',
@@ -1116,7 +1144,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 1,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => setState(() => _currentTab = 1),
+        onSelect: () => _updateState(() => _currentTab = 1),
       ),
       _buildSidebarNavTile(
         label: 'Doctors (${state.doctorCount})',
@@ -1124,7 +1152,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 2,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => setState(() => _currentTab = 2),
+        onSelect: () => _updateState(() => _currentTab = 2),
       ),
 
       SizedBox(height: isShort ? 8 : 14),
@@ -1135,7 +1163,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 3,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => setState(() => _currentTab = 3),
+        onSelect: () => _updateState(() => _currentTab = 3),
       ),
       _buildSidebarNavTile(
         label: 'Analytics & Trends',
@@ -1143,7 +1171,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 4,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => setState(() => _currentTab = 4),
+        onSelect: () => _updateState(() => _currentTab = 4),
       ),
 
       SizedBox(height: isShort ? 8 : 14),
@@ -1154,7 +1182,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 5,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => setState(() => _currentTab = 5),
+        onSelect: () => _updateState(() => _currentTab = 5),
       ),
       _buildSidebarNavTile(
         label: 'Audit Logs (${state.logCount})',
@@ -1162,7 +1190,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 6,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => setState(() => _currentTab = 6),
+        onSelect: () => _updateState(() => _currentTab = 6),
       ),
 
       SizedBox(height: isShort ? 8 : 14),
@@ -1558,7 +1586,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               icon: Icons.warning_amber_rounded,
               color: _rose600,
               bgColor: _rose50,
-              onTap: () => setState(() => _currentTab = 1),
+              onTap: () => _updateState(() => _currentTab = 1),
             ),
             _buildActionNavCard(
               title: 'CLINICIAN COVERAGE',
@@ -1566,7 +1594,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               icon: Icons.health_and_safety_outlined,
               color: _indigo600,
               bgColor: _indigo50,
-              onTap: () => setState(() => _currentTab = 2),
+              onTap: () => _updateState(() => _currentTab = 2),
             ),
             _buildActionNavCard(
               title: 'FUNNEL & HOTSPOTS',
@@ -1574,7 +1602,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               icon: Icons.insights_rounded,
               color: _emerald600,
               bgColor: _emerald50,
-              onTap: () => setState(() => _currentTab = 4),
+              onTap: () => _updateState(() => _currentTab = 4),
             ),
           ],
         ),
@@ -1605,7 +1633,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 children: [
                   const Text('RECENT SUBMISSIONS & ASSESSMENTS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _adminPrimary)),
                   TextButton(
-                    onPressed: () => setState(() => _currentTab = 1),
+                    onPressed: () => _updateState(() => _currentTab = 1),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1700,7 +1728,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final active = _currentCategory == cat;
     return InkWell(
       onTap: () {
-        setState(() => _currentCategory = cat);
+        _updateState(() => _currentCategory = cat);
         _loadAllData();
       },
       borderRadius: BorderRadius.circular(20),
@@ -1905,7 +1933,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              onChanged: (v) => setState(() => _submissionSearch = v),
+              onChanged: (v) => _updateState(() => _submissionSearch = v),
             ),
             DropdownButtonFormField<String>(
               initialValue: _submissionStageFilter,
@@ -1920,7 +1948,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 DropdownMenuItem(value: 'DETAILED', child: Text('Stage 3: Detailed Assessment', overflow: TextOverflow.ellipsis)),
                 DropdownMenuItem(value: 'MENTAL_STANDALONE', child: Text('Mental Health Module', overflow: TextOverflow.ellipsis)),
               ],
-              onChanged: (v) => setState(() => _submissionStageFilter = v ?? 'all'),
+              onChanged: (v) =>
+                  _updateState(() => _submissionStageFilter = v ?? 'all'),
             ),
           ],
         ),
@@ -2004,7 +2033,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                     ),
                                   );
                                   if (ok == true) {
-                                    setState(() => _busyActionIds.add('sub:$id'));
+                                    _updateState(() => _busyActionIds.add('sub:$id'));
                                     try {
                                       await AdminService.deleteSubmission(id);
                                       if (mounted) {
@@ -2020,7 +2049,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                         );
                                       }
                                     } finally {
-                                      if (mounted) setState(() => _busyActionIds.remove('sub:$id'));
+                                      if (mounted) _updateState(() => _busyActionIds.remove('sub:$id'));
                                     }
                                   }
                                 },
@@ -2298,7 +2327,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
-          onChanged: (v) => setState(() => _doctorSearch = v),
+          onChanged: (v) => _updateState(() => _doctorSearch = v),
         ),
         const SizedBox(height: 14),
 
@@ -2543,7 +2572,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   ),
                                 );
                                 if (confirmed == true) {
-                                  setState(() => _busyActionIds.add('doc:$id'));
+                                  _updateState(() => _busyActionIds.add('doc:$id'));
                                   try {
                                     await AdminService.deleteDoctor(id);
                                     if (mounted) {
@@ -2559,7 +2588,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                       );
                                     }
                                   } finally {
-                                    if (mounted) setState(() => _busyActionIds.remove('doc:$id'));
+                                    if (mounted) _updateState(() => _busyActionIds.remove('doc:$id'));
                                   }
                                 }
                               }
@@ -3113,7 +3142,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
-          onChanged: (v) => setState(() => _patientSearch = v),
+          onChanged: (v) => _updateState(() => _patientSearch = v),
         ),
         const SizedBox(height: 14),
 
@@ -3218,7 +3247,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                 ),
                               );
                               if (ok == true) {
-                                setState(() => _busyActionIds.add('reset:$id'));
+                                _updateState(() => _busyActionIds.add('reset:$id'));
                                 try {
                                   await AdminService.resetPatientSurvey(id);
                                   if (mounted) {
@@ -3234,7 +3263,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                     );
                                   }
                                 } finally {
-                                  if (mounted) setState(() => _busyActionIds.remove('reset:$id'));
+                                  if (mounted) _updateState(() => _busyActionIds.remove('reset:$id'));
                                 }
                               }
                             },
@@ -3507,7 +3536,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final active = _analyticsCategory == cat;
     return InkWell(
       onTap: () {
-        setState(() => _analyticsCategory = cat);
+        _updateState(() => _analyticsCategory = cat);
         _loadAnalytics();
       },
       borderRadius: BorderRadius.circular(6),
@@ -3761,7 +3790,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: InkWell(
-                          onTap: () => setState(() => _selectedSectionKey = key),
+                          onTap: () => _updateState(() => _selectedSectionKey = key),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.all(10),
@@ -3829,7 +3858,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                    onChanged: (v) => setState(() => _questionSearch = v),
+                    onChanged: (v) => _updateState(() => _questionSearch = v),
                   ),
                   const SizedBox(height: 12),
 
@@ -3884,7 +3913,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final active = _surveyEditorCategory == cat;
     return InkWell(
       onTap: () {
-        setState(() => _surveyEditorCategory = cat);
+        _updateState(() => _surveyEditorCategory = cat);
         _loadSurveyEditor();
       },
       borderRadius: BorderRadius.circular(6),

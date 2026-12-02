@@ -21,6 +21,7 @@ typedef _DashboardUpdate = ({
   _DashboardData? data,
   String? error,
   bool isRefreshing,
+  int selectedFilterIndex,
 });
 
 typedef _DashboardData = ({
@@ -31,7 +32,7 @@ typedef _DashboardData = ({
 });
 
 class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
-  final _dashboard = StreamController<_DashboardUpdate>();
+  final _dashboard = StreamController<_DashboardUpdate>.broadcast();
   _DashboardData? _latestData;
   int _requestId = 0;
 
@@ -39,6 +40,16 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
 
   static const Color _primaryColor = Color(0xFF197278);
   static const Color _secondaryColor = Color(0xFF283D3B);
+
+  void _emitDashboard({bool isRefreshing = false, String? error}) {
+    if (!mounted || _dashboard.isClosed) return;
+    _dashboard.add((
+      data: _latestData,
+      error: error,
+      isRefreshing: isRefreshing,
+      selectedFilterIndex: _selectedFilterIndex,
+    ));
+  }
 
   @override
   void initState() {
@@ -55,7 +66,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   Future<void> _loadDashboardData({bool showFeedback = false}) async {
     if (!mounted) return;
     final requestId = ++_requestId;
-    _dashboard.add((data: _latestData, error: null, isRefreshing: true));
+    _emitDashboard(isRefreshing: true);
     try {
       final result = await DoctorService.getPatients(forceRefresh: showFeedback);
       if (!mounted || requestId != _requestId) return;
@@ -84,7 +95,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
             .map((pin) => pin.toString())
             .toList(),
       );
-      _dashboard.add((data: _latestData, error: null, isRefreshing: false));
+      _emitDashboard(isRefreshing: false);
       if (showFeedback && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -102,11 +113,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     } catch (error) {
       if (mounted && requestId == _requestId) {
         final message = error.toString().replaceFirst('Exception: ', '');
-        _dashboard.add((
-          data: _latestData,
-          error: message,
-          isRefreshing: false,
-        ));
+        _emitDashboard(isRefreshing: false, error: message);
         if (showFeedback) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -455,7 +462,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   }
 
   void _openCardCategory(int index) {
-    setState(() => _selectedFilterIndex = index);
+    _selectedFilterIndex = index;
+    _emitDashboard(isRefreshing: false);
   }
 
   Widget _buildCategoryInfoBanner(_DashboardData data) {
@@ -964,10 +972,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                           icon: const Icon(Icons.list_alt_rounded),
                         ),
                       ],
-                      selected: {_selectedFilterIndex},
-                      onSelectionChanged: (set) {
-                        setState(() => _selectedFilterIndex = set.first);
-                      },
+                      selected: {update?.selectedFilterIndex ?? _selectedFilterIndex},
+                      onSelectionChanged: (set) =>
+                          _openCardCategory(set.first),
                     ),
                   ),
                 ),

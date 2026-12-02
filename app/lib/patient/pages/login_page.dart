@@ -31,8 +31,6 @@ class _LoginPageState extends State<LoginPage> {
   final _confirmPassword = TextEditingController();
   final _otpController = TextEditingController();
   final _otpFocusNode = FocusNode();
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
 
   @override
   void initState() {
@@ -146,8 +144,6 @@ class _LoginPageState extends State<LoginPage> {
     _password.clear();
     _confirmPassword.clear();
     _otpController.clear();
-    _obscurePassword = true;
-    _obscureConfirmPassword = true;
     context.read<LoginCubit>().toggleAuthMode();
   }
 
@@ -324,7 +320,7 @@ class _LoginPageState extends State<LoginPage> {
                                 key: const ValueKey('patient_password_field'),
                                 controller: _password,
                                 enabled: !state.loading,
-                                obscureText: _obscurePassword,
+                                obscureText: state.obscurePassword,
                                 autofillHints: [
                                   state.isRegisterMode
                                       ? AutofillHints.newPassword
@@ -346,13 +342,11 @@ class _LoginPageState extends State<LoginPage> {
                                       : 'Enter Password',
                                   icon: Icons.lock_outline,
                                   suffixIcon: IconButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _obscurePassword = !_obscurePassword;
-                                      });
-                                    },
+                                    onPressed: () => context
+                                        .read<LoginCubit>()
+                                        .togglePasswordVisibility(),
                                     icon: Icon(
-                                      _obscurePassword
+                                      state.obscurePassword
                                           ? Icons.visibility_off_outlined
                                           : Icons.visibility_outlined,
                                       color: _muted,
@@ -372,7 +366,7 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                   controller: _confirmPassword,
                                   enabled: !state.loading,
-                                  obscureText: _obscureConfirmPassword,
+                                  obscureText: state.obscureConfirmPassword,
                                   autofillHints: const [
                                     AutofillHints.newPassword,
                                   ],
@@ -385,14 +379,11 @@ class _LoginPageState extends State<LoginPage> {
                                     'Confirm Password',
                                     icon: Icons.lock_outline,
                                     suffixIcon: IconButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          _obscureConfirmPassword =
-                                              !_obscureConfirmPassword;
-                                        });
-                                      },
+                                      onPressed: () => context
+                                          .read<LoginCubit>()
+                                          .toggleConfirmPasswordVisibility(),
                                       icon: Icon(
-                                        _obscureConfirmPassword
+                                        state.obscureConfirmPassword
                                             ? Icons.visibility_off_outlined
                                             : Icons.visibility_outlined,
                                         color: _muted,

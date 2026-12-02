@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
@@ -5,6 +7,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../common/widgets/lottie_progress_widgets.dart';
 import 'profile_setup_page.dart';
+
+typedef _ProfileViewState = ({
+  bool isLoading,
+  Map<String, dynamic>? account,
+  Object? error,
+});
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -21,16 +29,58 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late Future<Map<String, dynamic>> _account;
+  final _updates = StreamController<_ProfileViewState>.broadcast();
+  bool _isLoading = true;
+  Map<String, dynamic>? _accountData;
+  Object? _loadError;
   bool _openingEdit = false;
+
+  _ProfileViewState get _currentState => (
+    isLoading: _isLoading,
+    account: _accountData,
+    error: _loadError,
+  );
+
+  void _emitState(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    if (!_updates.isClosed) {
+      _updates.add(_currentState);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _account = ApiClient.getAccountProfile();
+    _loadAccount();
   }
 
-  void _reload() => setState(() => _account = ApiClient.getAccountProfile());
+  @override
+  void dispose() {
+    _updates.close();
+    super.dispose();
+  }
+
+  Future<void> _loadAccount() async {
+    _emitState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final data = await ApiClient.getAccountProfile();
+      _emitState(() {
+        _isLoading = false;
+        _accountData = data;
+      });
+    } catch (e) {
+      _emitState(() {
+        _isLoading = false;
+        _loadError = e;
+      });
+    }
+  }
+
+  void _reload() => _loadAccount();
 
   Future<void> _editProfile() async {
     if (_openingEdit) return;
@@ -114,11 +164,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             borderRadius: BorderRadius.circular(15),
                             border: Border.all(color: Colors.grey.shade200),
                           ),
-                          child: FutureBuilder<Map<String, dynamic>>(
-                            future: _account,
+                          child: StreamBuilder<_ProfileViewState>(
+                            stream: _updates.stream,
+                            initialData: _currentState,
                             builder: (context, snapshot) {
-                              if (snapshot.connectionState !=
-                                  ConnectionState.done) {
+                              final view = snapshot.requireData;
+                              if (view.isLoading) {
                                 return Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -136,8 +187,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ],
                                 );
                               }
-                              if (snapshot.hasError) {
-                                final error = snapshot.error;
+                              if (view.error != null) {
+                                final error = view.error;
                                 return Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -154,10 +205,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 );
                               }
                               final profile =
-                                  snapshot.data?['profile']
+                                  view.account?['profile']
                                       as Map<String, dynamic>?;
                               final name = profile?['fullName'] as String?;
-                              final email = snapshot.data?['email'] as String?;
+                              final email = view.account?['email'] as String?;
                               return Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [

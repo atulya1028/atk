@@ -19,6 +19,7 @@ class MentalHealthPage extends StatefulWidget {
 }
 
 typedef _MentalDashboardState = ({
+  int tab,
   int? score,
   String? name,
   int completedSurveys,
@@ -29,9 +30,10 @@ typedef _MentalDashboardState = ({
 });
 
 class _MentalHealthPageState extends State<MentalHealthPage> {
-  final _updates = StreamController<_MentalDashboardState>();
+  final _updates = StreamController<_MentalDashboardState>.broadcast();
 
   _MentalDashboardState get _currentState => (
+    tab: _tab,
     score: _score,
     name: _name,
     completedSurveys: _completedSurveys,
@@ -179,8 +181,8 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       _ => 'Not started',
     };
     return PatientDashboard(
-      tab: _tab,
-      onTabSelected: (tab) => setState(() => _tab = tab),
+      tab: state.tab,
+      onTabSelected: (tab) => _updateState(() => _tab = tab),
       color: teal,
       name: state.name,
       title: 'Mental Health',
@@ -196,7 +198,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         daysLabel: 'Days Active',
         quote: 'One day at a time.',
         onLogout: _logout,
-        onOpenAccount: () => setState(() => _tab = 2),
+        onOpenAccount: () => _updateState(() => _tab = 2),
         onProfileUpdated: _loadName,
         actions: [
           DashboardActionTile(
