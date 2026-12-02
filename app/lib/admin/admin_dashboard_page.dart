@@ -7,6 +7,7 @@ import 'csv_exporter.dart';
 import '../common/services/http_helpers.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
+import '../doctor/doctor_specialization_picker.dart';
 
 const Color _adminPrimary = Color(0xFF0F172A); // Slate 900
 const Color _indigo600 = Color(0xFF4F46E5);
@@ -230,7 +231,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         if ((results[3] as Map).isNotEmpty) {
           _adminProfile = results[3] as Map<String, dynamic>;
         }
-        _submissions = results[4] as List<dynamic>;
+        _submissions = (results[4] as List<dynamic>)
+            .where(_isCompletedSubmission)
+            .toList();
         _logs = results[5] as List<dynamic>;
         _analytics = results[6] as Map<String, dynamic>;
         _surveyEditor = results[7] as Map<String, dynamic>;
@@ -677,7 +680,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       buffer.writeln('ID,Patient Name,Email,Stage,Score,Severity,Status,Triage Status,Submitted Date');
       final riskCutoff = _riskThreshold;
 
-      for (final s in _submissions) {
+      for (final s in _submissions.where(_isCompletedSubmission)) {
         final score = (s['score'] as num?)?.toInt() ?? 0;
         final severity = score >= riskCutoff ? 'CRITICAL' : (score >= 21 ? 'MODERATE' : 'MILD');
         final triage = s['triage'];
@@ -1523,20 +1526,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
+  bool _isCompletedSubmission(dynamic s) {
+    if (s is! Map) return false;
+    final status = (s['status'] ?? '').toString().trim().toUpperCase();
+    if (status == 'IN_PROGRESS' || status == 'PENDING') return false;
+    if (s.containsKey('completedAt') && s['completedAt'] == null) return false;
+    return true;
+  }
+
   List<dynamic> get _categoryFilteredSubmissions {
+    final completed = _submissions.where(_isCompletedSubmission);
     if (_currentCategory == 'ADDICTION') {
-      return _submissions.where((s) => s['type'] == 'INITIAL' || s['type'] == 'DETAILED').toList();
+      return completed
+          .where((s) => s['type'] == 'INITIAL' || s['type'] == 'DETAILED')
+          .toList();
     }
     if (_currentCategory == 'MENTAL') {
-      return _submissions.where((s) => (s['type'] ?? '').toString().contains('MENTAL')).toList();
+      return completed
+          .where((s) => (s['type'] ?? '').toString().contains('MENTAL'))
+          .toList();
     }
-    return _submissions;
+    return completed.toList();
   }
 
   Widget _buildOverviewTab() {
     final totalUsers = (_stats['totalUsers'] as num?)?.toInt() ?? _patients.length;
     final initialSurvey = (_stats['initialSurveyCompleted'] as num?)?.toInt() ?? (_stats['totalStage2'] as num?)?.toInt() ?? 0;
-    final detailedSurvey = (_stats['detailedSurveyCompleted'] as num?)?.toInt() ?? (_stats['totalStage3Unlocked'] as num?)?.toInt() ?? 0;
     final active7d = (_stats['active7d'] as num?)?.toInt() ?? 0;
     final active30d = (_stats['active30d'] as num?)?.toInt() ?? 0;
 
@@ -1569,8 +1584,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           wideCols: 5,
           children: [
             _buildKpiCard('REGISTERED USERS', '$totalUsers', '$_malePatientCount MALE • $_femalePatientCount FEMALE', Icons.people_outline, _indigo600),
-            _buildKpiCard('STAGE 2 COMPLETED', '$initialSurvey', 'INITIAL SURVEY', Icons.assignment_turned_in_outlined, _emerald600),
-            _buildKpiCard('STAGE 3 UNLOCKED', '$detailedSurvey', 'DETAILED SURVEY', Icons.lock_open_rounded, const Color(0xFF9333EA)),
+            _buildKpiCard(
+              'STAGE 2 COMPLETED',
+              '$initialSurvey',
+              'VIEW DETAILS',
+              Icons.assignment_turned_in_outlined,
+              _emerald600,
+              onTap: () => _updateState(() => _currentTab = 1),
+            ),
+            _buildKpiCard(
+              'REGISTERED PATIENTS',
+              '${_patients.length}',
+              '$_malePatientCount MALE • $_femalePatientCount FEMALE',
+              Icons.person_search_outlined,
+              const Color(0xFF9333EA),
+              onTap: () => _updateState(() => _currentTab = 3),
+            ),
             _buildKpiCard('TOTAL SUBMISSIONS', '${visibleSubs.length}', _currentCategory.isEmpty ? 'STAGE 2 & 3 COMBINED' : '$_currentCategory PATH', Icons.folder_shared_outlined, _amber600),
             _buildKpiCard('ACTIVE USERS', '$active7d', 'LAST 7D ($active30d IN 30D)', Icons.show_chart_rounded, _emerald600),
           ],
@@ -1686,6 +1715,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             decoration: BoxDecoration(color: isCritical ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
                             child: Text('Score: $score ${isCritical ? '(CRITICAL)' : ''}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isCritical ? _rose600 : _emerald600)),
                           );
+                          final viewDetailsBtn = TextButton(
+                            onPressed: () => _openViewResponsesModal(sub),
+                            child: const Text('View Details', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _indigo600)),
+                          );
 
                           if (constraints.maxWidth < 460) {
                             return Column(
@@ -1699,7 +1732,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                scorePill,
+                                Wrap(
+                                  spacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [scorePill, viewDetailsBtn],
+                                ),
                               ],
                             );
                           }
@@ -1710,6 +1747,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               const SizedBox(width: 12),
                               Expanded(child: detailsCol),
                               scorePill,
+                              const SizedBox(width: 6),
+                              viewDetailsBtn,
                             ],
                           );
                         },
@@ -1743,8 +1782,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  Widget _buildKpiCard(String title, String val, String sub, IconData icon, Color color) {
-    return Container(
+  Widget _buildKpiCard(
+    String title,
+    String val,
+    String sub,
+    IconData icon,
+    Color color, {
+    VoidCallback? onTap,
+  }) {
+    final content = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
       child: Column(
@@ -1773,6 +1819,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: content,
       ),
     );
   }
@@ -1896,7 +1952,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // TAB 1: SUBMISSIONS & CLINICAL TRIAGE
   // =========================================================================
   Widget _buildSubmissionsTab() {
-    final filtered = _submissions.where((s) {
+    final filtered = _categoryFilteredSubmissions.where((s) {
       final text = _submissionSearch.toLowerCase();
       final email = (s['email'] ?? '').toString().toLowerCase();
       final name = (s['patientName'] ?? '').toString().toLowerCase();
@@ -2011,7 +2067,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       children: [
                         TextButton(
                           onPressed: () => _openViewResponsesModal(sub),
-                          child: const Text('View Answers', style: TextStyle(fontSize: 11, color: _indigo600)),
+                          child: const Text('View Details', style: TextStyle(fontSize: 11, color: _indigo600)),
                         ),
                         IconButton(
                           icon: isBusy
@@ -2110,10 +2166,64 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
+  Widget _detailStatTile(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF64748B),
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: _adminPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openViewResponsesModal(Map<String, dynamic> sub) {
     final answers = (sub['answers'] as Map<String, dynamic>?) ?? {};
-    final patientName = sub['patientName'] ?? sub['email'] ?? 'Participant';
-    final stage = sub['type'] ?? sub['stage'] ?? sub['surveyType'] ?? 'INITIAL';
+    final patientName = (sub['patientName'] ?? sub['email'] ?? 'Participant').toString();
+    var pincode = (sub['postcode'] ?? '').toString().trim();
+    if (pincode.isEmpty) {
+      final subUserId = (sub['userId'] ?? '').toString();
+      final subEmail = (sub['email'] ?? sub['patientEmail'] ?? '').toString().toLowerCase();
+      for (final pat in _patients) {
+        if (pat is! Map) continue;
+        final patId = (pat['userId'] ?? pat['id'] ?? '').toString();
+        final patEmail = (pat['email'] ?? '').toString().toLowerCase();
+        if ((subUserId.isNotEmpty && patId == subUserId) ||
+            (subEmail.isNotEmpty && patEmail == subEmail)) {
+          final pin = (pat['postcode'] ?? '').toString().trim();
+          if (pin.isNotEmpty) {
+            pincode = pin;
+            break;
+          }
+        }
+      }
+    }
+    if (pincode.isEmpty) pincode = 'N/A';
+    final stage = (sub['type'] ?? sub['stage'] ?? sub['surveyType'] ?? 'INITIAL').toString();
     final score = sub['score'] ?? 0;
     final isCritical = (score is num && score >= _riskThreshold);
 
@@ -2157,9 +2267,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Assessment Responses',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: _adminPrimary),
+                          const Text(
+                            'View Details',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: _adminPrimary),
                           ),
                           Text(
                             '$patientName • $stage (Score: $score)',
@@ -2172,6 +2282,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _detailStatTile('NAME', patientName),
+                    _detailStatTile('PINCODE', pincode),
+                    _detailStatTile('STAGE', stage),
+                    _detailStatTile('SCORE', '$score pts'),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -2410,7 +2531,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           children: [
                             Flexible(
                               child: Text(
-                                'Dr. $displayName',
+                                displayName,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 15,
@@ -2444,22 +2565,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       ],
                     );
 
-                    final specializationBadge = Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: _indigo50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _indigo600.withValues(alpha: 0.15)),
-                      ),
-                      child: Text(
-                        doc['specialization'] ?? 'Physician',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: _indigo600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    final docSpecs = parseDoctorSpecializations(
+                      doc['specializations'],
+                      doc['specialization'] ?? 'Physician',
+                    );
+                    final specializationBadge = Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: (docSpecs.isNotEmpty ? docSpecs : ['Physician']).map((spec) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: _indigo50,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: _indigo600.withValues(alpha: 0.15)),
+                          ),
+                          child: Text(
+                            spec,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _indigo600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }).toList(),
                     );
 
                     final pinBadges = pinList.map((pin) {
@@ -2557,7 +2688,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   builder: (c) => AlertDialog(
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                                     title: const Text('Remove Clinician?'),
-                                    content: Text('Are you sure you want to remove Dr. $displayName from the platform? This will unassign any active patients linked to this account.'),
+                                    content: Text('Are you sure you want to remove $displayName from the platform? This will unassign any active patients linked to this account.'),
                                     actions: [
                                       TextButton(
                                         onPressed: () => Navigator.of(c).pop(false),
@@ -2673,7 +2804,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final existingName = (doctor?['fullName'] ?? doctor?['name'] ?? '').toString();
     final nameCtrl = TextEditingController(text: existingName);
     final emailCtrl = TextEditingController(text: (doctor?['email'] ?? '').toString());
-    final specCtrl = TextEditingController(text: (doctor?['specialization'] ?? 'Physician').toString());
+    final customSpecCtrl = TextEditingController();
+    final initialSpecs = parseDoctorSpecializations(
+      doctor?['specializations'],
+      doctor?['specialization'] ?? 'General Practitioner',
+    );
+    List<String> selectedSpecs = initialSpecs.isNotEmpty
+        ? List<String>.from(initialSpecs)
+        : ['General Practitioner'];
     final pinCtrl = TextEditingController(text: (doctor?['servicePincode'] ?? '').toString());
     final phoneCtrl = TextEditingController(text: (doctor?['phoneNumber'] ?? '').toString());
 
@@ -2792,7 +2930,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         TextField(
                           controller: nameCtrl,
                           decoration: InputDecoration(
-                            hintText: 'e.g. Dr. Umesh Janwar',
+                            hintText: 'e.g. Umesh Janwar (add Dr. manually if desired)',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
                             prefixIcon: const Icon(Icons.badge_outlined, color: _indigo600, size: 20),
                             filled: true,
@@ -2848,34 +2986,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Specialization Input
+                        // Specializations Multi-Choice Input (Array)
                         const Text(
-                          'Specialization',
+                          'Specializations (Multi-select)',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF334155)),
                         ),
                         const SizedBox(height: 6),
-                        TextField(
-                          controller: specCtrl,
-                          decoration: InputDecoration(
-                            hintText: 'e.g. Physician, Addiction Medicine, Psychiatry',
-                            hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(Icons.medical_information_outlined, color: _indigo600, size: 20),
-                            filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: _indigo600, width: 2),
-                            ),
-                          ),
+                        DoctorSpecializationPicker(
+                          selected: selectedSpecs,
+                          customController: customSpecCtrl,
+                          enabled: !isSubmitting,
+                          accentColor: _indigo600,
+                          onChanged: (next) => setDialogState(() {
+                            selectedSpecs = next;
+                          }),
                         ),
                         const SizedBox(height: 16),
 
@@ -3000,6 +3124,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                             return;
                                           }
 
+                                          if (selectedSpecs.isEmpty) {
+                                            setDialogState(() => dialogError = 'Please select at least one specialization.');
+                                            return;
+                                          }
+
                                           setDialogState(() {
                                             isSubmitting = true;
                                             dialogError = null;
@@ -3013,7 +3142,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                                 await AdminService.createDoctor(
                                                   fullName: fullName,
                                                   email: email,
-                                                  specialization: specCtrl.text.trim(),
+                                                  specializations: selectedSpecs,
                                                   servicePincode: pinCtrl.text.trim(),
                                                   phoneNumber: phoneCtrl.text.trim(),
                                                 );
@@ -3025,7 +3154,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                                 await AdminService.updateDoctor(
                                                   docId,
                                                   fullName: fullName,
-                                                  specialization: specCtrl.text.trim(),
+                                                  specializations: selectedSpecs,
                                                   servicePincode: pinCtrl.text.trim(),
                                                   phoneNumber: phoneCtrl.text.trim(),
                                                 );
@@ -3073,7 +3202,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
     nameCtrl.dispose();
     emailCtrl.dispose();
-    specCtrl.dispose();
+    customSpecCtrl.dispose();
     pinCtrl.dispose();
     phoneCtrl.dispose();
   }

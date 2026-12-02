@@ -329,3 +329,72 @@ export const hasPassedInitialThreshold = (completedInitial, unlockScore = 30) =>
       completedInitial.completedAt != null &&
       (completedInitial.score ?? 0) >= unlockScore,
   );
+
+/**
+ * Splits a specialization array or comma-separated string into a deduplicated array.
+ */
+export const parseSpecializationsList = (raw, rawList) => {
+  const source = Array.isArray(rawList)
+    ? rawList
+    : Array.isArray(raw)
+      ? raw
+      : typeof raw === "string"
+        ? raw.split(",")
+        : [];
+  const seen = new Set();
+  const result = [];
+  for (const item of source) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(trimmed);
+    }
+  }
+  return result;
+};
+
+/**
+ * Validates doctor specializations from array and/or comma-separated input.
+ */
+export const parseAndValidateSpecializations = (specialization, specializations) => {
+  if (specializations !== undefined && specializations !== null && !Array.isArray(specializations)) {
+    return { error: "Specializations must be provided as a list." };
+  }
+  if (
+    specialization !== undefined &&
+    specialization !== null &&
+    typeof specialization !== "string" &&
+    !Array.isArray(specialization)
+  ) {
+    return { error: "Invalid specialization value." };
+  }
+  if (specializations === undefined && specialization === undefined) {
+    return { list: undefined, value: undefined };
+  }
+  const source = Array.isArray(specializations)
+    ? specializations
+    : Array.isArray(specialization)
+      ? specialization
+      : typeof specialization === "string"
+        ? specialization.split(",")
+        : [];
+  for (const raw of source) {
+    if (typeof raw !== "string") {
+      return { error: "Each specialization must be text." };
+    }
+  }
+  const list = parseSpecializationsList(specialization, specializations);
+  for (const item of list) {
+    if (item.length < 2 || item.length > 60) {
+      return { error: `Each specialization must be 2 to 60 characters (invalid: "${item}").` };
+    }
+    if (!/^[a-zA-Z0-9\s&/.\'-]{2,60}$/.test(item)) {
+      return { error: `Specialization contains unsupported characters: "${item}".` };
+    }
+  }
+  const effective = list.length > 0 ? list : ["General Practitioner"];
+  return { list: effective, value: effective.join(", ") };
+};

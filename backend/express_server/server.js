@@ -29,6 +29,8 @@ import {
   hasSubstanceUseAnswer,
   isAnswerValid,
   mentalSurveyTypes,
+  parseAndValidateSpecializations,
+  parseSpecializationsList,
   pruneHiddenAnswers,
   publicSurveyQuestions,
   questionsForType,
@@ -282,7 +284,7 @@ app.post(
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser && existingUser.role !== role) {
       return res.status(403).json({
-        error: `This email is already registered as a ${existingUser.role}. Please use the ${existingUser.role} sign-in.`,
+        error: `User is already registered as a ${existingUser.role}. Please use the ${existingUser.role} sign-in.`,
       });
     }
     if (role === "admin" && (!existingUser || existingUser.role !== "admin")) {
@@ -292,7 +294,7 @@ app.post(
     }
     if (purpose === "register" && existingUser?.passwordHash) {
       return res.status(409).json({
-        error: "An account with this email already exists. Please sign in instead.",
+        error: "User is already registered. Please sign in instead.",
       });
     }
 
@@ -404,7 +406,7 @@ app.post(
       );
     }
     const message = isRegistered
-      ? "This email is already registered. Verification code sent."
+      ? "User is already registered. Verification code sent."
       : "New email address. Verification code sent.";
     res.status(200).json({ message, isRegistered });
   }),
@@ -556,11 +558,11 @@ function respondOtpError(res, outcome) {
       .json({ error: "Administrator accounts cannot self-register via OTP." });
   if (outcome.error === "wrong_role")
     return res.status(403).json({
-      error: "This email is registered with a different account type.",
+      error: "User is already registered with a different account type.",
     });
   if (outcome.error === "already_registered")
     return res.status(409).json({
-      error: "An account with this email already exists. Please sign in instead.",
+      error: "User is already registered. Please sign in instead.",
     });
   if (outcome.error === "max_attempts")
     return res.status(429).json({
@@ -1302,6 +1304,10 @@ app.get(
       docData.servicePincode &&
       docData.servicePincode.trim().length >= 2,
     );
+    const docSpecs = parseSpecializationsList(
+      docData.specialization || "General Practitioner",
+    );
+    const effectiveSpecList = docSpecs.length > 0 ? docSpecs : ["General Practitioner"];
     res.json({
       success: true,
       isProfileComplete,
@@ -1310,7 +1316,8 @@ app.get(
         email: doctor.email,
         fullName: docData.fullName || "",
         name: docData.fullName || "",
-        specialization: docData.specialization || "General Practitioner",
+        specialization: effectiveSpecList.join(", "),
+        specializations: effectiveSpecList,
         servicePincode: docData.servicePincode || "",
         phoneNumber: docData.phoneNumber || "",
       },
@@ -1323,15 +1330,26 @@ app.put(
   requireRole("doctor"),
   asyncRoute(async (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
-    const { name, fullName, specialization, servicePincode, phoneNumber } = body;
+    const {
+      name,
+      fullName,
+      specialization,
+      specializations,
+      servicePincode,
+      phoneNumber,
+    } = body;
     const rawName = fullName !== undefined ? fullName : name;
     if (rawName !== undefined && (typeof rawName !== "string" || rawName.trim().length < 2 || rawName.trim().length > 100)) {
       return res
         .status(400)
         .json({ error: "Doctor name must be between 2 and 100 characters." });
     }
-    if (specialization !== undefined && typeof specialization !== "string") {
-      return res.status(400).json({ error: "Invalid specialization value." });
+    const parsedSpecs = parseAndValidateSpecializations(
+      specialization,
+      specializations,
+    );
+    if (parsedSpecs.error) {
+      return res.status(400).json({ error: parsedSpecs.error });
     }
     if (phoneNumber !== undefined && phoneNumber !== null && typeof phoneNumber !== "string") {
       return res.status(400).json({ error: "Invalid phone number." });
@@ -1353,9 +1371,8 @@ app.put(
     const userId = req.user.sub;
     const effectiveName = rawName !== undefined ? rawName.trim() : undefined;
     const cleanName = effectiveName || req.user.email?.split("@")[0] || "Doctor";
-    const cleanSpec = (typeof specialization === "string" && specialization.trim().length > 0)
-      ? specialization.trim()
-      : "General Practitioner";
+    const cleanSpec = parsedSpecs.value ?? "General Practitioner";
+    const hasSpecUpdate = parsedSpecs.value !== undefined;
     const nullablePhone = cleanPhoneInput !== undefined ? (cleanPhoneInput || null) : undefined;
     const postcodesStr = parsedPins.value ?? "";
 
@@ -1372,7 +1389,7 @@ app.put(
         },
         update: {
           fullName: effectiveName,
-          specialization: specialization !== undefined ? cleanSpec : undefined,
+          specialization: hasSpecUpdate ? cleanSpec : undefined,
           servicePincode: parsedPins.value !== undefined ? parsedPins.value : undefined,
           phoneNumber: nullablePhone,
         },
@@ -1391,13 +1408,14 @@ app.put(
         },
         update: {
           fullName: effectiveName,
-          occupation: specialization !== undefined ? cleanSpec : undefined,
+          occupation: hasSpecUpdate ? cleanSpec : undefined,
           postcode: parsedPins.value !== undefined ? parsedPins.value : undefined,
           phoneNumber: nullablePhone,
         },
       }),
     ]);
 
+    const savedSpecList = parseSpecializationsList(docRecord.specialization);
     res.json({
       success: true,
       message: "Doctor profile saved.",
@@ -1406,6 +1424,7 @@ app.put(
         email: req.user.email,
         name: docRecord.fullName,
         specialization: docRecord.specialization,
+        specializations: savedSpecList,
         servicePincode: docRecord.servicePincode,
         phoneNumber: docRecord.phoneNumber,
       },
@@ -1437,10 +1456,13 @@ app.get(
       doctor.profile?.fullName ||
       doctor.email?.split("@")[0] ||
       "Doctor";
-    const docSpec =
+    const docSpecList = parseSpecializationsList(
       doctor.doctor?.specialization ||
-      doctor.profile?.occupation ||
-      "General Practitioner";
+        doctor.profile?.occupation ||
+        "General Practitioner",
+    );
+    const docSpec =
+      (docSpecList.length > 0 ? docSpecList : ["General Practitioner"]).join(", ");
     const docPin =
       doctor.doctor?.servicePincode || doctor.profile?.postcode || "";
     const docPhone =
@@ -1463,6 +1485,7 @@ app.get(
           email: doctor.email,
           name: docName,
           specialization: docSpec,
+          specializations: docSpecList,
           servicePincode: docPin,
           phoneNumber: docPhone,
         },
@@ -1554,6 +1577,7 @@ app.get(
         email: doctor.email,
         name: docName,
         specialization: docSpec,
+        specializations: docSpecList,
         servicePincode: docPin,
         phoneNumber: docPhone,
       },
@@ -1641,12 +1665,12 @@ app.get(
       category === "MENTAL"
         ? Promise.resolve(0)
         : prisma.surveySubmission.count({
-            where: { type: "INITIAL" },
+            where: { type: "INITIAL", completedAt: { not: null } },
           }),
       category === "MENTAL"
         ? Promise.resolve(0)
         : prisma.surveySubmission.count({
-            where: { type: "DETAILED" },
+            where: { type: "DETAILED", completedAt: { not: null } },
           }),
       category === "ADDICTION"
         ? Promise.resolve(0)
@@ -1657,16 +1681,16 @@ app.get(
         where: { completedAt: { not: null }, ...filter },
       }),
       prisma.surveySubmission.count({
-        where: { createdAt: { gte: sevenDaysAgo }, ...filter },
+        where: { createdAt: { gte: sevenDaysAgo }, completedAt: { not: null }, ...filter },
       }),
       prisma.surveySubmission.count({
-        where: { createdAt: { gte: thirtyDaysAgo }, ...filter },
+        where: { createdAt: { gte: thirtyDaysAgo }, completedAt: { not: null }, ...filter },
       }),
       prisma.user.count({
         where: {
           role: "user",
           surveys: {
-            some: { score: { gte: riskThreshold }, ...filter },
+            some: { completedAt: { not: null }, score: { gte: riskThreshold }, ...filter },
           },
         },
       }),
@@ -1786,7 +1810,7 @@ app.get(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const rawStage = typeof req.query.stage === "string" ? req.query.stage.trim().toUpperCase() : "";
-    const where = {};
+    const where = { completedAt: { not: null } };
     if (rawStage && rawStage !== "ALL") {
       if (!surveyTypes.includes(rawStage)) {
         return res.status(400).json({ error: "Invalid survey stage filter." });
@@ -1849,7 +1873,8 @@ app.get(
   asyncRoute(async (_req, res) => {
     const [recentSubmissions, recentUsers] = await Promise.all([
       prisma.surveySubmission.findMany({
-        orderBy: { createdAt: "desc" },
+        where: { completedAt: { not: null } },
+        orderBy: { completedAt: "desc" },
         take: 30,
         include: { user: { select: { email: true } } },
       }),
@@ -1918,6 +1943,7 @@ app.get(
         name: doc.fullName,
         email: doc.email,
         specialization: doc.specialization,
+        specializations: parseSpecializationsList(doc.specialization),
         phoneNumber: doc.phoneNumber || "",
         servicePincode: doc.servicePincode,
         pincodesList: codes,
@@ -1936,7 +1962,15 @@ app.post(
   authenticateAdmin,
   asyncRoute(async (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
-    const { email, fullName, name, specialization, phoneNumber, servicePincode } = body;
+    const {
+      email,
+      fullName,
+      name,
+      specialization,
+      specializations,
+      phoneNumber,
+      servicePincode,
+    } = body;
     const rawEmail = emailSchema.safeParse(email);
     if (!rawEmail.success)
       return res.status(400).json({ error: "Valid email is required." });
@@ -1945,8 +1979,12 @@ app.post(
       return res
         .status(400)
         .json({ error: "Doctor name must be between 2 and 100 characters." });
-    if (specialization !== undefined && specialization !== null && typeof specialization !== "string")
-      return res.status(400).json({ error: "Invalid specialization value." });
+    const parsedSpecs = parseAndValidateSpecializations(
+      specialization,
+      specializations,
+    );
+    if (parsedSpecs.error)
+      return res.status(400).json({ error: parsedSpecs.error });
     if (phoneNumber !== undefined && phoneNumber !== null && typeof phoneNumber !== "string")
       return res.status(400).json({ error: "Invalid phone number." });
 
@@ -1956,9 +1994,9 @@ app.post(
     });
     if (existingUser) {
       return res
-        .status(400)
+        .status(409)
         .json({
-          error: `An account with email "${cleanEmail}" already exists with role ${existingUser.role}.`,
+          error: `User is already registered with email "${cleanEmail}" (role: ${existingUser.role}).`,
         });
     }
 
@@ -1968,9 +2006,7 @@ app.post(
     }
     const cleanPostcode = parsedPins.value ?? "";
     const cleanName = rawName.trim();
-    const cleanSpec = (typeof specialization === "string" && specialization.trim().length > 0)
-      ? specialization.trim()
-      : "General Practitioner";
+    const cleanSpec = parsedSpecs.value ?? "General Practitioner";
     const cleanPhone = typeof phoneNumber === "string" ? phoneNumber.trim() : "";
 
     const doctor = await prisma.$transaction(async (tx) => {
@@ -2008,7 +2044,16 @@ app.post(
 
     res
       .status(201)
-      .json({ success: true, message: "Doctor created successfully.", doctor: { ...doctor, name: doctor.fullName, fullName: doctor.fullName } });
+      .json({
+        success: true,
+        message: "Doctor created successfully.",
+        doctor: {
+          ...doctor,
+          name: doctor.fullName,
+          fullName: doctor.fullName,
+          specializations: parseSpecializationsList(doctor.specialization),
+        },
+      });
   }),
 );
 
@@ -2019,13 +2064,24 @@ app.put(
     const { id } = req.params;
     if (!isUuid(id)) return res.status(400).json({ error: "Invalid doctor ID." });
     const body = req.body && typeof req.body === "object" ? req.body : {};
-    const { fullName, name, specialization, phoneNumber, servicePincode } = body;
+    const {
+      fullName,
+      name,
+      specialization,
+      specializations,
+      phoneNumber,
+      servicePincode,
+    } = body;
     const effectiveName = fullName !== undefined ? fullName : name;
     if (effectiveName !== undefined && (typeof effectiveName !== "string" || effectiveName.trim().length < 2 || effectiveName.trim().length > 100)) {
       return res.status(400).json({ error: "Doctor name must be between 2 and 100 characters." });
     }
-    if (specialization !== undefined && specialization !== null && typeof specialization !== "string") {
-      return res.status(400).json({ error: "Invalid specialization value." });
+    const parsedSpecs = parseAndValidateSpecializations(
+      specialization,
+      specializations,
+    );
+    if (parsedSpecs.error) {
+      return res.status(400).json({ error: parsedSpecs.error });
     }
     if (phoneNumber !== undefined && phoneNumber !== null && typeof phoneNumber !== "string") {
       return res.status(400).json({ error: "Invalid phone number." });
@@ -2042,7 +2098,7 @@ app.put(
       return res.status(400).json({ error: parsedPins.error });
     }
     const cleanPostcode = parsedPins.value;
-    const cleanSpec = typeof specialization === "string" ? (specialization.trim() || "General Practitioner") : undefined;
+    const cleanSpec = parsedSpecs.value;
     const nullablePhone = phoneNumber !== undefined ? ((typeof phoneNumber === "string" ? phoneNumber.trim() : "") || null) : undefined;
 
     const [updatedDoc] = await prisma.$transaction([
@@ -2066,7 +2122,16 @@ app.put(
       }),
     ]);
 
-    res.json({ success: true, message: "Doctor updated.", doctor: { ...updatedDoc, name: updatedDoc.fullName, fullName: updatedDoc.fullName } });
+    res.json({
+      success: true,
+      message: "Doctor updated.",
+      doctor: {
+        ...updatedDoc,
+        name: updatedDoc.fullName,
+        fullName: updatedDoc.fullName,
+        specializations: parseSpecializationsList(updatedDoc.specialization),
+      },
+    });
   }),
 );
 
@@ -2098,6 +2163,7 @@ app.get(
         select: { fullName: true, servicePincode: true, specialization: true },
       }),
       prisma.surveySubmission.findMany({
+        where: { completedAt: { not: null } },
         select: {
           userId: true,
           type: true,
@@ -2105,7 +2171,7 @@ app.get(
           completedAt: true,
           createdAt: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: { completedAt: "desc" },
       }),
       getSurveySettings(),
     ]);
@@ -2718,7 +2784,8 @@ app.get(
   asyncRoute(async (_req, res) => {
     const [subs, settings] = await Promise.all([
       prisma.surveySubmission.findMany({
-        orderBy: { createdAt: "desc" },
+        where: { completedAt: { not: null } },
+        orderBy: { completedAt: "desc" },
         include: {
           user: {
             select: {

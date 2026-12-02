@@ -8,6 +8,8 @@ const { restoreInitialAnswers } = await import("../survey_question_bank.js");
 const {
   calculateOptionScore,
   hasPassedInitialThreshold,
+  parseAndValidateSpecializations,
+  parseSpecializationsList,
   surveyScore,
   visibleQuestionsForAnswers,
 } = await import("../services/scoring.js");
@@ -142,4 +144,20 @@ test("hasPassedInitialThreshold unlocks mental/detailed iff INITIAL is completed
   );
   assert.equal(initScore, 12);
   assert.equal(mentalScore, 9);
+});
+
+test("parseAndValidateSpecializations handles array and comma-separated multi-choice specialities", () => {
+  const fromArray = parseAndValidateSpecializations(undefined, [
+    "Psychiatrist",
+    "Addiction Specialist",
+    "psychiatrist",
+  ]);
+  assert.deepEqual(fromArray.list, ["Psychiatrist", "Addiction Specialist"]);
+  assert.equal(fromArray.value, "Psychiatrist, Addiction Specialist");
+
+  const fromComma = parseSpecializationsList("Neurologist, Counselor, Neurologist");
+  assert.deepEqual(fromComma, ["Neurologist", "Counselor"]);
+
+  const invalid = parseAndValidateSpecializations(undefined, ["A"]);
+  assert.ok(invalid.error);
 });

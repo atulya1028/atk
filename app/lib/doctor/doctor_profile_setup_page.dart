@@ -6,6 +6,7 @@ import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_content.dart';
 import 'doctor_dashboard_page.dart';
 import 'doctor_service.dart';
+import 'doctor_specialization_picker.dart';
 
 class DoctorProfileSetupPage extends StatefulWidget {
   const DoctorProfileSetupPage({
@@ -25,6 +26,8 @@ typedef _RegistrationState = ({
   bool isSaving,
   String? pincodeError,
   List<String> pincodes,
+  List<String> specializations,
+  String? specializationError,
 });
 
 class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
@@ -34,6 +37,8 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
     isSaving: _isSaving,
     pincodeError: _pincodeError,
     pincodes: List.unmodifiable(_pincodes),
+    specializations: List.unmodifiable(_specializations),
+    specializationError: _specializationError,
   );
 
   void _updateState(VoidCallback update) {
@@ -44,31 +49,24 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
 
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _specController = TextEditingController(text: 'General Practitioner');
+  final _customSpecController = TextEditingController();
   final _phoneController = TextEditingController();
   final _pincodeInputController = TextEditingController();
 
   final List<String> _pincodes = [];
+  List<String> _specializations = ['General Practitioner'];
   String? _pincodeError;
+  String? _specializationError;
   bool _isSaving = false;
 
   static const Color _primaryColor = Color(0xFF197278);
   static const Color _secondaryColor = Color(0xFF283D3B);
 
-  final List<String> _commonSpecializations = [
-    'General Practitioner',
-    'Psychiatrist',
-    'Addiction Specialist',
-    'Clinical Psychologist',
-    'Neurologist',
-    'Counselor',
-  ];
-
   @override
   void dispose() {
     _updates.close();
     _nameController.dispose();
-    _specController.dispose();
+    _customSpecController.dispose();
     _phoneController.dispose();
     _pincodeInputController.dispose();
     super.dispose();
@@ -121,6 +119,13 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
     if (_isSaving) return;
     final isFormValid = _formKey.currentState?.validate() ?? false;
 
+    if (_specializations.isEmpty) {
+      _updateState(
+        () => _specializationError = 'Select at least one clinical specialization',
+      );
+      return;
+    }
+
     if (_pincodes.isEmpty) {
       _updateState(() => _pincodeError = 'Please add at least one service pincode / coverage area');
       return;
@@ -132,13 +137,13 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
 
     try {
       final name = _nameController.text.trim();
-      final specialization = _specController.text.trim();
+      final specializations = List<String>.from(_specializations);
       final phoneNumber = _phoneController.text.trim();
       final servicePincodes = _pincodes.join(', ');
 
       await DoctorService.updateProfile(
         name: name,
-        specialization: specialization,
+        specializations: specializations,
         phoneNumber: phoneNumber,
         servicePincode: servicePincodes,
       );
@@ -172,7 +177,9 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
               'id': widget.doctorId,
               'email': widget.email,
               'name': name,
-              'specialization': specialization,
+              'fullName': name,
+              'specialization': specializations.join(', '),
+              'specializations': specializations,
               'phoneNumber': phoneNumber,
               'servicePincode': servicePincodes,
             },
@@ -334,7 +341,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                   controller: _nameController,
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
-                    hintText: 'e.g. Dr. Jane Smith',
+                    hintText: 'e.g. Jane Smith (add Dr. manually if desired)',
                     prefixIcon: Icon(Icons.person_outline, color: _primaryColor),
                   ),
                   inputFormatters: [
@@ -354,65 +361,35 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
 
                 const SizedBox(height: 20),
 
-                // Specialization
+                // Specialization (Multi-choice array)
                 const Text(
-                  'Clinical Specialization *',
+                  'Clinical Specializations *',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: _secondaryColor,
                   ),
                 ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _specController,
-                  enabled: !state.isSaving,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  onChanged: (_) => _updateState(() {}),
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Addiction Medicine, Psychiatry',
-                    prefixIcon: Icon(Icons.local_hospital_outlined, color: _primaryColor),
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s&/,\.\'-]")),
-                    LengthLimitingTextInputFormatter(60),
-                  ],
-                  validator: (v) {
-                    final spec = (v ?? '').trim();
-                    if (spec.isEmpty) return 'Specialization is required';
-                    if (spec.length < 2) return 'Specialization must be at least 2 characters';
-                    return null;
-                  },
+                const SizedBox(height: 4),
+                Text(
+                  'Select one or more specializations (${state.specializations.length} selected)',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _commonSpecializations.map((spec) {
-                    final isSelected = _specController.text.trim().toLowerCase() == spec.toLowerCase();
-                    return ActionChip(
-                      label: Text(spec),
-                      labelStyle: TextStyle(
-                        fontSize: 11,
-                        color: isSelected ? Colors.white : Colors.grey.shade800,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      ),
-                      backgroundColor: isSelected ? _primaryColor : Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: isSelected ? _primaryColor : Colors.grey.shade300,
-                        ),
-                      ),
-                      onPressed: state.isSaving
-                          ? null
-                          : () {
-                              _updateState(() {
-                                _specController.text = spec;
-                              });
-                            },
-                    );
-                  }).toList(),
+                DoctorSpecializationPicker(
+                  selected: state.specializations,
+                  customController: _customSpecController,
+                  enabled: !state.isSaving,
+                  errorText: state.specializationError,
+                  accentColor: _primaryColor,
+                  onChanged: (next) {
+                    _updateState(() {
+                      _specializations = next;
+                      _specializationError = next.isEmpty
+                          ? 'Select at least one clinical specialization'
+                          : null;
+                    });
+                  },
                 ),
 
                 const SizedBox(height: 20),

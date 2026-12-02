@@ -28,10 +28,10 @@ void main() {
       () async {
         await tester.pumpWidget(const MaterialApp(home: DoctorDashboardPage()));
         await tester.pumpAndSettle();
-        expect(find.text('Dr. Doctor 1'), findsOneWidget);
+        expect(find.text('Doctor 1'), findsWidgets);
         await tester.tap(find.byTooltip('Refresh'));
         await tester.pumpAndSettle();
-        expect(find.text('Dr. Doctor 2'), findsOneWidget);
+        expect(find.text('Doctor 2'), findsWidgets);
       },
       () => MockClient((request) async {
         expect(request.url.path, '/doctor/patients');

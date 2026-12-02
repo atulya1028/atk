@@ -6,6 +6,7 @@ import 'package:atk/common/services/http_helpers.dart';
 import 'package:atk/common/services/session_router.dart';
 import 'package:atk/doctor/doctor_dashboard_page.dart';
 import 'package:atk/doctor/doctor_login_page.dart';
+import 'package:atk/doctor/doctor_profile_setup_page.dart';
 import 'package:atk/doctor/doctor_service.dart';
 import 'package:atk/main.dart';
 import 'package:atk/patient/bloc/addiction_dashboard_cubit.dart';
@@ -875,6 +876,252 @@ void main() {
           );
         }
         return http.Response('{}', 200);
+      }),
+    );
+  });
+
+  testWidgets('doctor profile saves multi-choice specializations array and omits auto Dr. prefix', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 960);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_doctor_token': 'test'});
+
+    Map<String, dynamic>? savedBody;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DoctorProfileSetupPage(
+              email: 'clinician@test.invalid',
+              doctorId: 'doc-1',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'Rohan Mehta',
+        );
+        await tester.tap(find.text('Psychiatrist'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Neurologist'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextFormField).at(1),
+          '9876543210',
+        );
+        await tester.enterText(
+          find.byWidgetPredicate(
+            (w) => w is TextField && w.decoration?.hintText?.contains('302017') == true,
+          ),
+          '302017',
+        );
+        await tester.tap(find.text('Add').last);
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Complete Doctor Registration'));
+        await tester.tap(find.text('Complete Doctor Registration'));
+        await tester.pumpAndSettle();
+
+        expect(savedBody?['name'], 'Rohan Mehta');
+        expect(savedBody?['specializations'], [
+          'General Practitioner',
+          'Psychiatrist',
+          'Neurologist',
+        ]);
+        expect(find.text('Rohan Mehta'), findsWidgets);
+        expect(find.text('Dr. Rohan Mehta'), findsNothing);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/doctor/profile' && request.method == 'PUT') {
+          savedBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'doctor': {
+                'id': 'doc-1',
+                'email': 'clinician@test.invalid',
+                'name': savedBody?['name'],
+                'fullName': savedBody?['name'],
+                'specializations': savedBody?['specializations'],
+                'specialization': savedBody?['specialization'],
+                'servicePincode': savedBody?['servicePincode'],
+                'phoneNumber': savedBody?['phoneNumber'],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/doctor/patients') {
+          return http.Response(
+            jsonEncode({
+              'doctor': {
+                'id': 'doc-1',
+                'email': 'clinician@test.invalid',
+                'fullName': 'Rohan Mehta',
+                'specializations': ['General Practitioner', 'Psychiatrist', 'Neurologist'],
+                'specialization': 'General Practitioner, Psychiatrist, Neurologist',
+                'servicePincode': '302017',
+                'phoneNumber': '9876543210',
+              },
+              'doctorPincodes': ['302017'],
+              'patients': [],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
+
+  testWidgets('admin hides pending submissions, replaces initial survey with view details, and shows registered patients on 3rd card', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 960);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_admin_token': 'test'});
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AdminDashboardPage(
+              initialAdmin: const {
+                'fullName': 'Admin User',
+                'email': 'admin@test.invalid',
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('INITIAL SURVEY'), findsNothing);
+        expect(find.text('VIEW DETAILS'), findsOneWidget);
+        expect(find.text('REGISTERED PATIENTS'), findsOneWidget);
+        expect(find.text('Pending Patient'), findsNothing);
+        expect(find.text('Completed Patient'), findsOneWidget);
+
+        // Open View Details modal and check Name, Pincode, Stage, Score
+        await tester.tap(find.text('View Details').first);
+        await tester.pumpAndSettle();
+        expect(find.text('View Details'), findsWidgets);
+        expect(find.text('Completed Patient'), findsWidgets);
+        expect(find.text('302017'), findsOneWidget);
+        expect(find.text('INITIAL'), findsOneWidget);
+        expect(find.text('42 pts'), findsOneWidget);
+
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+
+        // Tap 3rd card -> opens Participant Directory showing all registered patients
+        await tester.tap(find.text('REGISTERED PATIENTS'));
+        await tester.pumpAndSettle();
+        expect(find.text('PARTICIPANT DIRECTORY'), findsOneWidget);
+        expect(find.text('Registered Two'), findsOneWidget);
+
+        // Switch to Doctors tab -> no Dr. prefix & multi-specializations shown
+        await tester.tap(find.text('Doctors (1)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Vikram Rao'), findsOneWidget);
+        expect(find.text('Dr. Vikram Rao'), findsNothing);
+        expect(find.text('Psychiatrist'), findsOneWidget);
+        expect(find.text('Neurologist'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        switch (request.url.path) {
+          case '/admin/profile':
+            return http.Response('{"admin":{"fullName":"Admin User"}}', 200);
+          case '/admin/stats':
+            return http.Response(
+              jsonEncode({
+                'stats': {
+                  'totalUsers': 2,
+                  'initialSurveyCompleted': 1,
+                  'totalStage3Unlocked': 0,
+                  'active7d': 1,
+                  'active30d': 1,
+                },
+              }),
+              200,
+            );
+          case '/admin/submissions':
+            return http.Response(
+              jsonEncode({
+                'submissions': [
+                  {
+                    'id': 'sub-done',
+                    'patientName': 'Completed Patient',
+                    'email': 'done@test.invalid',
+                    'postcode': '302017',
+                    'type': 'INITIAL',
+                    'score': 42,
+                    'status': 'COMPLETED',
+                    'completedAt': '2026-12-01T10:00:00Z',
+                    'answers': {'q1': 2},
+                  },
+                  {
+                    'id': 'sub-pending',
+                    'patientName': 'Pending Patient',
+                    'email': 'pending@test.invalid',
+                    'postcode': '302018',
+                    'type': 'INITIAL',
+                    'score': 0,
+                    'status': 'IN_PROGRESS',
+                    'completedAt': null,
+                    'answers': {'q1': 0},
+                  },
+                ],
+              }),
+              200,
+            );
+          case '/admin/patients':
+            return http.Response(
+              jsonEncode({
+                'patients': [
+                  {
+                    'userId': 'u1',
+                    'fullName': 'Completed Patient',
+                    'email': 'done@test.invalid',
+                    'postcode': '302017',
+                    'gender': 'Male',
+                  },
+                  {
+                    'userId': 'u2',
+                    'fullName': 'Registered Two',
+                    'email': 'two@test.invalid',
+                    'postcode': '302019',
+                    'gender': 'Female',
+                  },
+                ],
+              }),
+              200,
+            );
+          case '/admin/doctors':
+            return http.Response(
+              jsonEncode({
+                'doctors': [
+                  {
+                    'id': 'd1',
+                    'fullName': 'Vikram Rao',
+                    'email': 'doc@test.invalid',
+                    'specializations': ['Psychiatrist', 'Neurologist'],
+                    'specialization': 'Psychiatrist, Neurologist',
+                    'servicePincode': '302017',
+                  },
+                ],
+              }),
+              200,
+            );
+          default:
+            return http.Response('{}', 200);
+        }
       }),
     );
   });

@@ -281,10 +281,15 @@ class AdminService {
     required String email,
     required String fullName,
     String? specialization,
+    List<String>? specializations,
     String? phoneNumber,
     String? servicePincode,
   }) async {
     final uri = Uri.parse('$baseUrl/admin/doctors');
+    final specList = specializations
+        ?.map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
     final response = await _sendAuthed(
       (headers) => http
           .post(
@@ -294,7 +299,11 @@ class AdminService {
               'email': email.trim().toLowerCase(),
               'fullName': fullName.trim(),
               'name': fullName.trim(),
-              if (specialization != null) 'specialization': specialization.trim(),
+              if (specList != null) ...{
+                'specializations': specList,
+                'specialization': specList.join(', '),
+              } else if (specialization != null)
+                'specialization': specialization.trim(),
               if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
               if (servicePincode != null) 'servicePincode': servicePincode.trim(),
             }),
@@ -315,10 +324,15 @@ class AdminService {
     String id, {
     String? fullName,
     String? specialization,
+    List<String>? specializations,
     String? phoneNumber,
     String? servicePincode,
   }) async {
     final uri = Uri.parse('$baseUrl/admin/doctors/$id');
+    final specList = specializations
+        ?.map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
     final response = await _sendAuthed(
       (headers) => http
           .put(
@@ -327,7 +341,11 @@ class AdminService {
             body: jsonEncode({
               if (fullName != null) 'fullName': fullName.trim(),
               if (fullName != null) 'name': fullName.trim(),
-              if (specialization != null) 'specialization': specialization.trim(),
+              if (specList != null) ...{
+                'specializations': specList,
+                'specialization': specList.join(', '),
+              } else if (specialization != null)
+                'specialization': specialization.trim(),
               if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
               if (servicePincode != null) 'servicePincode': servicePincode.trim(),
             }),

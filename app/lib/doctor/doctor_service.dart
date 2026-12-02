@@ -296,10 +296,15 @@ class DoctorService {
   static Future<Map<String, dynamic>> updateProfile({
     String? name,
     String? specialization,
+    List<String>? specializations,
     String? servicePincode,
     String? phoneNumber,
   }) async {
     final uri = Uri.parse('$baseUrl/doctor/profile');
+    final specList = specializations
+        ?.map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
     final response = await _sendAuthed(
       (headers) => http
           .put(
@@ -307,7 +312,11 @@ class DoctorService {
             headers: headers,
             body: jsonEncode({
               if (name != null) 'name': name.trim(),
-              if (specialization != null) 'specialization': specialization.trim(),
+              if (specList != null) ...{
+                'specializations': specList,
+                'specialization': specList.join(', '),
+              } else if (specialization != null)
+                'specialization': specialization.trim(),
               if (servicePincode != null) 'servicePincode': servicePincode.trim(),
               if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
             }),

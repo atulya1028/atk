@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'doctor_profile_setup_page.dart';
 import 'doctor_service.dart';
+import 'doctor_specialization_picker.dart';
 import '../common/services/http_helpers.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
@@ -132,9 +133,15 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     List<String> doctorPincodes,
   ) async {
     final nameCtrl = TextEditingController(text: (doctor['fullName'] ?? doctor['name'])?.toString() ?? '');
-    final specCtrl = TextEditingController(
-      text: doctor['specialization']?.toString() ?? 'General Practitioner',
+    final customSpecCtrl = TextEditingController();
+    final initialSpecs = parseDoctorSpecializations(
+      doctor['specializations'],
+      doctor['specialization'] ?? 'General Practitioner',
     );
+    List<String> editSpecs = initialSpecs.isNotEmpty
+        ? List<String>.from(initialSpecs)
+        : ['General Practitioner'];
+    String? specError;
     final phoneCtrl = TextEditingController(
       text: doctor['phoneNumber']?.toString() ?? '',
     );
@@ -205,7 +212,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         decoration: const InputDecoration(
                           labelText: 'Full Name',
-                          hintText: 'Dr. Jane Doe',
+                          hintText: 'e.g. Jane Doe (add Dr. manually if desired)',
                           prefixIcon: Icon(Icons.person_outline),
                         ),
                         inputFormatters: [
@@ -222,25 +229,24 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: specCtrl,
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        decoration: const InputDecoration(
-                          labelText: 'Specialization',
-                          hintText: 'e.g. Psychiatry, Addiction Medicine',
-                          prefixIcon: Icon(Icons.medical_services_outlined),
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s&/,\.\'-]")),
-                          LengthLimitingTextInputFormatter(60),
-                        ],
-                        validator: (v) {
-                          final spec = (v ?? '').trim();
-                          if (spec.isEmpty) return 'Specialization is mandatory';
-                          if (spec.length < 2) return 'Specialization must be at least 2 characters';
-                          return null;
-                        },
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Clinical Specializations *',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 6),
+                      DoctorSpecializationPicker(
+                        selected: editSpecs,
+                        customController: customSpecCtrl,
+                        errorText: specError,
+                        enabled: !isSaving,
+                        accentColor: _primaryColor,
+                        onChanged: (next) => setDialogState(() {
+                          editSpecs = next;
+                          specError = next.isEmpty
+                              ? 'Select at least one specialization'
+                              : null;
+                        }),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -374,6 +380,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                   onPressed: isSaving
                       ? null
                       : () async {
+                          if (editSpecs.isEmpty) {
+                            setDialogState(() => specError = 'Select at least one specialization');
+                            return;
+                          }
                           if (editPincodes.isEmpty) {
                             setDialogState(() => pinError = 'At least one service pincode is required');
                             return;
@@ -384,7 +394,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                               final cleanPincodes = editPincodes.join(', ');
                               await DoctorService.updateProfile(
                                 name: nameCtrl.text.trim(),
-                                specialization: specCtrl.text.trim(),
+                                specializations: editSpecs,
                                 phoneNumber: phoneCtrl.text.trim(),
                                 servicePincode: cleanPincodes,
                               );
@@ -420,7 +430,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     );
 
     nameCtrl.dispose();
-    specCtrl.dispose();
+    customSpecCtrl.dispose();
     phoneCtrl.dispose();
     pinInputCtrl.dispose();
 
@@ -573,7 +583,11 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
     final rawDoctorName = (doctor['fullName'] ?? doctor['name'] ?? '').toString().trim();
     final doctorName = rawDoctorName.isNotEmpty ? rawDoctorName : 'Doctor';
     final email = doctor['email'] ?? '';
-    final specialization = doctor['specialization'] ?? 'General Practitioner';
+    final specList = parseDoctorSpecializations(
+      doctor['specializations'],
+      doctor['specialization'] ?? 'General Practitioner',
+    );
+    final specialization = (specList.isNotEmpty ? specList : ['General Practitioner']).join(' • ');
     final phone = doctor['phoneNumber'] ?? 'Not set';
 
     final criticalCount = allPatients.where((p) => p['isCriticalRisk'] == true).length;
@@ -765,7 +779,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Dr. $doctorName',
+                                doctorName,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 20,
