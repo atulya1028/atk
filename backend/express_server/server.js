@@ -2608,10 +2608,10 @@ app.get(
     const settings = await getSurveySettings();
 
     const [totalSubmissions, criticalSubmissions, totalUsers, totalDoctors] = await Promise.all([
-      prisma.surveySubmission.count(),
-      prisma.surveySubmission.count({ where: { score: { gte: settings.threshold } } }),
+      prisma.surveySubmission.count({ where: { completedAt: { not: null } } }),
+      prisma.surveySubmission.count({ where: { completedAt: { not: null }, score: { gte: settings.threshold } } }),
       prisma.user.count({ where: { role: "user" } }),
-      prisma.doctor.count(),
+      prisma.user.count({ where: { role: "doctor" } }),
     ]);
 
     const mem = process.memoryUsage();
