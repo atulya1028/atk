@@ -144,20 +144,6 @@ async function getSurveySettings() {
   return cachedSurveySettings;
 }
 
-async function loadSurveyQuestionCatalog() {
-  const [initialQs, detailedQs, mentalQs] = await Promise.all([
-    questionsForType("INITIAL"),
-    questionsForType("DETAILED"),
-    questionsForType("MENTAL"),
-  ]);
-  return {
-    INITIAL: initialQs,
-    DETAILED: detailedQs,
-    MENTAL: mentalQs,
-    MENTAL_STANDALONE: mentalQs,
-  };
-}
-
 async function saveSurveySettings(nextSettings) {
   cachedSurveySettings = nextSettings;
   await prisma.surveyQuestion.upsert({
