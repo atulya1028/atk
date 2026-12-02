@@ -2,12 +2,10 @@ import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/intro_cubit.dart';
-import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 
-import '../../admin/admin_service.dart';
+import '../../common/services/session_router.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
-import '../../doctor/doctor_service.dart';
 
 /// Swipeable welcome screens with a centered illustration, text, progress dots,
 /// and a next-step button.
@@ -27,29 +25,20 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
   @override
   void initState() {
     super.initState();
-    _restorePersistedSession();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restorePersistedSession();
+    });
   }
 
   Future<void> _restorePersistedSession() async {
-    try {
-      final patientRoute = await ApiClient.resolveAuthenticatedRoute();
-      if (!mounted) return;
-      if (patientRoute != null) {
-        final email = await ApiClient.savedEmail();
-        if (!mounted) return;
-        Navigator.pushReplacementNamed(context, patientRoute, arguments: email);
-        return;
-      }
-      final doctorRoute = await DoctorService.resolveAuthenticatedRoute();
-      if (!mounted) return;
-      if (doctorRoute != null) {
-        Navigator.pushReplacementNamed(context, doctorRoute);
-        return;
-      }
-      if (await AdminService.isLoggedIn() && mounted) {
-        Navigator.pushReplacementNamed(context, '/admin-dashboard');
-      }
-    } catch (_) {}
+    final dest = await SessionRouter.resolveStartupDestination();
+    if (!mounted || dest.route == '/') return;
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      dest.route,
+      (_) => false,
+      arguments: dest.email,
+    );
   }
 
   static const _slides = <_Slide>[

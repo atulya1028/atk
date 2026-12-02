@@ -38,7 +38,9 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     ApiClient.loadSavedBaseUrl();
-    _restoreSession();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restoreSession();
+    });
   }
 
   Future<void> _restoreSession() async {

@@ -29,14 +29,29 @@ import 'doctor/doctor_profile_setup_page.dart';
 import 'doctor/doctor_dashboard_page.dart';
 import 'admin/admin_login_page.dart';
 import 'admin/admin_dashboard_page.dart';
+import 'common/services/session_router.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
-  runApp(const MyApp());
+  final startup = await SessionRouter.resolveStartupDestination();
+  runApp(
+    MyApp(
+      initialRoute: startup.route,
+      initialEmail: startup.email,
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({
+    super.key,
+    this.initialRoute = '/',
+    this.initialEmail = '',
+  });
+
+  final String initialRoute;
+  final String initialEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +159,7 @@ class MyApp extends StatelessWidget {
             ),
           ),
 
-          initialRoute: '/',
+          initialRoute: initialRoute,
 
           routes: {
             '/': (context) => BlocProvider(
@@ -198,7 +213,7 @@ class MyApp extends StatelessWidget {
                 email:
                     ModalRoute.of(context)?.settings.arguments is String
                         ? ModalRoute.of(context)!.settings.arguments as String
-                        : '',
+                        : initialEmail,
               ),
             ),
             '/doctor': (context) => const DoctorLoginPage(),

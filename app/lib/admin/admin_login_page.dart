@@ -37,7 +37,9 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   @override
   void initState() {
     super.initState();
-    _restoreSession();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restoreSession();
+    });
   }
 
   Future<void> _restoreSession() async {
@@ -54,8 +56,9 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     super.dispose();
   }
 
-  void _openDashboard() =>
-      Navigator.of(context).pushReplacementNamed('/admin-dashboard');
+  void _openDashboard() => Navigator.of(
+    context,
+  ).pushNamedAndRemoveUntil('/admin-dashboard', (_) => false);
 
   Future<void> _submit() async {
     if (_loading) return;

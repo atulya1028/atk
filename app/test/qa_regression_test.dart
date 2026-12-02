@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:atk/admin/admin_dashboard_page.dart';
 import 'package:atk/admin/admin_service.dart';
 import 'package:atk/common/services/http_helpers.dart';
+import 'package:atk/common/services/session_router.dart';
 import 'package:atk/doctor/doctor_dashboard_page.dart';
 import 'package:atk/doctor/doctor_login_page.dart';
 import 'package:atk/doctor/doctor_service.dart';
@@ -375,6 +376,7 @@ void main() {
     await AppStorage.write(key: 'atk_doctor_token', value: doctorJwt);
     await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
     await AppStorage.write(key: 'atk_doctor_email', value: 'doc@test.invalid');
+    expect((await SessionRouter.resolveStartupDestination()).route, '/doctor-dashboard');
 
     await http.runWithClient(
       () async {
@@ -391,5 +393,39 @@ void main() {
       },
       () => MockClient((_) async => http.Response('{}', 200)),
     );
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(MyApp(key: UniqueKey()));
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome to NovTek ATK'), findsNothing);
+        expect(find.byType(DoctorDashboardPage), findsOneWidget);
+        expect(find.text('CLINICAL DOCTOR'), findsOneWidget);
+      },
+      () => MockClient((_) async => http.Response('{"doctor":{"fullName":"Clinician One","servicePincode":"302017"},"patients":[]}', 200)),
+    );
+
+    await DoctorService.signOut();
+    final adminJwt = makeJwt({'sub': 'a-1', 'role': 'admin'});
+    await AppStorage.write(key: 'atk_admin_token', value: adminJwt);
+    expect((await SessionRouter.resolveStartupDestination()).route, '/admin-dashboard');
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(MyApp(key: UniqueKey()));
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome to NovTek ATK'), findsNothing);
+        expect(find.byType(AdminDashboardPage), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/admin/profile') {
+          return http.Response('{"admin":{"fullName":"Administrator"}}', 200);
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await AdminService.signOut();
+    expect((await SessionRouter.resolveStartupDestination()).route, '/');
   });
 }

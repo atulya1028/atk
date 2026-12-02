@@ -67,14 +67,16 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   @override
   void initState() {
     super.initState();
-    _restoreSession();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restoreSession();
+    });
   }
 
   Future<void> _restoreSession() async {
     try {
       final route = await DoctorService.resolveAuthenticatedRoute();
       if (!mounted || route == null || _isLoading) return;
-      Navigator.of(context).pushReplacementNamed(route);
+      Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
     } catch (_) {}
   }
 
