@@ -83,3 +83,12 @@ test("production CORS allowlist rejects lookalike and wildcards not in APP_ORIGI
   assert.equal(isAllowedOrigin("http://attacker.nip.io"), false);
   assert.equal(isAllowedOrigin("http://localhost:3000"), false);
 });
+
+test("scrypt password hashing verifies matching password and rejects wrong/malformed values", async () => {
+  const { hashPassword, verifyPassword } = await import("../middleware/auth.js");
+  const digest = await hashPassword("StrongPass123!");
+  assert.ok(digest.startsWith("scrypt$"));
+  assert.equal(await verifyPassword("StrongPass123!", digest), true);
+  assert.equal(await verifyPassword("WrongPass123!", digest), false);
+  assert.equal(await verifyPassword("StrongPass123!", "invalid-hash"), false);
+});

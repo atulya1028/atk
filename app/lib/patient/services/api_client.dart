@@ -141,8 +141,44 @@ class ApiClient {
     return decoded;
   }
 
-  static Future<void> sendOtp(String email, {String role = 'user'}) async {
-    await _request('/auth/send-otp', body: {'email': email, 'role': role});
+  static Future<void> sendOtp(
+    String email, {
+    String role = 'user',
+    String? purpose,
+  }) async {
+    await _request(
+      '/auth/send-otp',
+      body: {
+        'email': email,
+        'role': role,
+        'purpose': ?purpose,
+      },
+    );
+  }
+
+  static Future<bool> loginWithPassword(
+    String email,
+    String password, {
+    String role = 'user',
+  }) async {
+    final result = await _request(
+      '/auth/login',
+      body: {'email': email, 'password': password, 'role': role},
+    );
+    return _saveAuthSession(result, email);
+  }
+
+  static Future<bool> registerWithOtp({
+    required String email,
+    required String password,
+    required String otp,
+    String role = 'user',
+  }) async {
+    final result = await _request(
+      '/auth/register',
+      body: {'email': email, 'password': password, 'otp': otp, 'role': role},
+    );
+    return _saveAuthSession(result, email);
   }
 
   static Future<bool> verifyOtp(String email, String otp, {String role = 'user'}) async {
@@ -150,6 +186,13 @@ class ApiClient {
       '/auth/verify-otp',
       body: {'email': email, 'otp': otp, 'role': role},
     );
+    return _saveAuthSession(result, email);
+  }
+
+  static Future<bool> _saveAuthSession(
+    Map<String, dynamic> result,
+    String email,
+  ) async {
     final accessToken = (result['accessToken'] ?? result['token']) as String?;
     if (accessToken == null || accessToken.isEmpty) {
       throw const ApiException('Sign-in did not return a session. Please try again.');

@@ -1,9 +1,36 @@
 import crypto from "node:crypto";
+import { promisify } from "node:util";
 import jwt from "jsonwebtoken";
 import { prisma } from "../db.js";
 
+const scryptAsync = promisify(crypto.scrypt);
+const SCRYPT_KEYLEN = 64;
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+
 export const hashToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
+
+/** Hashes a plaintext password with a per-user random salt via scrypt. */
+export async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = await scryptAsync(password, salt, SCRYPT_KEYLEN, SCRYPT_PARAMS);
+  return `scrypt$${salt}$${Buffer.from(derived).toString("hex")}`;
+}
+
+/** Verifies a plaintext password against a stored scrypt hash using constant-time comparison. */
+export async function verifyPassword(password, storedHash) {
+  if (typeof password !== "string" || typeof storedHash !== "string") return false;
+  const parts = storedHash.split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, salt, hashHex] = parts;
+  if (!salt || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  if (expected.length !== SCRYPT_KEYLEN) return false;
+  const derived = Buffer.from(
+    await scryptAsync(password, salt, SCRYPT_KEYLEN, SCRYPT_PARAMS),
+  );
+  return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+}
 
 export const asyncRoute = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res, next)).catch(next);

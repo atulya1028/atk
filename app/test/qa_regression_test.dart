@@ -3,9 +3,12 @@ import 'dart:convert';
 import 'package:atk/admin/admin_dashboard_page.dart';
 import 'package:atk/admin/admin_service.dart';
 import 'package:atk/doctor/doctor_dashboard_page.dart';
+import 'package:atk/doctor/doctor_login_page.dart';
 import 'package:atk/doctor/doctor_service.dart';
+import 'package:atk/patient/bloc/login_cubit.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
+import 'package:atk/patient/pages/login_page.dart';
 import 'package:atk/patient/pages/survey_question_page.dart';
 import 'package:atk/patient/pages/survey_questions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -219,5 +222,93 @@ void main() {
       },
       () => MockClient((request) async => http.Response('{}', 200)),
     );
+  });
+
+  testWidgets('patient login toggles cleanly between password sign-in and OTP registration', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider(
+          create: (_) => LoginCubit(),
+          child: const LoginPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('patient_email_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('patient_password_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('patient_confirm_password_field')), findsNothing);
+    expect(find.byKey(const ValueKey('patient_otp_field')), findsNothing);
+    expect(find.byKey(const ValueKey('patient_send_otp_button')), findsNothing);
+    expect(find.textContaining("Don't have an account? Register"), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('patient_toggle_auth_mode_button')));
+    await tester.tap(find.byKey(const ValueKey('patient_toggle_auth_mode_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('patient_email_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('patient_password_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('patient_confirm_password_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('patient_otp_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('patient_send_otp_button')), findsOneWidget);
+    expect(find.textContaining('Already a user? Sign in'), findsOneWidget);
+
+    final emailY = tester.getTopLeft(find.byKey(const ValueKey('patient_email_field'))).dy;
+    final passY = tester.getTopLeft(find.byKey(const ValueKey('patient_password_field'))).dy;
+    final confirmY = tester.getTopLeft(find.byKey(const ValueKey('patient_confirm_password_field'))).dy;
+    final otpY = tester.getTopLeft(find.byKey(const ValueKey('patient_otp_field'))).dy;
+    expect(emailY < passY, isTrue);
+    expect(passY < confirmY, isTrue);
+    expect(confirmY < otpY, isTrue);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('patient_toggle_auth_mode_button')));
+    await tester.tap(find.byKey(const ValueKey('patient_toggle_auth_mode_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('patient_otp_field')), findsNothing);
+    expect(find.byKey(const ValueKey('patient_send_otp_button')), findsNothing);
+  });
+
+  testWidgets('doctor login toggles cleanly between password sign-in and OTP registration', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MaterialApp(home: DoctorLoginPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Doctor Login'), findsOneWidget);
+    expect(find.byKey(const ValueKey('doctor_email_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('doctor_password_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('doctor_confirm_password_field')), findsNothing);
+    expect(find.byKey(const ValueKey('doctor_otp_field')), findsNothing);
+    expect(find.byKey(const ValueKey('doctor_send_otp_button')), findsNothing);
+    expect(find.text("Don't have an account? Register"), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('doctor_toggle_auth_mode_button')));
+    await tester.tap(find.byKey(const ValueKey('doctor_toggle_auth_mode_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('doctor_email_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('doctor_password_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('doctor_confirm_password_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('doctor_otp_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('doctor_send_otp_button')), findsOneWidget);
+    expect(find.text('Already a user? Sign in'), findsOneWidget);
+
+    final emailY = tester.getTopLeft(find.byKey(const ValueKey('doctor_email_field'))).dy;
+    final passY = tester.getTopLeft(find.byKey(const ValueKey('doctor_password_field'))).dy;
+    final confirmY = tester.getTopLeft(find.byKey(const ValueKey('doctor_confirm_password_field'))).dy;
+    final otpY = tester.getTopLeft(find.byKey(const ValueKey('doctor_otp_field'))).dy;
+    expect(emailY < passY, isTrue);
+    expect(passY < confirmY, isTrue);
+    expect(confirmY < otpY, isTrue);
   });
 }

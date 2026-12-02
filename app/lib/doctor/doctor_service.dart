@@ -96,14 +96,21 @@ class DoctorService {
   static Map<String, dynamic> _safeJsonDecode(String body) =>
       AtkHttpHelpers.safeJsonDecode(body);
 
-  static Future<Map<String, dynamic>> sendOtp(String email) async {
+  static Future<Map<String, dynamic>> sendOtp(
+    String email, {
+    String? purpose,
+  }) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/send-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
           headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({'email': email.trim().toLowerCase(), 'role': 'doctor'}),
+          body: jsonEncode({
+            'email': email.trim().toLowerCase(),
+            'role': 'doctor',
+            'purpose': ?purpose,
+          }),
         )
         .timeout(const Duration(seconds: 60)));
 
@@ -116,6 +123,66 @@ class DoctorService {
     }
 
     return decoded;
+  }
+
+  static Future<Map<String, dynamic>> loginWithPassword(
+    String email,
+    String password,
+  ) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
+    final uri = Uri.parse('$baseUrl/auth/login');
+    final response = await _sendSafe(() => http
+        .post(
+          uri,
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'email': email.trim().toLowerCase(),
+            'password': password,
+            'role': 'doctor',
+          }),
+        )
+        .timeout(const Duration(seconds: 60)));
+
+    final decoded = _safeJsonDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        decoded['error'] as String? ?? 'Invalid email or password (${response.statusCode}).',
+      );
+    }
+
+    return _saveDoctorSession(decoded, email);
+  }
+
+  static Future<Map<String, dynamic>> registerWithOtp({
+    required String email,
+    required String password,
+    required String otp,
+  }) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
+    final uri = Uri.parse('$baseUrl/auth/register');
+    final response = await _sendSafe(() => http
+        .post(
+          uri,
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'email': email.trim().toLowerCase(),
+            'password': password,
+            'otp': otp.trim(),
+            'role': 'doctor',
+          }),
+        )
+        .timeout(const Duration(seconds: 60)));
+
+    final decoded = _safeJsonDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        decoded['error'] as String? ?? 'Registration failed (${response.statusCode}).',
+      );
+    }
+
+    return _saveDoctorSession(decoded, email);
   }
 
   static Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
@@ -141,6 +208,13 @@ class DoctorService {
       );
     }
 
+    return _saveDoctorSession(decoded, email);
+  }
+
+  static Future<Map<String, dynamic>> _saveDoctorSession(
+    Map<String, dynamic> decoded,
+    String email,
+  ) async {
     final accessToken = decoded['accessToken'] as String?;
     final refreshToken = decoded['refreshToken'] as String?;
     if (accessToken == null || accessToken.isEmpty) {

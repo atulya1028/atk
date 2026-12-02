@@ -9,7 +9,7 @@ import 'package:atk/patient/services/api_client.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 
-/// Passwordless email sign-in with a one-time verification code.
+/// Patient email and password sign-in with OTP-verified registration.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -27,8 +27,12 @@ class _LoginPageState extends State<LoginPage> {
 
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
-  final _boxes = List.generate(6, (_) => TextEditingController());
-  final _nodes = List.generate(6, (_) => FocusNode());
+  final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
+  final _otpController = TextEditingController();
+  final _otpFocusNode = FocusNode();
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   @override
   void initState() {
@@ -39,16 +43,12 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void dispose() {
     _email.dispose();
-    for (final c in _boxes) {
-      c.dispose();
-    }
-    for (final n in _nodes) {
-      n.dispose();
-    }
+    _password.dispose();
+    _confirmPassword.dispose();
+    _otpController.dispose();
+    _otpFocusNode.dispose();
     super.dispose();
   }
-
-  String get _code => _boxes.map((c) => c.text).join();
 
   // ---------- Validation ----------
 
@@ -61,41 +61,76 @@ class _LoginPageState extends State<LoginPage> {
     return null;
   }
 
-  String? _validateCode() {
-    final code = _code;
-    if (code.isEmpty) return 'Please enter the 6-digit code';
-    if (code.length != 6) return 'The code must be 6 digits';
+  String? _validatePassword(String? value, {required bool isRegisterMode}) {
+    final password = value ?? '';
+    if (password.isEmpty) return 'Please enter your password';
+    if (isRegisterMode && password.length < 8) {
+      return 'Password must be at least 8 characters';
+    }
+    return null;
+  }
+
+  String? _validateConfirmPassword(String? value) {
+    final confirm = value ?? '';
+    if (confirm.isEmpty) return 'Please confirm your password';
+    if (confirm != _password.text) return 'Passwords do not match';
+    return null;
+  }
+
+  String? _validateOtp(String? value) {
+    final code = (value ?? '').trim();
+    if (code.isEmpty) return 'Please enter the 6-digit OTP';
+    if (code.length != 6) return 'OTP must be 6 digits';
     return null;
   }
 
   // ---------- Actions ----------
 
-  Future<void> _sendCode() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _sendOtp() async {
+    final cubit = context.read<LoginCubit>();
+    cubit.clearError();
+    final emailError = _validateEmail(_email.text);
+    if (emailError != null) {
+      cubit.showError(emailError);
+      return;
+    }
     try {
-      await context.read<LoginCubit>().sendCode(_email.text.trim());
-      if (mounted && context.read<LoginCubit>().state.otpSent) {
-        _nodes.first.requestFocus();
+      await cubit.sendCode(_email.text.trim(), purpose: 'register');
+      if (mounted && cubit.state.otpSent) {
+        _otpFocusNode.requestFocus();
       }
     } catch (_) {}
   }
 
-  Future<void> _verify() async {
-    final problem = _validateCode();
-    if (problem != null) {
-      context.read<LoginCubit>().showError(problem);
-      return;
-    }
+  Future<void> _signIn() async {
+    final cubit = context.read<LoginCubit>();
+    cubit.clearError();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     try {
-      await context.read<LoginCubit>().verify(_email.text.trim(), _code);
+      await cubit.signIn(_email.text.trim(), _password.text);
     } catch (_) {}
   }
 
-  void _onBoxChanged(int i, String v) {
-    context.read<LoginCubit>().clearError();
-    if (v.isNotEmpty && i < 5) _nodes[i + 1].requestFocus();
-    if (v.isEmpty && i > 0) _nodes[i - 1].requestFocus();
-    if (_code.length == 6) _verify();
+  Future<void> _register() async {
+    final cubit = context.read<LoginCubit>();
+    cubit.clearError();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    try {
+      await cubit.register(
+        email: _email.text.trim(),
+        password: _password.text,
+        otp: _otpController.text.trim(),
+      );
+    } catch (_) {}
+  }
+
+  void _toggleAuthMode() {
+    _password.clear();
+    _confirmPassword.clear();
+    _otpController.clear();
+    _obscurePassword = true;
+    _obscureConfirmPassword = true;
+    context.read<LoginCubit>().toggleAuthMode();
   }
 
   // ---------- UI ----------
@@ -147,14 +182,16 @@ class _LoginPageState extends State<LoginPage> {
               children: [
                 if (constraints.maxHeight >= 150)
                   SizedBox(
-                    height: compact ? 56 : constraints.maxHeight * 0.4,
+                    height: compact
+                        ? 56
+                        : (constraints.maxHeight * 0.24).clamp(112.0, 200.0),
                     child: Padding(
                       padding: compact
                           ? const EdgeInsets.symmetric(
                               horizontal: 24,
                               vertical: 6,
                             )
-                          : const EdgeInsets.fromLTRB(24, 12, 24, 20),
+                          : const EdgeInsets.fromLTRB(24, 8, 24, 10),
                       child: Column(
                         children: [
                           Row(
@@ -182,14 +219,14 @@ class _LoginPageState extends State<LoginPage> {
                           if (!compact) const Spacer(),
                           if (!compact)
                             Container(
-                              width: 72,
-                              height: 72,
+                              width: 60,
+                              height: 60,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.12),
                                 shape: BoxShape.circle,
                               ),
                               child: const Center(
-                                child: NovtekLogoIcon(size: 48),
+                                child: NovtekLogoIcon(size: 40),
                               ),
                             ),
                           if (!compact) const Spacer(),
@@ -207,7 +244,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
                       child: ResponsiveContent(
                         maxWidth: 600,
                         child: Form(
@@ -225,31 +262,29 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 textAlign: TextAlign.center,
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
                               const Text(
                                 'Continue your journey to wellness',
                                 style: TextStyle(
                                   fontSize: 15,
-                                  height: 1.5,
+                                  height: 1.4,
                                   color: _muted,
                                 ),
                                 textAlign: TextAlign.center,
                               ),
-                              const SizedBox(height: 28),
-
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 18),
                               TextFormField(
+                                key: const ValueKey('patient_email_field'),
                                 maxLength: 50,
                                 controller: _email,
-                                enabled: !state.otpSent && !state.loading,
+                                enabled: !state.loading,
                                 keyboardType: TextInputType.emailAddress,
                                 autofillHints: const [AutofillHints.email],
                                 autovalidateMode:
                                     AutovalidateMode.onUserInteraction,
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: state.loading || state.otpSent
-                                    ? null
-                                    : (_) => _sendCode(),
+                                textInputAction: TextInputAction.next,
+                                onChanged: (_) =>
+                                    context.read<LoginCubit>().clearError(),
                                 decoration: _fieldDecoration('Enter Email'),
                                 inputFormatters: [
                                   FilteringTextInputFormatter.deny(
@@ -265,137 +300,185 @@ class _LoginPageState extends State<LoginPage> {
                                   }),
                                 ],
                                 validator: _validateEmail,
-                                readOnly: state.otpSent,
                               ),
-                              if (state.otpSent)
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    TextButton(
-                                      onPressed: () {
-                                        for (final box in _boxes) {
-                                          box.clear();
-                                        }
-                                        context.read<LoginCubit>().resetOtp();
-                                      },
-                                      child: const Text('Change email'),
+                              const SizedBox(height: 14),
+                              TextFormField(
+                                key: const ValueKey('patient_password_field'),
+                                controller: _password,
+                                enabled: !state.loading,
+                                obscureText: _obscurePassword,
+                                autofillHints: [
+                                  state.isRegisterMode
+                                      ? AutofillHints.newPassword
+                                      : AutofillHints.password,
+                                ],
+                                autovalidateMode:
+                                    AutovalidateMode.onUserInteraction,
+                                textInputAction: state.isRegisterMode
+                                    ? TextInputAction.next
+                                    : TextInputAction.done,
+                                onFieldSubmitted: state.isRegisterMode || state.loading
+                                    ? null
+                                    : (_) => _signIn(),
+                                onChanged: (_) =>
+                                    context.read<LoginCubit>().clearError(),
+                                decoration: _fieldDecoration(
+                                  state.isRegisterMode
+                                      ? 'Create Password'
+                                      : 'Enter Password',
+                                  icon: Icons.lock_outline,
+                                  suffixIcon: IconButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: _muted,
                                     ),
-                                  ],
-                                ),
-                              // Code boxes
-                              if (state.otpSent) ...[
-                                const SizedBox(height: 24),
-                                const Text(
-                                  'Enter code',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
+                                validator: (v) => _validatePassword(
+                                  v,
+                                  isRegisterMode: state.isRegisterMode,
+                                ),
+                              ),
+                              if (state.isRegisterMode) ...[
+                                const SizedBox(height: 14),
+                                TextFormField(
+                                  key: const ValueKey(
+                                    'patient_confirm_password_field',
+                                  ),
+                                  controller: _confirmPassword,
+                                  enabled: !state.loading,
+                                  obscureText: _obscureConfirmPassword,
+                                  autofillHints: const [
+                                    AutofillHints.newPassword,
+                                  ],
+                                  autovalidateMode:
+                                      AutovalidateMode.onUserInteraction,
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) =>
+                                      context.read<LoginCubit>().clearError(),
+                                  decoration: _fieldDecoration(
+                                    'Confirm Password',
+                                    icon: Icons.lock_outline,
+                                    suffixIcon: IconButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          _obscureConfirmPassword =
+                                              !_obscureConfirmPassword;
+                                        });
+                                      },
+                                      icon: Icon(
+                                        _obscureConfirmPassword
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                        color: _muted,
+                                      ),
+                                    ),
+                                  ),
+                                  validator: _validateConfirmPassword,
+                                ),
+                                const SizedBox(height: 14),
                                 Row(
-                                  children: List.generate(6, (i) {
-                                    return Expanded(
-                                      child: Padding(
-                                        padding: EdgeInsets.only(
-                                          right: i == 5 ? 0 : 10,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        key: const ValueKey('patient_otp_field'),
+                                        controller: _otpController,
+                                        focusNode: _otpFocusNode,
+                                        enabled: !state.loading,
+                                        keyboardType: TextInputType.number,
+                                        maxLength: 6,
+                                        textInputAction: TextInputAction.done,
+                                        onFieldSubmitted: state.loading
+                                            ? null
+                                            : (_) => _register(),
+                                        onChanged: (_) => context
+                                            .read<LoginCubit>()
+                                            .clearError(),
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                        ],
+                                        decoration: _fieldDecoration(
+                                          'Enter OTP',
+                                          icon: Icons.verified_user_outlined,
+                                        ).copyWith(
+                                          counterText: '',
+                                          prefixIconConstraints:
+                                              const BoxConstraints(
+                                                minWidth: 40,
+                                                maxWidth: 40,
+                                              ),
                                         ),
-                                        child: SizedBox(
-                                          height: 60,
-                                          child: TextField(
-                                            controller: _boxes[i],
-                                            focusNode: _nodes[i],
-                                            enabled: !state.loading,
-                                            readOnly: state.loading,
-                                            textAlign: TextAlign.center,
-                                            keyboardType: TextInputType.number,
-                                            maxLength: 1,
-                                            inputFormatters: [
-                                              FilteringTextInputFormatter
-                                                  .digitsOnly,
-                                            ],
-                                            style: const TextStyle(
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w700,
+                                        validator: _validateOtp,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 122,
+                                        minHeight: 56,
+                                      ),
+                                      child: SizedBox(
+                                        height: 56,
+                                        child: OutlinedButton(
+                                          key: const ValueKey(
+                                            'patient_send_otp_button',
+                                          ),
+                                          onPressed:
+                                              state.loading || state.seconds > 0
+                                                  ? null
+                                                  : _sendOtp,
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: _teal,
+                                            side: const BorderSide(
+                                              color: _teal,
+                                              width: 1.5,
                                             ),
-                                            decoration: InputDecoration(
-                                              counterText: '',
-                                              filled: true,
-                                              fillColor: Colors.white,
-                                              contentPadding: EdgeInsets.zero,
-                                              enabledBorder: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(15),
-                                                borderSide: BorderSide(
-                                                  color: state.error != null
-                                                      ? _danger
-                                                      : _border,
-                                                  width: 1.5,
-                                                ),
-                                              ),
-                                              focusedBorder: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(15),
-                                                borderSide: const BorderSide(
-                                                  color: _teal,
-                                                  width: 2,
-                                                ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(15),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                            ),
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              state.seconds > 0
+                                                  ? 'Resend (${state.seconds}s)'
+                                                  : 'Send OTP',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
                                               ),
                                             ),
-                                            onChanged: (v) =>
-                                                _onBoxChanged(i, v),
                                           ),
                                         ),
                                       ),
-                                    );
-                                  }),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 14),
-                                Wrap(
-                                  spacing: 12,
-                                  runSpacing: 4,
-                                  children: [
-                                    const Text(
-                                      'Code valid for 10 minutes',
+                                if (state.otpSent) ...[
+                                  const SizedBox(height: 8),
+                                  const Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'Verification code sent. Valid for 10 minutes.',
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: _muted,
                                       ),
                                     ),
-                                    state.seconds > 0
-                                        ? Text(
-                                            'Resend in 0:${state.seconds.toString().padLeft(2, '0')}',
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              color: _muted,
-                                            ),
-                                          )
-                                        : TextButton(
-                                            onPressed: state.loading
-                                                ? null
-                                                : _sendCode,
-                                            style: TextButton.styleFrom(
-                                              minimumSize: Size.zero,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 4,
-                                                    vertical: 6,
-                                                  ),
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                            ),
-                                            child: const Text(
-                                              'Resend OTP',
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w700,
-                                                color: _teal,
-                                              ),
-                                            ),
-                                          ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ],
 
                               if (state.error != null) ...[
@@ -409,13 +492,18 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ],
 
-                              const SizedBox(height: 32),
+                              const SizedBox(height: 28),
                               ResponsiveAction(
                                 height: 56,
                                 child: FilledButton(
+                                  key: const ValueKey(
+                                    'patient_auth_submit_button',
+                                  ),
                                   onPressed: state.loading
                                       ? null
-                                      : (state.otpSent ? _verify : _sendCode),
+                                      : (state.isRegisterMode
+                                            ? _register
+                                            : _signIn),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: _teal,
                                     shape: RoundedRectangleBorder(
@@ -429,9 +517,9 @@ class _LoginPageState extends State<LoginPage> {
                                           semanticsLabel: 'Please wait',
                                         )
                                       : Text(
-                                          state.otpSent
-                                              ? 'Verify and continue'
-                                              : 'Send OTP',
+                                          state.isRegisterMode
+                                              ? 'Register'
+                                              : 'Sign in',
                                           style: const TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w700,
@@ -439,7 +527,40 @@ class _LoginPageState extends State<LoginPage> {
                                         ),
                                 ),
                               ),
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 12),
+                              Center(
+                                child: TextButton(
+                                  key: const ValueKey(
+                                    'patient_toggle_auth_mode_button',
+                                  ),
+                                  onPressed: state.loading
+                                      ? null
+                                      : _toggleAuthMode,
+                                  child: Text.rich(
+                                    TextSpan(
+                                      text: state.isRegisterMode
+                                          ? 'Already a user? '
+                                          : "Don't have an account? ",
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        color: _muted,
+                                      ),
+                                      children: [
+                                        TextSpan(
+                                          text: state.isRegisterMode
+                                              ? 'Sign in'
+                                              : 'Register',
+                                          style: const TextStyle(
+                                            color: _teal,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
                               Center(
                                 child: TextButton(
                                   onPressed: () {
@@ -481,9 +602,14 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  InputDecoration _fieldDecoration(String hint) {
+  InputDecoration _fieldDecoration(
+    String hint, {
+    IconData icon = Icons.email_outlined,
+    Widget? suffixIcon,
+  }) {
     return InputDecoration(
-      prefixIcon: const Icon(Icons.email_outlined, color: _muted),
+      prefixIcon: Icon(icon, color: _muted),
+      suffixIcon: suffixIcon,
       hintText: hint,
       filled: true,
       fillColor: Colors.white,

@@ -5,6 +5,7 @@ import 'package:atk/patient/services/api_client.dart';
 
 class LoginState {
   const LoginState({
+    this.isRegisterMode = false,
     this.otpSent = false,
     this.loading = false,
     this.error,
@@ -12,6 +13,7 @@ class LoginState {
     this.profileComplete,
   });
 
+  final bool isRegisterMode;
   final bool otpSent;
   final bool loading;
   final String? error;
@@ -19,6 +21,7 @@ class LoginState {
   final bool? profileComplete;
 
   LoginState copyWith({
+    bool? isRegisterMode,
     bool? otpSent,
     bool? loading,
     String? error,
@@ -27,6 +30,7 @@ class LoginState {
     bool? profileComplete,
     bool clearProfileComplete = false,
   }) => LoginState(
+    isRegisterMode: isRegisterMode ?? this.isRegisterMode,
     otpSent: otpSent ?? this.otpSent,
     loading: loading ?? this.loading,
     error: clearError ? null : error ?? this.error,
@@ -46,16 +50,33 @@ class LoginCubit extends Cubit<LoginState> {
 
   void showError(String message) => emit(state.copyWith(error: message));
 
+  void toggleAuthMode() {
+    _timer?.cancel();
+    emit(
+      state.copyWith(
+        isRegisterMode: !state.isRegisterMode,
+        otpSent: false,
+        seconds: 0,
+        clearError: true,
+        clearProfileComplete: true,
+      ),
+    );
+  }
+
   void resetOtp() {
     _timer?.cancel();
     emit(state.copyWith(otpSent: false, seconds: 0, clearError: true));
   }
 
-  Future<void> sendCode(String email, {String role = 'user'}) async {
+  Future<void> sendCode(
+    String email, {
+    String role = 'user',
+    String? purpose,
+  }) async {
     if (state.loading) return;
     emit(state.copyWith(loading: true, clearError: true));
     try {
-      await ApiClient.sendOtp(email, role: role);
+      await ApiClient.sendOtp(email, role: role, purpose: purpose);
       if (isClosed) return;
       emit(state.copyWith(loading: false, otpSent: true, seconds: 60));
       _startCountdown();
@@ -75,7 +96,32 @@ class LoginCubit extends Cubit<LoginState> {
     }
   }
 
-  Future<void> verify(String email, String code, {String role = 'user'}) async {
+  Future<void> signIn(
+    String email,
+    String password, {
+    String role = 'user',
+  }) => _runAuthRequest(
+    () => ApiClient.loginWithPassword(email, password, role: role),
+  );
+
+  Future<void> register({
+    required String email,
+    required String password,
+    required String otp,
+    String role = 'user',
+  }) => _runAuthRequest(
+    () => ApiClient.registerWithOtp(
+      email: email,
+      password: password,
+      otp: otp,
+      role: role,
+    ),
+  );
+
+  Future<void> verify(String email, String code, {String role = 'user'}) =>
+      _runAuthRequest(() => ApiClient.verifyOtp(email, code, role: role));
+
+  Future<void> _runAuthRequest(Future<bool> Function() action) async {
     if (state.loading) return;
     emit(
       state.copyWith(
@@ -85,7 +131,7 @@ class LoginCubit extends Cubit<LoginState> {
       ),
     );
     try {
-      final profileComplete = await ApiClient.verifyOtp(email, code, role: role);
+      final profileComplete = await action();
       if (isClosed) return;
       emit(state.copyWith(loading: false, profileComplete: profileComplete));
     } on ApiException catch (error) {

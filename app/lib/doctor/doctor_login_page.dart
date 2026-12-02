@@ -19,9 +19,11 @@ class DoctorLoginPage extends StatefulWidget {
 }
 
 typedef _DoctorLoginState = ({
+  bool isRegisterMode,
   bool isOtpSent,
   bool isLoading,
-  bool isRegisteredEmail,
+  bool obscurePassword,
+  bool obscureConfirmPassword,
   int secondsRemaining,
 });
 
@@ -29,9 +31,11 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   final _updates = StreamController<_DoctorLoginState>();
 
   _DoctorLoginState get _currentState => (
+    isRegisterMode: _isRegisterMode,
     isOtpSent: _isOtpSent,
     isLoading: _isLoading,
-    isRegisteredEmail: _isRegisteredEmail,
+    obscurePassword: _obscurePassword,
+    obscureConfirmPassword: _obscureConfirmPassword,
     secondsRemaining: _secondsRemaining,
   );
 
@@ -43,11 +47,16 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   final _otpController = TextEditingController();
+  final _otpFocusNode = FocusNode();
 
+  bool _isRegisterMode = false;
   bool _isOtpSent = false;
   bool _isLoading = false;
-  bool _isRegisteredEmail = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   Timer? _resendTimer;
   int _secondsRemaining = 0;
 
@@ -59,9 +68,21 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   void dispose() {
     _updates.close();
     _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _otpController.dispose();
+    _otpFocusNode.dispose();
     _resendTimer?.cancel();
     super.dispose();
+  }
+
+  String? _validateEmail(String? value) {
+    final email = (value ?? '').trim();
+    if (email.isEmpty) return 'Enter your doctor email address';
+    if (!RegExp(r'^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$').hasMatch(email)) {
+      return 'Enter a valid email address';
+    }
+    return null;
   }
 
   void _startResendTimer() {
@@ -76,31 +97,41 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     });
   }
 
+  void _showErrorSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
   Future<void> _sendOtp() async {
-    if (_isLoading) return;
-    if (!_isOtpSent && !(_formKey.currentState?.validate() ?? false)) return;
+    if (_isLoading || _secondsRemaining > 0) return;
+    final emailError = _validateEmail(_emailController.text);
+    if (emailError != null) {
+      _showErrorSnack(emailError);
+      return;
+    }
     _updateState(() => _isLoading = true);
 
     try {
       final email = _emailController.text.trim().toLowerCase();
-      final result = await DoctorService.sendOtp(email);
+      final result = await DoctorService.sendOtp(email, purpose: 'register');
       if (!mounted) return;
 
-      final isRegistered = result['isRegistered'] as bool? ?? false;
       final serverMessage =
-          result['message'] as String? ??
-          (isRegistered
-              ? 'This email ID is already registered. Verification code sent.'
-              : 'New doctor registration. Verification code sent.');
+          result['message'] as String? ?? 'Verification code sent.';
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
             children: [
-              Icon(
-                isRegistered
-                    ? Icons.check_circle_outline
-                    : Icons.mark_email_read_outlined,
+              const Icon(
+                Icons.mark_email_read_outlined,
                 color: Colors.white,
                 size: 20,
               ),
@@ -113,9 +144,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
               ),
             ],
           ),
-          backgroundColor: isRegistered
-              ? _primaryColor
-              : Colors.indigo.shade700,
+          backgroundColor: _primaryColor,
           duration: const Duration(seconds: 4),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -124,74 +153,96 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
         ),
       );
 
-      _updateState(() {
-        _isRegisteredEmail = isRegistered;
-        _isOtpSent = true;
-      });
+      _updateState(() => _isOtpSent = true);
       _startResendTimer();
+      _otpFocusNode.requestFocus();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
+      _showErrorSnack(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) _updateState(() => _isLoading = false);
     }
   }
 
-  Future<void> _verifyOtp() async {
+  void _handleAuthSuccess(Map<String, dynamic> result, String email) {
+    final isProfileComplete = result['isProfileComplete'] as bool? ?? false;
+    final user = result['user'] as Map<String, dynamic>? ?? {};
+    final doctorData = {
+      'id': user['id'],
+      'email': user['email'] ?? email,
+      'name': email.split('@')[0],
+    };
+
+    if (!isProfileComplete) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => DoctorProfileSetupPage(
+            email: email,
+            doctorId: user['id'] as String?,
+          ),
+        ),
+      );
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => DoctorDashboardPage(initialDoctor: doctorData),
+        ),
+      );
+    }
+  }
+
+  Future<void> _signIn() async {
     if (_isLoading || !(_formKey.currentState?.validate() ?? false)) return;
-    final otp = _otpController.text.trim();
     final email = _emailController.text.trim();
+    final password = _passwordController.text;
 
     _updateState(() => _isLoading = true);
 
     try {
-      final result = await DoctorService.verifyOtp(email, otp);
+      final result = await DoctorService.loginWithPassword(email, password);
       if (!mounted) return;
-
-      final isProfileComplete = result['isProfileComplete'] as bool? ?? false;
-      final user = result['user'] as Map<String, dynamic>? ?? {};
-      final doctorData = {
-        'id': user['id'],
-        'email': user['email'] ?? email,
-        'name': email.split('@')[0],
-      };
-
-      if (!isProfileComplete) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => DoctorProfileSetupPage(
-              email: email,
-              doctorId: user['id'] as String?,
-            ),
-          ),
-        );
-      } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => DoctorDashboardPage(initialDoctor: doctorData),
-          ),
-        );
-      }
+      _handleAuthSuccess(result, email);
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
+      _showErrorSnack(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) _updateState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _register() async {
+    if (_isLoading || !(_formKey.currentState?.validate() ?? false)) return;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final otp = _otpController.text.trim();
+
+    _updateState(() => _isLoading = true);
+
+    try {
+      final result = await DoctorService.registerWithOtp(
+        email: email,
+        password: password,
+        otp: otp,
+      );
+      if (!mounted) return;
+      _handleAuthSuccess(result, email);
+    } catch (e) {
+      _showErrorSnack(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) _updateState(() => _isLoading = false);
+    }
+  }
+
+  void _toggleAuthMode() {
+    _resendTimer?.cancel();
+    _passwordController.clear();
+    _confirmPasswordController.clear();
+    _otpController.clear();
+    _updateState(() {
+      _isRegisterMode = !_isRegisterMode;
+      _isOtpSent = false;
+      _obscurePassword = true;
+      _obscureConfirmPassword = true;
+      _secondsRemaining = 0;
+    });
   }
 
   void _goBack() {
@@ -279,7 +330,12 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     );
   }
 
-  InputDecoration _fieldDecoration(String label, String hint, IconData icon) {
+  InputDecoration _fieldDecoration(
+    String label,
+    String hint,
+    IconData icon, {
+    Widget? suffixIcon,
+  }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(15),
       borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
@@ -288,6 +344,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
       labelText: label,
       hintText: hint,
       prefixIcon: Icon(icon, color: _mutedColor),
+      suffixIcon: suffixIcon,
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
@@ -310,7 +367,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              state.isOtpSent ? 'Check your email' : 'Doctor Login',
+              state.isRegisterMode ? 'Doctor Register' : 'Doctor Login',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: _inkColor,
@@ -321,11 +378,9 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              state.isOtpSent
-                  ? (state.isRegisteredEmail
-                        ? 'Enter the code we sent to sign in.'
-                        : 'Enter the code we sent to continue setting up your account.')
-                  : 'Enter your email to receive a sign-in code.',
+              state.isRegisterMode
+                  ? 'Register with your email, password, and OTP verification.'
+                  : 'Sign in with your doctor email and password.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: _mutedColor,
@@ -335,16 +390,14 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
             ),
             const SizedBox(height: 36),
             TextFormField(
+              key: const ValueKey('doctor_email_field'),
               controller: _emailController,
-              readOnly: state.isOtpSent || state.isLoading,
+              readOnly: state.isLoading,
               keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.done,
+              textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
               autovalidateMode: AutovalidateMode.onUserInteraction,
-              onFieldSubmitted: (_) {
-                if (!state.isOtpSent) _sendOtp();
-              },
               inputFormatters: [
                 FilteringTextInputFormatter.deny(RegExp(r'\s')),
                 TextInputFormatter.withFunction(
@@ -356,55 +409,179 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 'doctor@hospital.org',
                 Icons.mail_outline_rounded,
               ),
+              validator: _validateEmail,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              key: const ValueKey('doctor_password_field'),
+              controller: _passwordController,
+              readOnly: state.isLoading,
+              obscureText: state.obscurePassword,
+              textInputAction: state.isRegisterMode
+                  ? TextInputAction.next
+                  : TextInputAction.done,
+              autofillHints: [
+                state.isRegisterMode
+                    ? AutofillHints.newPassword
+                    : AutofillHints.password,
+              ],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              onFieldSubmitted: (_) {
+                if (!state.isRegisterMode) _signIn();
+              },
+              decoration: _fieldDecoration(
+                state.isRegisterMode ? 'Create password' : 'Password',
+                state.isRegisterMode
+                    ? 'At least 8 characters'
+                    : 'Enter your password',
+                Icons.lock_outline_rounded,
+                suffixIcon: IconButton(
+                  onPressed: () => _updateState(
+                    () => _obscurePassword = !_obscurePassword,
+                  ),
+                  icon: Icon(
+                    state.obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: _mutedColor,
+                  ),
+                ),
+              ),
               validator: (value) {
-                final email = (value ?? '').trim();
-                if (email.isEmpty) return 'Enter your doctor email address';
-                if (!RegExp(r'^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$')
-                    .hasMatch(email)) {
-                  return 'Enter a valid email address';
+                final password = value ?? '';
+                if (password.isEmpty) return 'Enter your password';
+                if (state.isRegisterMode && password.length < 8) {
+                  return 'Password must be at least 8 characters';
                 }
                 return null;
               },
             ),
-            if (state.isOtpSent) ...[
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  onPressed: state.isLoading ? null : _changeEmail,
-                  child: const Text('Change email'),
-                ),
-              ),
+            if (state.isRegisterMode) ...[
+              const SizedBox(height: 14),
               TextFormField(
-                controller: _otpController,
+                key: const ValueKey('doctor_confirm_password_field'),
+                controller: _confirmPasswordController,
                 readOnly: state.isLoading,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.oneTimeCode],
+                obscureText: state.obscureConfirmPassword,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newPassword],
                 autovalidateMode: AutovalidateMode.onUserInteraction,
-                onFieldSubmitted: (_) => _verifyOtp(),
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(6),
-                ],
                 decoration: _fieldDecoration(
-                  'Verification code',
-                  '6 digits',
+                  'Confirm password',
+                  'Re-enter your password',
                   Icons.lock_outline_rounded,
+                  suffixIcon: IconButton(
+                    onPressed: () => _updateState(
+                      () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                    ),
+                    icon: Icon(
+                      state.obscureConfirmPassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      color: _mutedColor,
+                    ),
+                  ),
                 ),
                 validator: (value) {
-                  if (value?.length != 6) {
-                    return 'Enter the 6-digit verification code';
+                  final confirm = value ?? '';
+                  if (confirm.isEmpty) return 'Confirm your password';
+                  if (confirm != _passwordController.text) {
+                    return 'Passwords do not match';
                   }
                   return null;
                 },
               ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      key: const ValueKey('doctor_otp_field'),
+                      controller: _otpController,
+                      focusNode: _otpFocusNode,
+                      readOnly: state.isLoading,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      onFieldSubmitted: (_) => _register(),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(6),
+                      ],
+                      decoration: _fieldDecoration(
+                        'OTP code',
+                        '6 digits',
+                        Icons.verified_user_outlined,
+                      ).copyWith(
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 40,
+                          maxWidth: 40,
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value?.length != 6) {
+                          return 'Enter the 6-digit OTP';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 122,
+                      minHeight: 56,
+                    ),
+                    child: SizedBox(
+                      height: 56,
+                      child: OutlinedButton(
+                        key: const ValueKey('doctor_send_otp_button'),
+                        onPressed:
+                            state.isLoading || state.secondsRemaining > 0
+                                ? null
+                                : _sendOtp,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _primaryColor,
+                          side: const BorderSide(
+                            color: _primaryColor,
+                            width: 1.5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            state.secondsRemaining > 0
+                                ? 'Resend (${state.secondsRemaining}s)'
+                                : 'Send OTP',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (state.isOtpSent) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Verification codes expire in 10 minutes.',
+                  style: TextStyle(color: _mutedColor, fontSize: 12),
+                ),
+              ],
             ],
-            const SizedBox(height: 32),
+            const SizedBox(height: 28),
             ResponsiveAction(
               child: FilledButton(
+                key: const ValueKey('doctor_auth_submit_button'),
                 onPressed: state.isLoading
                     ? null
-                    : (state.isOtpSent ? _verifyOtp : _sendOtp),
+                    : (state.isRegisterMode ? _register : _signIn),
                 style: FilledButton.styleFrom(
                   backgroundColor: _primaryColor,
                   foregroundColor: Colors.white,
@@ -424,9 +601,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                         semanticsLabel: 'Please wait',
                       )
                     : Text(
-                        state.isOtpSent
-                            ? 'Verify and sign in'
-                            : 'Send verification code',
+                        state.isRegisterMode ? 'Register' : 'Sign in',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 16,
@@ -435,28 +610,23 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                       ),
               ),
             ),
-            if (state.isOtpSent) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: state.secondsRemaining > 0
-                    ? Text(
-                        'Resend code in ${state.secondsRemaining}s',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: _mutedColor),
-                      )
-                    : TextButton(
-                        onPressed: state.isLoading ? null : _sendOtp,
-                        child: const Text('Resend code'),
-                      ),
+            const SizedBox(height: 12),
+            Center(
+              child: TextButton(
+                key: const ValueKey('doctor_toggle_auth_mode_button'),
+                onPressed: state.isLoading ? null : _toggleAuthMode,
+                child: Text(
+                  state.isRegisterMode
+                      ? 'Already a user? Sign in'
+                      : "Don't have an account? Register",
+                  style: const TextStyle(
+                    color: _primaryColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Verification codes expire in 10 minutes.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: _mutedColor, fontSize: 12),
-              ),
-            ],
-            const SizedBox(height: 18),
+            ),
+            const SizedBox(height: 6),
             Center(
               child: TextButton.icon(
                 onPressed: () =>
@@ -473,14 +643,5 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
         ),
       ),
     );
-  }
-
-  void _changeEmail() {
-    _resendTimer?.cancel();
-    _updateState(() {
-      _isOtpSent = false;
-      _otpController.clear();
-      _secondsRemaining = 0;
-    });
   }
 }

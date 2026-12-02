@@ -325,20 +325,36 @@ void main() {
             expect(tester.takeException(), isNull, reason: route);
             if (route == '/login') {
               await tester.enterText(
-                find.byType(TextFormField),
+                find.byKey(const ValueKey('patient_email_field')),
                 'test@example.invalid',
               );
-              final sendCode = find.text('Send OTP');
+              await tester.enterText(
+                find.byKey(const ValueKey('patient_password_field')),
+                'StrongPass123',
+              );
               expect(
                 tester
-                    .getSize(find.widgetWithText(FilledButton, 'Send OTP'))
+                    .getSize(find.widgetWithText(FilledButton, 'Sign in'))
                     .width,
                 size.width >= 768 ? 320 : size.width - 48,
+              );
+              final toggleToRegister = find.byKey(
+                const ValueKey('patient_toggle_auth_mode_button'),
+              );
+              await tester.ensureVisible(toggleToRegister);
+              await tester.tap(toggleToRegister);
+              await tester.pumpAndSettle();
+
+              final sendCode = find.byKey(
+                const ValueKey('patient_send_otp_button'),
               );
               await tester.ensureVisible(sendCode);
               await tester.tap(sendCode);
               await tester.pumpAndSettle();
-              expect(find.text('Enter code'), findsOneWidget);
+              expect(
+                find.text('Verification code sent. Valid for 10 minutes.'),
+                findsOneWidget,
+              );
               expect(
                 tester.takeException(),
                 isNull,
@@ -347,40 +363,51 @@ void main() {
               tester.view.viewInsets = const FakeViewPadding(bottom: 210);
               await tester.pumpAndSettle();
               expect(tester.takeException(), isNull, reason: 'Keyboard open');
-              final verify = find.text('Verify and continue');
-              await tester.ensureVisible(verify);
-              expect(verify.hitTestable(), findsOneWidget);
+              final registerBtn = find.widgetWithText(FilledButton, 'Register');
+              await tester.ensureVisible(registerBtn);
+              expect(registerBtn.hitTestable(), findsOneWidget);
               tester.view.resetViewInsets();
               await tester.pumpAndSettle();
             }
             if (route == '/doctor') {
-              final sendCode = find.text('Send verification code');
               await tester.enterText(
-                find.byType(TextFormField),
+                find.byKey(const ValueKey('doctor_email_field')),
                 'doctor@example.invalid',
               );
-              await tester.ensureVisible(sendCode);
-              await tester.tap(sendCode);
+              await tester.enterText(
+                find.byKey(const ValueKey('doctor_password_field')),
+                'StrongPass123',
+              );
+              final toggleToRegister = find.byKey(
+                const ValueKey('doctor_toggle_auth_mode_button'),
+              );
+              await tester.ensureVisible(toggleToRegister);
+              await tester.tap(toggleToRegister);
               await tester.pumpAndSettle();
 
-              expect(find.text('Check your email'), findsOneWidget);
+              final sendOtpBtn = find.byKey(
+                const ValueKey('doctor_send_otp_button'),
+              );
+              await tester.ensureVisible(sendOtpBtn);
+              await tester.tap(sendOtpBtn);
+              await tester.pumpAndSettle();
+
               await tester.pump(const Duration(seconds: 4));
               await tester.pumpAndSettle();
               tester.view.viewInsets = const FakeViewPadding(bottom: 210);
               await tester.pumpAndSettle();
-              final verify = find.text('Verify and sign in');
-              await tester.ensureVisible(verify);
-              expect(verify.hitTestable(), findsOneWidget);
+              final registerBtn = find.widgetWithText(FilledButton, 'Register');
+              await tester.ensureVisible(registerBtn);
+              expect(registerBtn.hitTestable(), findsOneWidget);
               expect(tester.takeException(), isNull, reason: 'Doctor keyboard');
 
               tester.view.resetViewInsets();
               await tester.pump(const Duration(seconds: 46));
               await tester.pumpAndSettle();
-              final resend = find.text('Resend code');
-              await tester.ensureVisible(resend);
-              await tester.tap(resend);
+              await tester.ensureVisible(sendOtpBtn);
+              await tester.tap(sendOtpBtn);
               await tester.pumpAndSettle();
-              expect(find.textContaining('Resend code in'), findsOneWidget);
+              expect(find.textContaining('Resend ('), findsOneWidget);
             }
             if (route == '/home' || route == '/addiction') {
               for (final tab in ['View Progress', 'Account']) {

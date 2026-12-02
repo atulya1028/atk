@@ -19,8 +19,10 @@ import {
   asyncRoute,
   authenticate,
   authenticateAdmin,
+  hashPassword,
   hashToken,
   requireRole,
+  verifyPassword,
 } from "./middleware/auth.js";
 import {
   hasSubstanceUseAnswer,
@@ -174,12 +176,31 @@ const emailSchema = z
 const sendSchema = z.object({
   email: emailSchema,
   role: z.enum(["user", "doctor", "admin"]).default("user"),
+  purpose: z.enum(["register", "verify"]).optional(),
 });
 const verifySchema = sendSchema.extend({
   otp: z
     .string()
     .trim()
     .regex(/^\d{4,10}$/),
+});
+const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters.")
+  .max(128, "Password must be at most 128 characters.");
+const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Enter your password.").max(128),
+  role: z.enum(["user", "doctor"]).default("user"),
+});
+const registerSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{4,10}$/, "Enter the verification code sent to your email."),
+  role: z.enum(["user", "doctor"]).default("user"),
 });
 const profileSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
@@ -254,7 +275,7 @@ app.post(
           error:
             "Email sign-in is not configured yet. Add the SMTP settings to backend/.env.",
         });
-    const { email, role } = parsed.data;
+    const { email, role, purpose } = parsed.data;
 
     // Check if account already exists
     const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -266,6 +287,11 @@ app.post(
     if (role === "admin" && (!existingUser || existingUser.role !== "admin")) {
       return res.status(403).json({
         error: "Administrator accounts cannot self-register via OTP.",
+      });
+    }
+    if (purpose === "register" && existingUser?.passwordHash) {
+      return res.status(409).json({
+        error: "An account with this email already exists. Please sign in instead.",
       });
     }
 
@@ -383,6 +409,285 @@ app.post(
   }),
 );
 
+/** Verifies an active OTP challenge using advisory-locked attempt tracking. */
+async function verifyOtpChallenge(
+  tx,
+  { email, role, otp, now, allowGrace = false },
+) {
+  let challenge = await tx.otpChallenge.findFirst({
+    where: { email, role, consumedAt: null, expiresAt: { gt: now } },
+    orderBy: { createdAt: "desc" },
+  });
+  const expected = crypto
+    .createHmac("sha256", process.env.JWT_SECRET)
+    .update(`${email}:${role}:${otp}`)
+    .digest("hex");
+  const suppliedBuf = Buffer.from(expected, "hex");
+  if (!challenge && allowGrace) {
+    const graceChallenge = await tx.otpChallenge.findFirst({
+      where: {
+        email,
+        role,
+        expiresAt: { gt: now },
+        attempts: { lt: 5 },
+        consumedAt: { gt: new Date(Date.now() - 30 * 1000) },
+      },
+      orderBy: { consumedAt: "desc" },
+    });
+    if (graceChallenge) {
+      const graceBuf = Buffer.from(graceChallenge.codeHash, "hex");
+      if (
+        graceBuf.length === suppliedBuf.length &&
+        crypto.timingSafeEqual(graceBuf, suppliedBuf)
+      ) {
+        challenge = graceChallenge;
+      }
+    }
+  }
+  if (!challenge) return { error: "invalid_code" };
+  if (challenge.attempts >= 5) return { error: "max_attempts" };
+
+  const actualBuf = Buffer.from(challenge.codeHash, "hex");
+  if (
+    actualBuf.length !== suppliedBuf.length ||
+    !crypto.timingSafeEqual(actualBuf, suppliedBuf)
+  ) {
+    const newAttempts = challenge.attempts + 1;
+    await tx.otpChallenge.update({
+      where: { id: challenge.id },
+      data: { attempts: newAttempts },
+    });
+    const remainingAttempts = 5 - newAttempts;
+    if (remainingAttempts <= 0) {
+      return { error: "max_attempts" };
+    }
+    return { error: "invalid_code", remainingAttempts };
+  }
+  return { challenge };
+}
+
+/** Issues an access token, persists the refresh token, and checks profile completion. */
+async function issueSessionPayload(tx, user, refreshToken) {
+  const accessToken = jwt.sign(
+    { sub: user.id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: "1h", issuer: "atk-api", audience: "atk-app" },
+  );
+  await tx.refreshToken.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashToken(refreshToken),
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    },
+  });
+
+  let isProfileComplete = false;
+  if (user.role === "admin") {
+    let adminRecord = await tx.admin.findUnique({
+      where: { userId: user.id },
+    });
+    if (!adminRecord) {
+      adminRecord = await tx.admin.create({
+        data: {
+          userId: user.id,
+          fullName: "Administrator",
+          email: user.email,
+        },
+      });
+    }
+    isProfileComplete = true;
+  } else if (user.role === "doctor") {
+    const doc = await tx.doctor.findUnique({ where: { userId: user.id } });
+    if (
+      doc &&
+      doc.fullName &&
+      doc.fullName.trim().length >= 2 &&
+      doc.fullName !== "Doctor" &&
+      doc.servicePincode &&
+      doc.servicePincode.trim().length >= 2
+    ) {
+      isProfileComplete = true;
+    } else {
+      const prof = await tx.profile.findUnique({
+        where: { userId: user.id },
+      });
+      isProfileComplete = Boolean(
+        prof &&
+          prof.fullName &&
+          prof.fullName.trim().length >= 2 &&
+          prof.fullName !== "Doctor" &&
+          prof.postcode &&
+          prof.postcode.trim().length >= 2,
+      );
+    }
+  } else {
+    const pat = await tx.patient.findUnique({ where: { userId: user.id } });
+    if (
+      pat &&
+      pat.fullName &&
+      pat.fullName.trim().length >= 2 &&
+      pat.fullName !== "Patient" &&
+      pat.postcode &&
+      pat.postcode.trim().length >= 2
+    ) {
+      isProfileComplete = true;
+    } else {
+      const prof = await tx.profile.findUnique({
+        where: { userId: user.id },
+      });
+      isProfileComplete = Boolean(
+        prof && prof.fullName && prof.fullName.trim().length >= 2,
+      );
+    }
+  }
+
+  return {
+    accessToken,
+    user: { id: user.id, email: user.email, role: user.role },
+    isProfileComplete,
+  };
+}
+
+function respondOtpError(res, outcome) {
+  if (outcome.error === "admin_forbidden")
+    return res
+      .status(403)
+      .json({ error: "Administrator accounts cannot self-register via OTP." });
+  if (outcome.error === "wrong_role")
+    return res.status(403).json({
+      error: "This email is registered with a different account type.",
+    });
+  if (outcome.error === "already_registered")
+    return res.status(409).json({
+      error: "An account with this email already exists. Please sign in instead.",
+    });
+  if (outcome.error === "max_attempts")
+    return res.status(429).json({
+      error:
+        "Maximum of 5 verification attempts reached. This code is locked. Please request a new verification code or try again after 1 hour.",
+    });
+  if (outcome.error === "invalid_code") {
+    const hint =
+      outcome.remainingAttempts !== undefined
+        ? ` (${outcome.remainingAttempts} attempt${outcome.remainingAttempts === 1 ? "" : "s"} remaining)`
+        : "";
+    return res.status(400).json({
+      error: `That code is invalid or expired.${hint} Request a new email code if needed.`,
+    });
+  }
+  return res.status(400).json({
+    error:
+      "That code is invalid or expired. Request a new email code and try again.",
+  });
+}
+
+app.post(
+  "/auth/login",
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    validate: false,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  }),
+  asyncRoute(async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ error: "Enter a valid email address and password." });
+    }
+    const { email, password, role } = parsed.data;
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+    if (user.role !== role) {
+      return res.status(403).json({
+        error: `This email is registered as a ${user.role}. Please use the ${user.role} sign-in.`,
+      });
+    }
+    if (!user.passwordHash) {
+      return res.status(401).json({
+        error:
+          "No password is set for this account yet. Please register to set your password.",
+      });
+    }
+    const valid = await verifyPassword(password, user.passwordHash);
+    if (!valid) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+    const refreshToken = crypto.randomBytes(48).toString("base64url");
+    const outcome = await prisma.$transaction(
+      (tx) => issueSessionPayload(tx, user, refreshToken),
+      TX_OPTS,
+    );
+    res.json({ ...outcome, refreshToken });
+  }),
+);
+
+app.post(
+  "/auth/register",
+  asyncRoute(async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return res.status(400).json({
+        error:
+          issue?.message ||
+          "Enter a valid email, password (8+ characters), and verification code.",
+      });
+    }
+    if (!mailer) {
+      return res.status(503).json({
+        error:
+          "Email verification is not configured yet. Add the SMTP settings to backend/.env.",
+      });
+    }
+    const { email, password, otp, role } = parsed.data;
+    const passwordHash = await hashPassword(password);
+    const refreshToken = crypto.randomBytes(48).toString("base64url");
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
+      const now = new Date();
+      const existing = await tx.user.findUnique({ where: { email } });
+      if (existing && existing.role !== role) return { error: "wrong_role" };
+      if (existing && existing.passwordHash) {
+        return { error: "already_registered" };
+      }
+
+      const check = await verifyOtpChallenge(tx, {
+        email,
+        role,
+        otp,
+        now,
+        allowGrace: false,
+      });
+      if (check.error) return check;
+
+      await tx.otpChallenge.update({
+        where: { id: check.challenge.id },
+        data: { consumedAt: now },
+      });
+      const user = existing
+        ? await tx.user.update({
+            where: { id: existing.id },
+            data: {
+              passwordHash,
+              emailVerifiedAt: existing.emailVerifiedAt ?? now,
+            },
+          })
+        : await tx.user.create({
+            data: { email, role, passwordHash, emailVerifiedAt: now },
+          });
+      return issueSessionPayload(tx, user, refreshToken);
+    }, TX_OPTS);
+
+    if (outcome.error) return respondOtpError(res, outcome);
+    res.status(201).json({ ...outcome, refreshToken });
+  }),
+);
+
 app.post(
   "/auth/verify-otp",
   asyncRoute(async (req, res) => {
@@ -403,55 +708,16 @@ app.post(
     const outcome = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
       const now = new Date();
-      let challenge = await tx.otpChallenge.findFirst({
-        where: { email, role, consumedAt: null, expiresAt: { gt: now } },
-        orderBy: { createdAt: "desc" },
+      const check = await verifyOtpChallenge(tx, {
+        email,
+        role,
+        otp,
+        now,
+        allowGrace: true,
       });
-      const expected = crypto
-        .createHmac("sha256", process.env.JWT_SECRET)
-        .update(`${email}:${role}:${otp}`)
-        .digest("hex");
-      const suppliedBuf = Buffer.from(expected, "hex");
-      if (!challenge) {
-        const graceChallenge = await tx.otpChallenge.findFirst({
-          where: {
-            email,
-            role,
-            expiresAt: { gt: now },
-            attempts: { lt: 5 },
-            consumedAt: { gt: new Date(Date.now() - 30 * 1000) },
-          },
-          orderBy: { consumedAt: "desc" },
-        });
-        if (graceChallenge) {
-          const graceBuf = Buffer.from(graceChallenge.codeHash, "hex");
-          if (
-            graceBuf.length === suppliedBuf.length &&
-            crypto.timingSafeEqual(graceBuf, suppliedBuf)
-          ) {
-            challenge = graceChallenge;
-          }
-        }
-      }
-      if (!challenge) return { error: "invalid_code" };
-      if (challenge.attempts >= 5) return { error: "max_attempts" };
+      if (check.error) return check;
+      const challenge = check.challenge;
 
-      const actualBuf = Buffer.from(challenge.codeHash, "hex");
-      if (
-        actualBuf.length !== suppliedBuf.length ||
-        !crypto.timingSafeEqual(actualBuf, suppliedBuf)
-      ) {
-        const newAttempts = challenge.attempts + 1;
-        await tx.otpChallenge.update({
-          where: { id: challenge.id },
-          data: { attempts: newAttempts },
-        });
-        const remainingAttempts = 5 - newAttempts;
-        if (remainingAttempts <= 0) {
-          return { error: "max_attempts" };
-        }
-        return { error: "invalid_code", remainingAttempts };
-      }
       const existing = await tx.user.findUnique({ where: { email } });
       if (existing && existing.role !== role) return { error: "wrong_role" };
       if (role === "admin" && !existing) return { error: "admin_forbidden" };
@@ -469,120 +735,9 @@ app.post(
         : await tx.user.create({
             data: { email, role, emailVerifiedAt: new Date() },
           });
-      const accessToken = jwt.sign(
-        { sub: user.id, role: user.role },
-        process.env.JWT_SECRET,
-        { expiresIn: "1h", issuer: "atk-api", audience: "atk-app" },
-      );
-      await tx.refreshToken.create({
-        data: {
-          userId: user.id,
-          tokenHash: hashToken(refreshToken),
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        },
-      });
-
-      let isProfileComplete = false;
-      if (user.role === "admin") {
-        let adminRecord = await tx.admin.findUnique({
-          where: { userId: user.id },
-        });
-        if (!adminRecord) {
-          adminRecord = await tx.admin.create({
-            data: {
-              userId: user.id,
-              fullName: "Administrator",
-              email: user.email,
-            },
-          });
-        }
-        isProfileComplete = true;
-      } else if (user.role === "doctor") {
-        const doc = await tx.doctor.findUnique({ where: { userId: user.id } });
-        if (
-          doc &&
-          doc.fullName &&
-          doc.fullName.trim().length >= 2 &&
-          doc.fullName !== "Doctor" &&
-          doc.servicePincode &&
-          doc.servicePincode.trim().length >= 2
-        ) {
-          isProfileComplete = true;
-        } else {
-          const prof = await tx.profile.findUnique({
-            where: { userId: user.id },
-          });
-          isProfileComplete = Boolean(
-            prof &&
-            prof.fullName &&
-            prof.fullName.trim().length >= 2 &&
-            prof.fullName !== "Doctor" &&
-            prof.postcode &&
-            prof.postcode.trim().length >= 2,
-          );
-        }
-      } else {
-        const pat = await tx.patient.findUnique({ where: { userId: user.id } });
-        if (
-          pat &&
-          pat.fullName &&
-          pat.fullName.trim().length >= 2 &&
-          pat.fullName !== "Patient" &&
-          pat.postcode &&
-          pat.postcode.trim().length >= 2
-        ) {
-          isProfileComplete = true;
-        } else {
-          const prof = await tx.profile.findUnique({
-            where: { userId: user.id },
-          });
-          isProfileComplete = Boolean(
-            prof && prof.fullName && prof.fullName.trim().length >= 2,
-          );
-        }
-      }
-
-      return {
-        accessToken,
-        user: { id: user.id, email: user.email, role: user.role },
-        isProfileComplete,
-      };
+      return issueSessionPayload(tx, user, refreshToken);
     }, TX_OPTS);
-    if (outcome.error === "admin_forbidden")
-      return res
-        .status(403)
-        .json({ error: "Administrator accounts cannot self-register via OTP." });
-    if (outcome.error === "wrong_role")
-      return res
-        .status(403)
-        .json({
-          error: "This email is registered with a different account type.",
-        });
-    if (outcome.error === "max_attempts")
-      return res
-        .status(429)
-        .json({
-          error:
-            "Maximum of 5 verification attempts reached. This code is locked. Please request a new verification code or try again after 1 hour.",
-        });
-    if (outcome.error === "invalid_code") {
-      const hint =
-        outcome.remainingAttempts !== undefined
-          ? ` (${outcome.remainingAttempts} attempt${outcome.remainingAttempts === 1 ? "" : "s"} remaining)`
-          : "";
-      return res
-        .status(400)
-        .json({
-          error: `That code is invalid or expired.${hint} Request a new email code if needed.`,
-        });
-    }
-    if (outcome.error)
-      return res
-        .status(400)
-        .json({
-          error:
-            "That code is invalid or expired. Request a new email code and try again.",
-        });
+    if (outcome.error) return respondOtpError(res, outcome);
     res.json({ ...outcome, refreshToken });
   }),
 );
