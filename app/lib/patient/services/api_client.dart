@@ -52,11 +52,8 @@ class ApiClient {
         return origin;
       }
     }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      // Default to live AWS Cloud server for physical devices & emulators
-      return 'http://novtekatk.51.20.4.247.nip.io';
-    }
-    return 'http://localhost:8080';
+    // Default to the same public HTTPS URL across Android, iOS, and desktop.
+    return 'https://novtekatk.51.20.4.247.nip.io';
   }
 
   static void _requireSecureTransport() {

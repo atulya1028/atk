@@ -48,6 +48,7 @@ app.use(
   helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
     crossOriginResourcePolicy: false,
     hsts: process.env.ENABLE_HSTS === "true",
   }),

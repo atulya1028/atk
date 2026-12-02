@@ -30,11 +30,11 @@
     screen, and it is up to the app to keep its own content out of the way,
     which is what `SafeArea` is for.
   -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Novtek ATK">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
@@ -44,20 +44,63 @@
   <title>Novtek ATK</title>
   <link rel="manifest" href="manifest.json">
 
-  <!-- Inter Font -->
+  <!-- Inter Font (non-blocking for fast mobile load) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
     body, html {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       margin: 0;
       padding: 0;
-      background-color: #0F172A;
+      width: 100%;
+      height: 100%;
+      background-color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+    #atk-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #F8FAFC;
+      color: #0F172A;
+      z-index: 9999;
+      transition: opacity 0.2s ease;
+    }
+    #atk-loader .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #E2E8F0;
+      border-top-color: #4F46E5;
+      border-radius: 50%;
+      animation: atkSpin 0.8s linear infinite;
+    }
+    #atk-loader .label {
+      font-size: 14px;
+      font-weight: 600;
+      color: #475569;
+    }
+    @keyframes atkSpin {
+      to { transform: rotate(360deg); }
     }
   </style>
 </head>
 <body>
+  <div id="atk-loader" aria-label="Loading Novtek ATK">
+    <div class="spinner"></div>
+    <div class="label">Loading Novtek ATK...</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('atk-loader');
+      if (loader) loader.remove();
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
