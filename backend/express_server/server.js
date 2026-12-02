@@ -34,6 +34,7 @@ import {
   pruneHiddenAnswers,
   publicSurveyQuestions,
   questionsForType,
+  resolveQuestionAnswers,
   surveyScore,
   surveyTypes,
   visibleQuestionsForAnswers,
@@ -143,6 +144,20 @@ async function getSurveySettings() {
   return cachedSurveySettings;
 }
 
+async function loadSurveyQuestionCatalog() {
+  const [initialQs, detailedQs, mentalQs] = await Promise.all([
+    questionsForType("INITIAL"),
+    questionsForType("DETAILED"),
+    questionsForType("MENTAL"),
+  ]);
+  return {
+    INITIAL: initialQs,
+    DETAILED: detailedQs,
+    MENTAL: mentalQs,
+    MENTAL_STANDALONE: mentalQs,
+  };
+}
+
 async function saveSurveySettings(nextSettings) {
   cachedSurveySettings = nextSettings;
   await prisma.surveyQuestion.upsert({
@@ -159,6 +174,20 @@ async function saveSurveySettings(nextSettings) {
     },
   });
   return cachedSurveySettings;
+}
+
+async function loadSurveyQuestionCatalog() {
+  const [initialQs, detailedQs, mentalQs] = await Promise.all([
+    questionsForType("INITIAL"),
+    questionsForType("DETAILED"),
+    questionsForType("MENTAL"),
+  ]);
+  return {
+    INITIAL: initialQs,
+    DETAILED: detailedQs,
+    MENTAL: mentalQs,
+    MENTAL_STANDALONE: mentalQs,
+  };
 }
 
 const webDistPath = path.resolve(process.cwd(), "../app/build/web");
@@ -1735,6 +1764,7 @@ app.get(
     const allDoctorPostcodes = await prisma.doctor.findMany({
       select: { servicePincode: true },
     });
+    const statsCatalog = await loadSurveyQuestionCatalog();
     const uniquePostcodes = new Set();
     for (const d of allDoctorPostcodes) {
       for (const p of parsePostcodesList(d.servicePincode)) {
@@ -1775,11 +1805,31 @@ app.get(
     const totalAllUsers =
       registeredPatientsCount + registeredDoctorsCount + registeredAdminsCount;
 
+    const statsPinMap = {};
+    for (const sub of allSurveys) {
+      const pin = (sub.user?.patient?.postcode || "").trim().toUpperCase() || "Unknown";
+      if (!statsPinMap[pin]) statsPinMap[pin] = { total: 0, critical: 0 };
+      statsPinMap[pin].total++;
+      if ((sub.score ?? 0) >= riskThreshold) statsPinMap[pin].critical++;
+    }
+    const topStatHotspots = Object.entries(statsPinMap)
+      .map(([pincode, d]) => ({
+        pincode,
+        totalSubmissions: d.total,
+        criticalCount: d.critical,
+      }))
+      .sort((a, b) => b.criticalCount - a.criticalCount);
+
     res.json({
       success: true,
       stats: {
         totalRegistered: totalAllUsers,
         totalUsers: totalAllUsers,
+        threshold: settings.threshold,
+        criticalValue: settings.criticalValue,
+        topRiskArea: topStatHotspots[0]?.pincode || null,
+        topRiskAreaCount: topStatHotspots[0]?.criticalCount || 0,
+        topRiskAreas: topStatHotspots.filter((h) => h.criticalCount > 0),
         totalStage2,
         totalStage3Unlocked,
         initialSubmissions,
@@ -1809,18 +1859,24 @@ app.get(
         profileCompleted: totalProfiles > 0 ? totalPatients : 0,
         initialSurveyCompleted: totalStage2,
         detailedSurveyCompleted: totalStage3Unlocked,
-        recentSubmissions: allSurveys.map((s) => ({
-          id: s.id,
-          type: s.type,
-          score: s.score ?? 0,
-          completedAt: s.completedAt,
-          patientName: s.user?.patient?.fullName || "Anonymous Participant",
-          patientEmail: s.user?.email || "",
-          postcode: s.user?.patient?.postcode || "",
-          ageGroup: s.user?.patient?.ageGroup || "",
-          gender: s.user?.patient?.gender || "",
-          isCriticalRisk: (s.score ?? 0) >= riskThreshold,
-        })),
+        recentSubmissions: allSurveys.map((s) => {
+          const rawAns = s.answers && typeof s.answers === "object" && !Array.isArray(s.answers) ? s.answers : {};
+          const { _triage, ...cleanAns } = rawAns;
+          return {
+            id: s.id,
+            type: s.type,
+            score: s.score ?? 0,
+            completedAt: s.completedAt,
+            patientName: s.user?.patient?.fullName || "Anonymous Participant",
+            patientEmail: s.user?.email || "",
+            postcode: s.user?.patient?.postcode || "",
+            ageGroup: s.user?.patient?.ageGroup || "",
+            gender: s.user?.patient?.gender || "",
+            isCriticalRisk: (s.score ?? 0) >= riskThreshold,
+            answers: cleanAns,
+            questionAnswers: resolveQuestionAnswers(cleanAns, statsCatalog[s.type] || []),
+          };
+        }),
       },
       segmentation: {
         age: Object.entries(ageMap).map(([label, count]) => ({ label, count, value: count })),
@@ -1850,10 +1906,10 @@ app.get(
     const rawOffset = Number(req.query.offset ?? 0);
     const skip = Number.isInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
-    const [subs, settings] = await Promise.all([
+    const [subs, settings, catalog] = await Promise.all([
       prisma.surveySubmission.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: { completedAt: "desc" },
         include: {
           user: {
             select: {
@@ -1866,6 +1922,7 @@ app.get(
         skip,
       }),
       getSurveySettings(),
+      loadSurveyQuestionCatalog(),
     ]);
     const riskThreshold = settings.threshold;
 
@@ -1889,6 +1946,7 @@ app.get(
           createdAt: s.createdAt,
           completedAt: s.completedAt,
           answers: cleanAnswers,
+          questionAnswers: resolveQuestionAnswers(cleanAnswers, catalog[s.type] || []),
         };
       }),
     });
@@ -2197,7 +2255,7 @@ app.get(
   "/admin/patients",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    const [patientUsers, doctorsList, submissions, settings] = await Promise.all([
+    const [patientUsers, doctorsList, submissions, settings, catalog] = await Promise.all([
       prisma.user.findMany({
         where: { role: "user" },
         include: { patient: true, profile: true },
@@ -2209,15 +2267,18 @@ app.get(
       prisma.surveySubmission.findMany({
         where: { completedAt: { not: null } },
         select: {
+          id: true,
           userId: true,
           type: true,
           score: true,
+          answers: true,
           completedAt: true,
           createdAt: true,
         },
         orderBy: { completedAt: "desc" },
       }),
       getSurveySettings(),
+      loadSurveyQuestionCatalog(),
     ]);
 
     const riskThreshold = settings.threshold;
@@ -2230,16 +2291,39 @@ app.get(
 
     const enrichedPatients = patientUsers.map((user) => {
       const pat = user.patient || user.profile;
-      const userSubs = patientMapSubmissions.get(user.id) || [];
+      const rawSubs = patientMapSubmissions.get(user.id) || [];
       let maxScore = 0;
       let isCriticalRisk = false;
-      for (const sub of userSubs) {
+      const userName =
+        pat?.fullName ||
+        (user.email ? user.email.split("@")[0] : "Participant");
+      const rawPostcode = pat?.postcode || "";
+      const userSubs = rawSubs.map((sub) => {
+        const rawAnswers =
+          sub.answers && typeof sub.answers === "object" && !Array.isArray(sub.answers)
+            ? sub.answers
+            : {};
+        const { _triage, ...cleanAnswers } = rawAnswers;
         const score = sub.score ?? 0;
         if (score > maxScore) maxScore = score;
         if (score >= riskThreshold) isCriticalRisk = true;
-      }
+        return {
+          id: sub.id,
+          userId: user.id,
+          patientName: userName,
+          email: user.email,
+          postcode: rawPostcode,
+          type: sub.type,
+          score,
+          status: "COMPLETED",
+          completedAt: sub.completedAt,
+          createdAt: sub.createdAt,
+          triage: _triage ?? null,
+          answers: cleanAnswers,
+          questionAnswers: resolveQuestionAnswers(cleanAnswers, catalog[sub.type] || []),
+        };
+      });
 
-      const rawPostcode = pat?.postcode || "";
       const cleanPin = normalizePin(rawPostcode);
       const coveringDoctors = doctorsList
         .filter((d) => {
@@ -2251,9 +2335,7 @@ app.get(
       return {
         id: user.patient?.id || user.id,
         userId: user.id,
-        fullName:
-          pat?.fullName ||
-          (user.email ? user.email.split("@")[0] : "Participant"),
+        fullName: userName,
         email: user.email,
         phoneNumber: pat?.phoneNumber || user.phoneNumber || "",
         ageGroup: pat?.ageGroup || "",
@@ -2267,6 +2349,7 @@ app.get(
         isCriticalRisk,
         submissionsCount: userSubs.length,
         latestSubmission: userSubs.length > 0 ? userSubs[0] : null,
+        assessmentHistory: userSubs,
         coveringDoctors,
       };
     });
@@ -2502,14 +2585,22 @@ app.get(
     }).sort((a, b) => b.criticalCount - a.criticalCount);
 
     const topRiskArea = hotspots[0]?.pincode || null;
+    const topRiskAreaCount = hotspots[0]?.criticalCount || 0;
+    const topRiskAreaTotal = hotspots[0]?.totalSubmissions || 0;
+    const criticalHotspots = hotspots.filter((h) => h.criticalCount > 0);
 
     res.json({
       success: true,
       selectedCategory: category,
+      threshold,
+      criticalValue,
       totalCompletedSubmissions: allCompletedSurveys,
       criticalAlertsCount: severeCount,
       overallCriticalRate: allCompletedSurveys > 0 ? Math.round((severeCount / allCompletedSurveys) * 100) : 0,
       topRiskArea,
+      topRiskAreaCount,
+      topRiskAreaTotal,
+      criticalAreasCount: criticalHotspots.length,
       funnel,
       riskDistribution: [
         { label: "Mild / Low Risk", count: mildCount },

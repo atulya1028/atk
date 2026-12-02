@@ -4,6 +4,7 @@ import 'package:atk/admin/admin_dashboard_page.dart';
 import 'package:atk/admin/admin_service.dart';
 import 'package:atk/common/services/http_helpers.dart';
 import 'package:atk/common/services/session_router.dart';
+import 'package:atk/common/widgets/lottie_progress_widgets.dart';
 import 'package:atk/doctor/doctor_dashboard_page.dart';
 import 'package:atk/doctor/doctor_login_page.dart';
 import 'package:atk/doctor/doctor_profile_setup_page.dart';
@@ -843,6 +844,11 @@ void main() {
         await tester.tap(find.text('Home'));
         await tester.pumpAndSettle();
         expect(find.text('Welcome, Rahul'), findsOneWidget);
+
+        // Verify Account Logout button includes a LottieLinearProgressBar
+        await tester.tap(find.text('Account'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LottieLinearProgressBar), findsOneWidget);
       },
       () => MockClient((request) async {
         if (request.url.path == '/user/profile' && request.method == 'GET') {
@@ -1043,6 +1049,32 @@ void main() {
         expect(find.text('Dr. Vikram Rao'), findsNothing);
         expect(find.text('Psychiatrist'), findsOneWidget);
         expect(find.text('Neurologist'), findsOneWidget);
+
+        // Open Participants tab -> View User details & assessment history -> View Q&A
+        await tester.tap(find.text('Participants (2)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('View User').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Assessment History (1)'), findsOneWidget);
+        expect(find.text('Sports Coach'), findsOneWidget);
+        expect(find.text('View Q&A'), findsOneWidget);
+        await tester.tap(find.text('View Q&A'));
+        await tester.pumpAndSettle();
+        expect(find.text('Have you experienced cravings?'), findsOneWidget);
+        expect(find.text('Nearly always'), findsOneWidget);
+        await tester.tap(find.text('Close').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Close').last);
+        await tester.pumpAndSettle();
+
+        // Check Analytics Top Risk Area with counts & threshold number dialog
+        await tester.tap(find.text('Analytics & Trends'));
+        await tester.pumpAndSettle();
+        expect(find.text('302017 (4)'), findsOneWidget);
+        expect(find.text('4 CRITICAL • 6 TOTAL'), findsOneWidget);
+        await tester.tap(find.text('SCORE >= 50 • TAP TO SET THRESHOLD'));
+        await tester.pumpAndSettle();
+        expect(find.text('Critical Value Threshold'), findsOneWidget);
       },
       () => MockClient((request) async {
         switch (request.url.path) {
@@ -1053,6 +1085,10 @@ void main() {
               jsonEncode({
                 'stats': {
                   'totalUsers': 5,
+                  'threshold': 30,
+                  'criticalValue': 50,
+                  'topRiskArea': '302017',
+                  'topRiskAreaCount': 4,
                   'registeredPatientsCount': 2,
                   'registeredDoctorsCount': 1,
                   'registeredAdminsCount': 2,
@@ -1074,6 +1110,7 @@ void main() {
                 'submissions': [
                   {
                     'id': 'sub-done',
+                    'userId': 'u1',
                     'patientName': 'Completed Patient',
                     'email': 'done@test.invalid',
                     'postcode': '302017',
@@ -1082,9 +1119,18 @@ void main() {
                     'status': 'COMPLETED',
                     'completedAt': '2026-12-01T10:00:00Z',
                     'answers': {'q1': 2},
+                    'questionAnswers': [
+                      {
+                        'questionId': 'q1',
+                        'question': 'Have you experienced cravings?',
+                        'answer': 'Nearly always',
+                        'section': 'Substance Screening',
+                      },
+                    ],
                   },
                   {
                     'id': 'sub-pending',
+                    'userId': 'u2',
                     'patientName': 'Pending Patient',
                     'email': 'pending@test.invalid',
                     'postcode': '302018',
@@ -1106,8 +1152,31 @@ void main() {
                     'userId': 'u1',
                     'fullName': 'Completed Patient',
                     'email': 'done@test.invalid',
+                    'phoneNumber': '9876543210',
+                    'ageGroup': '26-35',
+                    'occupation': 'Sports Coach',
+                    'maritalStatus': 'Single',
                     'postcode': '302017',
                     'gender': 'Male',
+                    'maxScore': 42,
+                    'submissionsCount': 1,
+                    'assessmentHistory': [
+                      {
+                        'id': 'sub-done',
+                        'type': 'INITIAL',
+                        'score': 42,
+                        'status': 'COMPLETED',
+                        'completedAt': '2026-12-01T10:00:00Z',
+                        'questionAnswers': [
+                          {
+                            'questionId': 'q1',
+                            'question': 'Have you experienced cravings?',
+                            'answer': 'Nearly always',
+                            'section': 'Substance Screening',
+                          },
+                        ],
+                      },
+                    ],
                   },
                   {
                     'userId': 'u2',
@@ -1115,6 +1184,28 @@ void main() {
                     'email': 'two@test.invalid',
                     'postcode': '302019',
                     'gender': 'Female',
+                    'assessmentHistory': [],
+                  },
+                ],
+              }),
+              200,
+            );
+          case '/admin/analytics':
+            return http.Response(
+              jsonEncode({
+                'threshold': 30,
+                'criticalValue': 50,
+                'totalCompletedSubmissions': 6,
+                'criticalAlertsCount': 4,
+                'topRiskArea': '302017',
+                'topRiskAreaCount': 4,
+                'topRiskAreaTotal': 6,
+                'topPincodes': [
+                  {
+                    'pincode': '302017',
+                    'totalSubmissions': 6,
+                    'criticalCount': 4,
+                    'criticalRate': 67,
                   },
                 ],
               }),

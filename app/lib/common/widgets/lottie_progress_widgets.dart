@@ -234,3 +234,66 @@ class LottieSuccessBadge extends StatelessWidget {
     );
   }
 }
+
+/// Shared sign-out confirmation dialog with an animated Lottie progress bar.
+Future<void> showLottieSignOutDialog({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required Color accentColor,
+  required Future<void> Function() onConfirmSignOut,
+}) async {
+  var signingOut = false;
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => StatefulBuilder(
+      builder: (dialogCtx, setDialogState) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message),
+            const SizedBox(height: 14),
+            LottieLinearProgressBar(
+              value: signingOut ? 1.0 : 0.0,
+              color: accentColor,
+              backgroundColor: accentColor.withValues(alpha: 0.14),
+              height: 7,
+            ),
+            if (signingOut) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Signing out securely…',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: accentColor,
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: signingOut ? null : () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: signingOut
+                ? null
+                : () async {
+                    setDialogState(() => signingOut = true);
+                    await onConfirmSignOut();
+                    if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+                  },
+            style: FilledButton.styleFrom(backgroundColor: accentColor),
+            child: Text(signingOut ? 'Signing out…' : 'Sign out'),
+          ),
+        ],
+      ),
+    ),
+  );
+}

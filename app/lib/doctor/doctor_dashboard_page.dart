@@ -440,33 +440,21 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   }
 
   Future<void> _signOut() async {
-    final confirmed = await showDialog<bool>(
+    var signedOut = false;
+    await showLottieSignOutDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Sign out'),
-        content: const Text(
-          'Are you sure you want to sign out from the Doctor Portal?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
+      title: 'Sign out',
+      message: 'Are you sure you want to sign out from the Doctor Portal?',
+      accentColor: Colors.red.shade700,
+      onConfirmSignOut: () async {
+        signedOut = true;
+        try {
+          await DoctorService.signOut();
+        } catch (_) {}
+      },
     );
 
-    if (confirmed == true) {
-      try {
-        await DoctorService.signOut();
-      } catch (_) {}
-      if (!mounted) return;
+    if (signedOut && mounted) {
       Navigator.of(context).pushNamedAndRemoveUntil('/doctor', (route) => false);
     }
   }

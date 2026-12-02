@@ -10,6 +10,7 @@ import 'profile_setup_page.dart';
 
 typedef _ProfileViewState = ({
   bool isLoading,
+  bool isLoggingOut,
   Map<String, dynamic>? account,
   Object? error,
 });
@@ -32,12 +33,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _updates = StreamController<_ProfileViewState>.broadcast();
   StreamSubscription<Map<String, dynamic>>? _profileSub;
   bool _isLoading = true;
+  bool _isLoggingOut = false;
   Map<String, dynamic>? _accountData;
   Object? _loadError;
   bool _openingEdit = false;
 
   _ProfileViewState get _currentState => (
     isLoading: _isLoading,
+    isLoggingOut: _isLoggingOut,
     account: _accountData,
     error: _loadError,
   );
@@ -97,6 +100,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _reload() => _loadAccount();
+
+  void _handleLogout() {
+    if (_isLoggingOut) return;
+    _emitState(() => _isLoggingOut = true);
+    widget.onLogout();
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted && _isLoggingOut) {
+        _emitState(() => _isLoggingOut = false);
+      }
+    });
+  }
 
   Future<void> _editProfile() async {
     if (_openingEdit) return;
@@ -255,19 +269,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 24),
 
                         ResponsiveAction(
-                          child: FilledButton.tonalIcon(
-                            onPressed: widget.onLogout,
-                            icon: const Icon(Icons.logout_rounded),
-                            label: const Text('Logout'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 56),
-                              backgroundColor: Colors.red.shade50,
-                              foregroundColor: Colors.red,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                            ),
+                          child: StreamBuilder<_ProfileViewState>(
+                            stream: _updates.stream,
+                            initialData: _currentState,
+                            builder: (context, snapshot) {
+                              final loggingOut = snapshot.requireData.isLoggingOut;
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  FilledButton.tonalIcon(
+                                    onPressed: loggingOut ? null : _handleLogout,
+                                    icon: const Icon(Icons.logout_rounded),
+                                    label: Text(loggingOut ? 'Logging out…' : 'Logout'),
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 56),
+                                      backgroundColor: Colors.red.shade50,
+                                      foregroundColor: Colors.red,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(15),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  LottieLinearProgressBar(
+                                    value: loggingOut ? 1.0 : 0.0,
+                                    color: Colors.red.shade600,
+                                    backgroundColor: Colors.red.shade50,
+                                    height: 6,
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ),
                         const SizedBox(height: 24),

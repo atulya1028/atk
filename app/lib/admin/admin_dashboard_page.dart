@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'admin_service.dart';
 import 'csv_exporter.dart';
@@ -136,7 +137,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     if (settings is Map && settings['threshold'] is num) {
       return (settings['threshold'] as num).toInt();
     }
+    if (_analytics['threshold'] is num) {
+      return (_analytics['threshold'] as num).toInt();
+    }
+    if (_stats['threshold'] is num) {
+      return (_stats['threshold'] as num).toInt();
+    }
     return 30;
+  }
+
+  int get _criticalThreshold {
+    final settings = _surveyEditor['settings'];
+    if (settings is Map && settings['criticalValue'] is num) {
+      return (settings['criticalValue'] as num).toInt();
+    }
+    if (_analytics['criticalValue'] is num) {
+      return (_analytics['criticalValue'] as num).toInt();
+    }
+    if (_stats['criticalValue'] is num) {
+      return (_stats['criticalValue'] as num).toInt();
+    }
+    return 50;
   }
 
   @override
@@ -327,31 +348,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Future<void> _signOut() async {
-    final confirmed = await showDialog<bool>(
+    var signedOut = false;
+    await showLottieSignOutDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Admin Sign Out', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: const Text('Are you sure you want to end your administrative session?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: _rose600),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
+      title: 'Admin Sign Out',
+      message: 'Are you sure you want to end your administrative session?',
+      accentColor: _rose600,
+      onConfirmSignOut: () async {
+        signedOut = true;
+        try {
+          await AdminService.signOut();
+        } catch (_) {}
+      },
     );
 
-    if (confirmed == true) {
-      try {
-        await AdminService.signOut();
-      } catch (_) {}
-      if (!mounted) return;
+    if (signedOut && mounted) {
       Navigator.of(context).pushReplacementNamed('/admin');
     }
   }
@@ -1733,6 +1744,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
             _buildKpiCard('TOTAL SUBMISSIONS', '${visibleSubs.length}', _currentCategory.isEmpty ? 'COMPLETED ASSESSMENTS' : '$_currentCategory PATH', Icons.folder_shared_outlined, _amber600),
             _buildKpiCard('ACTIVE USERS', '$active7d', 'LAST 7D ($active30d IN 30D)', Icons.show_chart_rounded, _emerald600),
+            _buildKpiCard(
+              'SCORE THRESHOLD',
+              '$_riskThreshold / $_criticalThreshold',
+              'UNLOCK / CRITICAL • SET NUMBER',
+              Icons.tune_rounded,
+              _indigo600,
+              onTap: () => _openEditThresholdDialog('threshold', _riskThreshold),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -1740,13 +1759,24 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         // 3 Action Cards
         _responsivePanels(
           children: [
-            _buildActionNavCard(
-              title: 'CRITICAL RISK CASES',
-              subtitle: '$criticalCount Submissions Flagged',
-              icon: Icons.warning_amber_rounded,
-              color: _rose600,
-              bgColor: _rose50,
-              onTap: () => _updateState(() => _currentTab = 1),
+            Builder(
+              builder: (_) {
+                final topPin = (_analytics['topRiskArea'] ?? _stats['topRiskArea'])?.toString();
+                final topPinCount = (_analytics['topRiskAreaCount'] as num?)?.toInt() ??
+                    (_stats['topRiskAreaCount'] as num?)?.toInt() ??
+                    0;
+                final subText = topPin != null && topPin.isNotEmpty && topPinCount > 0
+                    ? '$criticalCount Flagged • Top Risk Area: $topPin ($topPinCount)'
+                    : '$criticalCount Submissions Flagged';
+                return _buildActionNavCard(
+                  title: 'CRITICAL RISK CASES',
+                  subtitle: subText,
+                  icon: Icons.warning_amber_rounded,
+                  color: _rose600,
+                  bgColor: _rose50,
+                  onTap: () => _updateState(() => _currentTab = 1),
+                );
+              },
             ),
             _buildActionNavCard(
               title: 'CLINICIAN COVERAGE',
@@ -2333,7 +2363,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   void _openViewResponsesModal(Map<String, dynamic> sub) {
-    final answers = (sub['answers'] as Map<String, dynamic>?) ?? {};
+    final resolvedList = (sub['questionAnswers'] as List<dynamic>?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final rawAnswers = (sub['answers'] as Map<String, dynamic>?) ?? {};
+    final qaItems = resolvedList.isNotEmpty
+        ? resolvedList
+        : rawAnswers.entries
+            .where((e) => e.key != '_triage')
+            .map((e) => <String, dynamic>{
+                  'question': e.key,
+                  'answer': '${e.value}',
+                })
+            .toList();
     final patientName = (sub['patientName'] ?? sub['email'] ?? 'Participant').toString();
     var pincode = (sub['postcode'] ?? '').toString().trim();
     if (pincode.isEmpty) {
@@ -2365,7 +2409,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         elevation: 20,
         backgroundColor: Colors.white,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 580, maxHeight: 680),
+          constraints: const BoxConstraints(maxWidth: 620, maxHeight: 700),
           child: Padding(
             padding: const EdgeInsets.all(26),
             child: Column(
@@ -2430,18 +2474,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 const Divider(height: 1, color: Color(0xFFF1F5F9)),
                 const SizedBox(height: 16),
 
-                // Answers List
+                // Question & Answers List
                 Expanded(
-                  child: answers.isEmpty
+                  child: qaItems.isEmpty
                       ? const Center(
                           child: Text('No recorded responses for this submission.', style: TextStyle(color: Color(0xFF94A3B8))),
                         )
                       : ListView.separated(
                           shrinkWrap: true,
-                          itemCount: answers.length,
+                          itemCount: qaItems.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 8),
                           itemBuilder: (context, idx) {
-                            final entry = answers.entries.elementAt(idx);
+                            final item = qaItems[idx];
+                            final section = (item['section'] ?? '').toString().trim();
+                            final question = (item['question'] ?? 'Question').toString();
+                            final answer = (item['answer'] ?? '').toString();
                             return Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                               decoration: BoxDecoration(
@@ -2468,13 +2515,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
+                                        if (section.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(bottom: 2),
+                                            child: Text(
+                                              section.toUpperCase(),
+                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                                            ),
+                                          ),
                                         Text(
-                                          entry.key,
+                                          question,
                                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          '${entry.value}',
+                                          answer,
                                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _indigo600),
                                         ),
                                       ],
@@ -3487,6 +3542,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       ],
                     );
                     final isResetting = _busyActionIds.contains('reset:$id');
+                    final viewUserBtn = OutlinedButton.icon(
+                      icon: const Icon(Icons.visibility_outlined, size: 14, color: _indigo600),
+                      label: const Text('View User', style: TextStyle(fontSize: 11, color: _indigo600)),
+                      onPressed: () => _openPatientDetailsAndHistoryModal(
+                        Map<String, dynamic>.from(p),
+                      ),
+                    );
                     final resetBtn = OutlinedButton.icon(
                       icon: isResetting
                           ? const LottieLoadingIndicator(size: 14, color: _amber600)
@@ -3548,7 +3610,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               runSpacing: 8,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               alignment: WrapAlignment.spaceBetween,
-                              children: [metaRow, resetBtn],
+                              children: [
+                                metaRow,
+                                Wrap(
+                                  spacing: 8,
+                                  children: [viewUserBtn, resetBtn],
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -3561,6 +3629,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         const SizedBox(width: 12),
                         Expanded(flex: 2, child: participantInfo),
                         Expanded(flex: 2, child: metaRow),
+                        viewUserBtn,
+                        const SizedBox(width: 8),
                         resetBtn,
                       ],
                     );
@@ -3570,6 +3640,184 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             },
           ),
       ],
+    );
+  }
+
+  void _openPatientDetailsAndHistoryModal(Map<String, dynamic> patient) {
+    final patId = (patient['userId'] ?? patient['id'] ?? '').toString();
+    final patEmail = (patient['email'] ?? '').toString().toLowerCase();
+    final patName = (patient['fullName'] ?? patient['name'] ?? 'Participant').toString();
+
+    final embeddedHistory = (patient['assessmentHistory'] as List<dynamic>?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where(_isCompletedSubmission)
+            .toList() ??
+        <Map<String, dynamic>>[];
+    final fallbackHistory = _submissions
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((s) {
+          if (!_isCompletedSubmission(s)) return false;
+          final sUserId = (s['userId'] ?? '').toString();
+          final sEmail = (s['email'] ?? s['patientEmail'] ?? '').toString().toLowerCase();
+          return (patId.isNotEmpty && sUserId == patId) ||
+              (patEmail.isNotEmpty && sEmail == patEmail);
+        })
+        .toList();
+    final history = embeddedHistory.isNotEmpty ? embeddedHistory : fallbackHistory;
+
+    final coveringDoctors = (patient['coveringDoctors'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: Colors.white,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 660, maxHeight: 720),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: _indigo50,
+                      child: const Icon(Icons.person_outline_rounded, color: _indigo600),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            patName,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _adminPrimary),
+                          ),
+                          Text(
+                            patEmail.isNotEmpty ? patEmail : 'No email recorded',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _detailStatTile('NAME', patName),
+                    _detailStatTile('PHONE', ((patient['phoneNumber'] ?? '').toString().trim().isNotEmpty ? patient['phoneNumber'].toString() : 'Not set')),
+                    _detailStatTile('PINCODE', ((patient['postcode'] ?? '').toString().trim().isNotEmpty ? patient['postcode'].toString() : 'N/A')),
+                    _detailStatTile('AGE GROUP', ((patient['ageGroup'] ?? '').toString().trim().isNotEmpty ? patient['ageGroup'].toString() : 'N/A')),
+                    _detailStatTile('GENDER', (patient['gender'] ?? 'Not specified').toString()),
+                    _detailStatTile('OCCUPATION', ((patient['occupation'] ?? '').toString().trim().isNotEmpty ? patient['occupation'].toString() : 'N/A')),
+                    _detailStatTile('MARITAL STATUS', ((patient['maritalStatus'] ?? '').toString().trim().isNotEmpty ? patient['maritalStatus'].toString() : 'N/A')),
+                    _detailStatTile('HIGHEST SCORE', '${patient['maxScore'] ?? 0} pts'),
+                    _detailStatTile('COMPLETED ASSESSMENTS', '${history.length}'),
+                    if (coveringDoctors.isNotEmpty)
+                      _detailStatTile('ASSIGNED CLINICIANS', coveringDoctors.join(', ')),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                const SizedBox(height: 14),
+                Text(
+                  'Assessment History (${history.length})',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _adminPrimary),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: history.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No completed assessments recorded for this user yet.',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: history.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (_, idx) {
+                            final item = history[idx];
+                            final stage = (item['type'] ?? 'INITIAL').toString();
+                            final score = (item['score'] as num?)?.toInt() ?? 0;
+                            final isCrit = score >= _criticalThreshold;
+                            final isMod = !isCrit && score >= _riskThreshold;
+                            final ts = (item['completedAt'] ?? item['createdAt'] ?? '').toString();
+                            return Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isCrit ? _rose600.withValues(alpha: 0.35) : const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '$stage • Score: $score pts (${isCrit ? 'CRITICAL' : (isMod ? 'MODERATE' : 'MILD')})',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: isCrit ? _rose600 : _adminPrimary,
+                                          ),
+                                        ),
+                                        if (ts.isNotEmpty)
+                                          Text(
+                                            'Completed: $ts',
+                                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton.tonal(
+                                    onPressed: () => _openViewResponsesModal({
+                                      ...item,
+                                      'patientName': patName,
+                                      'email': patient['email'],
+                                      'postcode': patient['postcode'],
+                                    }),
+                                    child: const Text('View Q&A', style: TextStyle(fontSize: 12)),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -3616,13 +3864,41 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         const SizedBox(height: 16),
 
         // 4 KPI Summary Cards
-        _responsiveKpiGrid(
-          children: [
-            _buildKpiCard('COMPLETED ASSESSMENTS', '$completedSubs', 'STAGE 2 & STAGE 3', Icons.check_circle_outline, _indigo600),
-            _buildKpiCard('CRITICAL SEVERITY ALERTS', '$criticalAlerts', 'SCORE >= 50 FLAGGED', Icons.warning_rounded, _rose600),
-            _buildKpiCard('OVERALL CRITICAL RATE', '$criticalRate%', 'COHORT RATIO', Icons.pie_chart_outline, _amber600),
-            _buildKpiCard('TOP RISK AREA', topPincodes.isNotEmpty ? (topPincodes.first['pincode'] ?? 'None').toString() : 'None', 'HIGHEST CRITICAL DENSITY', Icons.pin_drop_outlined, _indigo600),
-          ],
+        Builder(
+          builder: (_) {
+            final topPin = topPincodes.isNotEmpty
+                ? (topPincodes.first['pincode'] ?? 'None').toString()
+                : (_analytics['topRiskArea']?.toString() ?? 'None');
+            final topCriticalCount = topPincodes.isNotEmpty
+                ? (topPincodes.first['criticalCount'] as num?)?.toInt() ?? 0
+                : (_analytics['topRiskAreaCount'] as num?)?.toInt() ?? 0;
+            final topTotalCount = topPincodes.isNotEmpty
+                ? (topPincodes.first['totalSubmissions'] as num?)?.toInt() ?? 0
+                : (_analytics['topRiskAreaTotal'] as num?)?.toInt() ?? 0;
+            return _responsiveKpiGrid(
+              children: [
+                _buildKpiCard('COMPLETED ASSESSMENTS', '$completedSubs', 'STAGE 2 & STAGE 3', Icons.check_circle_outline, _indigo600),
+                _buildKpiCard(
+                  'CRITICAL SEVERITY ALERTS',
+                  '$criticalAlerts',
+                  'SCORE >= $_criticalThreshold • TAP TO SET THRESHOLD',
+                  Icons.warning_rounded,
+                  _rose600,
+                  onTap: () => _openEditThresholdDialog('criticalValue', _criticalThreshold),
+                ),
+                _buildKpiCard('OVERALL CRITICAL RATE', '$criticalRate%', 'COHORT RATIO', Icons.pie_chart_outline, _amber600),
+                _buildKpiCard(
+                  'TOP RISK AREA',
+                  topPin != 'None' && topCriticalCount > 0 ? '$topPin ($topCriticalCount)' : topPin,
+                  topPin != 'None'
+                      ? '$topCriticalCount CRITICAL • $topTotalCount TOTAL'
+                      : 'HIGHEST CRITICAL DENSITY',
+                  Icons.pin_drop_outlined,
+                  _rose600,
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 20),
 
@@ -4280,7 +4556,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       controller: ctrl,
                       enabled: !isSubmitting,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: InputDecoration(
+                        hintText: 'Enter numeric score threshold (e.g. 30)',
                         prefixIcon: Icon(Icons.speed_rounded, color: isCritical ? _rose600 : _indigo600, size: 20),
                         errorText: dialogError,
                         filled: true,

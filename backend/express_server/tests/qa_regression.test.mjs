@@ -10,6 +10,7 @@ const {
   hasPassedInitialThreshold,
   parseAndValidateSpecializations,
   parseSpecializationsList,
+  resolveQuestionAnswers,
   surveyScore,
   visibleQuestionsForAnswers,
 } = await import("../services/scoring.js");
@@ -160,4 +161,42 @@ test("parseAndValidateSpecializations handles array and comma-separated multi-ch
 
   const invalid = parseAndValidateSpecializations(undefined, ["A"]);
   assert.ok(invalid.error);
+});
+
+test("resolveQuestionAnswers maps raw question IDs and indices to readable questions and option labels", () => {
+  const questions = [
+    {
+      id: "1",
+      kind: "number",
+      text: "How old are you?",
+      section: "Demographics",
+      options: [],
+    },
+    {
+      id: "36",
+      kind: "choice",
+      text: "Past substance use?",
+      section: "Substance History",
+      options: [{ label: "No" }, { label: "Yes" }],
+    },
+  ];
+  const qa = resolveQuestionAnswers(
+    { _triage: { triageStatus: "NEW" }, 1: 29, 36: 1 },
+    questions,
+  );
+  assert.equal(qa.length, 2);
+  assert.deepEqual(qa[0], {
+    questionId: "1",
+    question: "How old are you?",
+    answer: "29",
+    rawAnswer: 29,
+    section: "Demographics",
+  });
+  assert.deepEqual(qa[1], {
+    questionId: "36",
+    question: "Past substance use?",
+    answer: "Yes",
+    rawAnswer: 1,
+    section: "Substance History",
+  });
 });

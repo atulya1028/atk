@@ -398,3 +398,43 @@ export const parseAndValidateSpecializations = (specialization, specializations)
   const effective = list.length > 0 ? list : ["General Practitioner"];
   return { list: effective, value: effective.join(", ") };
 };
+
+/**
+ * Resolves raw submission answer maps (`{ [questionId]: value }`) into
+ * human-readable `{ questionId, question, answer, rawAnswer, section }` entries.
+ */
+export const resolveQuestionAnswers = (answersObj, questions = []) => {
+  if (!answersObj || typeof answersObj !== "object" || Array.isArray(answersObj)) {
+    return [];
+  }
+  const byId = new Map();
+  for (const q of questions) {
+    if (q && q.id != null) {
+      byId.set(String(q.id), q);
+    }
+  }
+  const result = [];
+  for (const [key, rawValue] of Object.entries(answersObj)) {
+    if (key === "_triage") continue;
+    const q = byId.get(String(key));
+    const questionText = q?.text || `Question ${key}`;
+    let answerText = rawValue == null ? "" : String(rawValue);
+    if (
+      q &&
+      q.kind !== "number" &&
+      Array.isArray(q.options) &&
+      Number.isInteger(rawValue) &&
+      q.options[rawValue] != null
+    ) {
+      answerText = q.options[rawValue].label ?? answerText;
+    }
+    result.push({
+      questionId: String(key),
+      question: questionText,
+      answer: answerText,
+      rawAnswer: rawValue,
+      ...(q?.section ? { section: q.section } : {}),
+    });
+  }
+  return result;
+};
