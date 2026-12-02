@@ -62,8 +62,18 @@ void main() {
         expect(find.textContaining('Refresh failed (showing cached data):'), findsOneWidget);
         expect(find.text('Patient Alpha'), findsOneWidget);
 
+        final menuTheme = Theme.of(
+          tester.element(find.byType(PopupMenuButton<String>)),
+        );
+        expect(menuTheme.hoverColor, Colors.transparent);
+        expect(menuTheme.splashColor, Colors.transparent);
+        expect(menuTheme.highlightColor, Colors.transparent);
+        expect(menuTheme.focusColor, Colors.transparent);
+        expect(menuTheme.splashFactory, NoSplash.splashFactory);
+
         await tester.tap(find.byTooltip('Profile menu'));
         await tester.pumpAndSettle();
+        expect(find.text('Edit Profile'), findsNothing);
         await tester.tap(find.text('Log out'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));

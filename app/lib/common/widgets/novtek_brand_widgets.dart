@@ -156,3 +156,25 @@ class NovtekBrandLockup extends StatelessWidget {
     );
   }
 }
+
+/// Removes Material hover, splash, highlight, and focus background overlays
+/// around custom pill triggers such as AppBar profile dropdown menus.
+class NoSplashMenuWrapper extends StatelessWidget {
+  final Widget child;
+
+  const NoSplashMenuWrapper({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: Theme.of(context).copyWith(
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
+      ),
+      child: child,
+    );
+  }
+}

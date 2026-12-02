@@ -898,12 +898,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           // Admin Profile Dropdown
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: PopupMenuButton<String>(
-              tooltip: 'Profile menu',
-              offset: const Offset(0, 44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+            child: NoSplashMenuWrapper(
+              child: PopupMenuButton<String>(
+                tooltip: 'Profile menu',
+                offset: const Offset(0, 44),
+                borderRadius: BorderRadius.circular(999),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               onSelected: (value) {
                 switch (value) {
                   case 'diagnostics':
@@ -1019,6 +1021,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     ),
                   ],
                 ),
+              ),
               ),
             ),
           ),

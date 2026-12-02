@@ -609,58 +609,42 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: PopupMenuButton<String>(
-              tooltip: 'Profile menu',
-              offset: const Offset(0, 44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              onSelected: (value) {
-                switch (value) {
-                  case 'profile':
-                    _showEditProfileDialog(doctor, postcodes);
-                  case 'logout':
+            child: NoSplashMenuWrapper(
+              child: PopupMenuButton<String>(
+                tooltip: 'Profile menu',
+                offset: const Offset(0, 44),
+                borderRadius: BorderRadius.circular(999),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                onSelected: (value) {
+                  if (value == 'logout') {
                     _signOut();
-                }
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem<String>(
-                  value: 'profile',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.person_outline_rounded,
-                        size: 19,
-                        color: _primaryColor,
-                      ),
-                      SizedBox(width: 10),
-                      Text('Edit Profile'),
-                    ],
-                  ),
-                ),
-                const PopupMenuDivider(),
-                const PopupMenuItem<String>(
-                  value: 'logout',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.logout_rounded,
-                        size: 19,
-                        color: Color(0xFFE34F4F),
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Log out',
-                        style: TextStyle(
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem<String>(
+                    value: 'logout',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.logout_rounded,
+                          size: 19,
                           color: Color(0xFFE34F4F),
-                          fontWeight: FontWeight.w600,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: 10),
+                        Text(
+                          'Log out',
+                          style: TextStyle(
+                            color: Color(0xFFE34F4F),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-              child: Container(
+                ],
+                child: Container(
                 padding: EdgeInsets.symmetric(
                   horizontal: compactAppBar ? 8 : 10,
                   vertical: 6,
@@ -712,6 +696,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                     ),
                   ],
                 ),
+              ),
               ),
             ),
           ),

@@ -25,10 +25,12 @@ class PatientProfileMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final initial = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'P';
-    return PopupMenuButton<String>(
-      tooltip: 'Profile menu',
-      offset: const Offset(0, 48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    return NoSplashMenuWrapper(
+      child: PopupMenuButton<String>(
+        tooltip: 'Profile menu',
+        offset: const Offset(0, 48),
+        borderRadius: BorderRadius.circular(999),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (value) {
         if (value == 'logout') {
           onLogout();
@@ -102,6 +104,7 @@ class PatientProfileMenu extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
