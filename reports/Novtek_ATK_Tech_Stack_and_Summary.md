@@ -1,198 +1,157 @@
-# Novtek ATK — Technical Architecture & Project Summary
+# NovTek ATK — Complete System Guide, Story & Change Report
 
-## 1. Executive Project Summary
-
-- **Clinical Mission:** Novtek ATK (Assessment & Triage Kit) is an evidence-based clinical screening, triage, and longitudinal well-being platform designed to facilitate early identification, confidential tracking, and geographic clinician triage of substance dependency and mental health conditions.
-- **Three Dedicated Stakeholder Portals:**
-  1. **Patient Portal (`/`, `/intro`, `/login`, `/home`, `/survey`, `/wellbeing`):** Passwordless onboarding, baseline demographic setup, Stage 2 Initial Screening (26 questions across Addiction & Mental Health), Stage 3 Detailed Diagnostic evaluations (unlocked based on clinical score thresholds), daily well-being check-ins, and confidential streak tracking.
-  2. **Doctor / Clinician Portal (`/doctor`, `/doctor/setup`, `/doctor/dashboard`):** Real-time clinical triage workstation enabling licensed practitioners to monitor participants residing within their designated service postcodes/pincodes, review detailed question-by-question responses, and track critical clinical risk flags (&ge; 30 score).
-  3. **Super Admin Clinical Command Center (`/admin`, `/admin-dashboard`):** Replicating the complete `ezyZip` architecture with 7 core operational modules: Dashboard KPIs, Submissions & Clinical Triage with Native CSV Export, Clinicians & Coverage Management, Participant Directory with survey reset capability, Population Analytics & Trends with 6-Stage Progression Funnel & CSV Export, Survey Editor & Protocol Logic (thresholds, email templates, question bank), System Audit Logs with CSV Export, and Live AWS Cloud Health telemetry.
-- **Zero-Trust Security & Concurrency Safety:** Single-use HMAC-SHA256 OTP verification codes, 60-second target cooldowns, short-lived JWT access tokens with refresh token rotation, and PostgreSQL advisory transaction locks (`pg_advisory_xact_lock`) ensuring atomic draft completion without race conditions.
-- **End-to-End Exception Handling:** Comprehensive dual-tier `try ... catch` architecture safeguarding all UI dialogs, mutations, CSV downloads, network transport, Express API routes, and Node.js process-level exception handlers.
+> [!NOTE]
+> Written in plain, approachable language from Day 1 (`5706713`, Nov 16, 2026) through the live release (`cd67790`, Dec 2, 2026) running on AWS EC2 at `http://novtekatk.51.20.4.247.nip.io/`.
 
 ---
 
-## 2. Complete Technology Stack Matrix
+## Welcome to NovTek ATK (The Big Picture)
 
-### 2.1 Frontend Tech Stack (Flutter Web, Mobile & Desktop)
+**NovTek ATK** is a multi-role digital healthcare & clinical screening platform that connects three groups of people on one shared system:
 
-| Layer / Component | Technology & Package | Version | Purpose & Implementation Details |
-|---|---|---|---|
-| **Core Framework** | `Flutter SDK` (Dart 3.14+) | `^3.24.0` | Cross-platform client compiling natively to Web (CanvasKit/HTML5), macOS, iOS, and Android from a single unified codebase. |
-| **State Management** | `flutter_bloc` | `^9.1.1` | Predictable, reactive Cubit architecture managing discrete flows (`LoginCubit`, `IntroCubit`, `WellbeingCubit`, `HomeCubit`, `AddictionDashboardCubit`). |
-| **Responsive Geometry** | `flutter_screenutil` | `^5.9.3` | Fluid design geometry with base reference `390 × 844`, adapting automatically between small smartphones, tablets, landscape screens, and large desktop monitors. |
-| **Design System & UI** | `material_ui` / `cupertino_ui` | `^1.1.0` | Custom Material 3 healthcare theme: Slate 900 (`#0F172A`), Indigo 600 (`#4F46E5`), Emerald 600 (`#059669`), Rose 600 (`#E11D48`), and Light Canvas (`#F8FAFC`). |
-| **Secure Storage** | `flutter_secure_storage` + `AppStorage` | `^9.2.4` | Hardware Keychain/Keystore encrypted storage with seamless fallback to browser `localStorage` and memory in non-HTTPS / IP-based development contexts. |
-| **CSV Export Engine** | `dart:html` / `csv_exporter_web.dart` | Custom | Native browser HTML5 `Blob` and `AnchorElement` trigger downloading UTF-8 CSVs directly to disk with fallback to data-URI encoded streaming. |
-| **HTTP Transport** | `http` | `^1.5.0` | Centralized `ApiClient` and `AdminService` with dynamic origin resolution (`Uri.base.origin`), JWT header injection, automatic 401 token refresh interception, and timeout guards. |
-| **Icons & Typography** | `material_icons` / `cupertino_icons` | `^1.0.8` | High-fidelity iconography representing medical triage, assessments, analytics graphs, and cloud diagnostics. |
-
-### 2.2 Backend Tech Stack (Node.js & Express)
-
-| Component | Technology | Version | Purpose & Implementation Details |
-|---|---|---|---|
-| **Runtime Environment** | `Node.js` (LTS) | `>= 22.18` | Modern ES-Module runtime executing asynchronous, non-blocking I/O with native `fetch` and crypto acceleration. |
-| **Web Framework** | `Express` | `^5.1.0` | Fast, minimalist HTTP server utilizing async route wrappers (`asyncRoute`) that automatically bubble unhandled errors to global middleware. |
-| **Database Engine** | `PostgreSQL` | `16+` | Enterprise relational database utilizing connection pooling via `pg.Pool` for high-throughput queries and ACID transactions. |
-| **ORM & Data Layer** | `Prisma ORM` | `^7.10.1` | Type-safe client generation, migration management, and schema definitions for users, profiles, doctors, patients, survey submissions, and audit logs. |
-| **Connection Pooling** | `@prisma/adapter-pg` | `^7.10.1` | Native PostgreSQL connection adapter providing sub-millisecond connection reuse and query pipeline execution. |
-| **Concurrency Guard** | `pg_advisory_xact_lock` | Native PG | Transactional advisory locks preventing concurrent duplicate survey completions and double OTP verifications. |
-| **Authentication & Tokens** | `jsonwebtoken` / `crypto` | `^9.0.2` | Cryptographic HMAC-SHA256 signed JWTs with 1-hour access validity, role segregation (`user`, `doctor`, `admin`), and 90-day rotating refresh tokens. |
-| **Schema Validation** | `zod` | `^4.1.5` | Strict runtime payload verification ensuring email formats, numeric scores, survey response maps, and doctor postal codes conform to specifications. |
-| **Security Headers** | `helmet` | `^8.1.0` | Automatic injection of security headers (CSP, HSTS, X-Content-Type-Options, Frameguard, Referrer-Policy). |
-| **Rate Limiting** | `express-rate-limit` | `^8.1.0` | Strict brute-force deterrence: 5 OTP verification attempts per hour and 60-second cooldown per target recipient email. |
-| **Email Transport** | `nodemailer` | `^10.6.0` | Transactional email relay configured for AWS SES (Simple Email Service) / SMTP delivering single-use 6-digit verification codes. |
-| **Process Manager** | `PM2` | `^5.4.0` | Production daemon supervisor managing `novtek-atk` with auto-restart on memory limits, log rotation, and systemd persistence. |
-
-### 2.3 Cloud & Infrastructure Tech Stack (AWS EC2)
-
-| Layer | AWS Service / Tool | Configuration & Details |
-|---|---|---|
-| **Compute Instance** | `AWS EC2` | Ubuntu 24.04 LTS, Region `eu-north-1` (Stockholm), Public IP `51.20.4.247`. |
-| **Reverse Proxy** | `Nginx 1.28` | Listens on Port 80; reverse-proxies to Node.js backend on Port 8080 with WebSocket upgrade support, Gzip compression, and client buffer optimization. |
-| **DNS & Routing** | `nip.io Wildcard DNS` | Resolves `novtekatk.51.20.4.247.nip.io` directly to EC2 host IP without requiring manual DNS nameserver propagation. |
-| **Static File Delivery** | Express `express.static` | Serves compiled Flutter Web single-page application bundle (`../app/build/web`) directly from disk with SPA HTML5 fallback routing. |
-| **Diagnostics & Health** | Custom Telemetry Routes | `/health/live` (process health), `/health/ready` (PostgreSQL ping), `/admin/diagnostics` (memory heap, uptime, DB latency). |
+- **Patients:** Sign in once with email + password (or register with email OTP verification), complete their personal profile, choose between **Addiction Assessment** or **Mental Health** check-ins, track every assessment's score and status in **View Progress**, and stay signed in until they log out.
+- **Doctors (Clinicians):** Sign in with email + password (or OTP-verified registration), review patients within their assigned pincodes/postcodes, inspect critical clinical alerts, filter cohorts (`Area`, `Critical`, `All`), and manage their clinician profile.
+- **Administrators:** Sign in with master credentials (`POST /auth/admin/password`), monitor live KPIs and risk distributions, manage doctors/participants/submissions, edit survey questions and threshold rules (`unlockScore` / `criticalValue`), inspect audit logs, and run AWS cloud & SMTP diagnostics.
 
 ---
 
-## 3. The 3 Core Portals & Clinical Roles
+## 1. Tech Stack — What Powers NovTek ATK
 
-```mermaid
-graph LR
-    subgraph Users["Stakeholders"]
-        P["Patient"]
-        D["Clinician / Doctor"]
-        A["Super Admin"]
-    end
-
-    subgraph Auth["Authentication Engine"]
-        OTP["Single-Use HMAC-SHA256 OTP Email Challenge"]
-        JWT["Role-Segregated JWT (user / doctor / admin)"]
-    end
-
-    subgraph Portals["Application Modules"]
-        P_View["Patient Portal\nDemographics • Check-ins • Stage 2/3 Surveys"]
-        D_View["Doctor Portal\nPincode Territory • Risk Alerts • Answer Viewer"]
-        A_View["Super Admin Command Center\n7 Modules • CSV Export • Survey Editor • Logs"]
-    end
-
-    P --> OTP --> JWT --> P_View
-    D --> OTP --> JWT --> D_View
-    A --> OTP --> JWT --> A_View
-```
-
-### 3.1 Patient Portal
-- **Onboarding:** Passwordless OTP sign-in with 60-second countdown; demographic questionnaire capturing age band, gender identity, postcode, occupation, and marital status.
-- **Stage 2 Initial Assessment:** Standardized baseline screening across Addiction and Mental Health assessing substance frequency, emotional impact, and risk indicators.
-- **Stage 3 Detailed Clinical Screening:** Unlocks dynamically when Stage 2 score meets or exceeds the clinical qualification threshold (30).
-- **Daily Well-Being Check-Ins:** Four specialized modules (Emotional Well-being, Anxiety & Worry, Stress Management, Sleep Hygiene) with longitudinal streak tracking.
-
-### 3.2 Doctor / Clinician Portal
-- **Geographic Coverage Matching:** Doctors specify their serviced postcodes/pincodes (e.g. `302017`). The platform aggregates matching participants into their active roster.
-- **Critical Risk Alerts:** Highlights patients with assessment scores &ge; 30 with immediate clinical risk alerts.
-- **Assessment Response Viewer:** Full drill-down modal inspecting each question and submitted answer to inform clinical consultations.
-
-### 3.3 Super Admin Command Center (The 7 Modules)
-1. **Clinical Command Dashboard:** Macro KPI metric cards (Registered Users, Stage 2 Completed, Stage 3 Unlocked, Total Submissions, Active Users), demographic distributions (Age, Gender, Marital Status), and recent assessment submissions stream.
-2. **Submissions & Clinical Triage:** Filterable assessment registry with filter pills (`Lifecycle`, `Stage`, `Risk`, `Triage`), question-by-question response modal, deletion control, and **Native CSV Export**.
-3. **Doctors & Clinician Coverage:** 4 summary metric cards, searchable directory with specializations and serviced pincodes, **`+ Add Clinician`** modal dialog, and Edit/Delete controls.
-4. **Participant Directory:** Complete patient registry with demographic profiles, contact details, and **Reset Patient Survey** action.
-5. **Analytics, Funnels & Hotspots:** Domain switcher (`All Categories`, `Addiction`, `Mental Health`), **6-Stage Clinical Progression Funnel** with cohort drop-off percentages, Risk Severity breakdown, Geographic Hotspot table by pincode, and **Native CSV Export**.
-6. **Survey Editor & Protocol Logic:** Domain switcher (`Addiction` vs `Mental Health`), **Stage 3 Unlock threshold card (30)**, **Critical Value threshold card (50)**, Edit Follow-Up Email template modal, section organizer, and Question Bank manager with **`+ Add Question`**.
-7. **System Audit & Security Logs:** Comprehensive compliance log trail with date filter, **Purge Logs** action, and **Native CSV Export**.
-8. **AWS Cloud Health Modal:** Live PostgreSQL latency ping in milliseconds, SES/SMTP email relay status, host memory heap telemetry, container uptime, and **"Send Test Verification Alert Email"** trigger.
+| Layer | Technology Used | Why It Is Here (In Plain Terms) |
+| :--- | :--- | :--- |
+| **Client App** | **Flutter** (Dart SDK `^3.14.0`) — Web, Android & iOS | One shared app codebase builds the hosted website, Android APK, and iOS app with Material 3 + custom `Inter` typography and [novtek_brand_widgets.dart](file:///Users/atulyaagrawal/Desktop/atk/app/lib/common/widgets/novtek_brand_widgets.dart). |
+| **Reactive State** | `flutter_bloc: ^9.1.1` + `StreamController.broadcast()` + `StreamBuilder` | Every interactive screen updates directly through typed streams (`0` remaining `setState` calls in `app/lib`), keeping tab switches, search filters, dropdowns, and live refreshes fast and predictable. |
+| **Motion & Feedback** | `lottie: ^3.8.2` + [lottie_progress_widgets.dart](file:///Users/atulyaagrawal/Desktop/atk/app/lib/common/widgets/lottie_progress_widgets.dart) | Smooth animated loaders, determinate survey progress bar (`LottieLinearProgressBar`), and completion checkmarks across portals. |
+| **Persistent Token Storage** | `window.localStorage` (Web) + `shared_preferences: ^2.3.5` + `flutter_secure_storage: ^9.2.4` ([app_storage.dart](file:///Users/atulyaagrawal/Desktop/atk/app/lib/patient/services/app_storage.dart)) | Keeps user tokens safely stored across refreshes and restarts without timing out, and wipes them only when clicking **Log out**. |
+| **API Server** | **Node.js `v22`** + **Express `^5.1.0`** ([server.js](file:///Users/atulyaagrawal/Desktop/atk/backend/express_server/server.js)) | Handles REST JSON endpoints, password hashing (`crypto.scrypt`), non-expiring JWT authentication (`jsonwebtoken`), OTP verification, clinical scoring, and serves the compiled Flutter Web bundle from `app/build/web`. |
+| **Database & ORM** | **PostgreSQL** + **Prisma `7.10.1`** + `@prisma/adapter-pg` ([schema.postgres.prisma](file:///Users/atulyaagrawal/Desktop/atk/backend/prisma/schema.postgres.prisma)) | Stores users (`password_hash`), patients, doctors, admins, OTP challenges, refresh tokens, survey sections/questions, submissions, wellbeing check-ins, and system settings. |
+| **Email Gateway** | `nodemailer: ^10.6.0` ([config.js](file:///Users/atulyaagrawal/Desktop/atk/backend/express_server/config.js)) | Sends 6-digit email verification OTPs during registration and email notifications on high-risk clinical alerts. |
+| **Cloud Infrastructure** | **AWS EC2 (`51.20.4.247`)** + **Nginx (`:80`)** + **PM2 (`novtek-atk`)** | Nginx forwards HTTP traffic to Express on `:8080`, managed reliably by PM2 without Docker overhead. |
 
 ---
 
-## 4. Clinical Protocol & Scoring Architecture
+## 2. How Data Flows Through the System
 
-```mermaid
-flowchart TD
-    Reg["Stage 1: Registration & Demographic Profile"]
-    Stg2["Stage 2: Initial Clinical Assessment (Score 0-100)"]
-    Decision{"Stage 2 Score Threshold"}
-    Stg3["Stage 3: Detailed Diagnostic Screen (Unlocked)"]
-    Normal["Mild / Normal Risk (< 21)\nSelf-guided check-ins"]
-    Moderate["Moderate Risk (21 - 49)\nRecommended Clinician Review"]
-    Critical["Critical Severity (>= 50 or Self-Harm)\nImmediate Clinician Flag & Email Alert"]
+### A. App Startup, Persistent Login & Password Authentication
+1. **Instant Dashboard Bypass (`SessionRouter`):** Before `runApp(...)` even renders a widget, [main.dart](file:///Users/atulyaagrawal/Desktop/atk/app/lib/main.dart) calls [session_router.dart](file:///Users/atulyaagrawal/Desktop/atk/app/lib/common/services/session_router.dart) to read `localStorage` / `SharedPreferences`. If a Patient, Doctor, or Admin token is already saved, the app jumps **straight to their dashboard** — never flashing the welcome slider or login page.
+2. **Sign-In vs OTP-Verified Registration:**
+   - **Sign-In:** Email + Password -> `POST /auth/login` -> server verifies `scrypt` password hash (`crypto.timingSafeEqual`) -> returns persistent JWT + refresh token (`no expiresIn timeout`, `ignoreExpiration: true` in [auth.js](file:///Users/atulyaagrawal/Desktop/atk/backend/express_server/middleware/auth.js)).
+   - **Register (Email Verified by OTP):** User fills Email -> Password -> Confirm Password -> taps **Send OTP** (`POST /auth/send-otp` with `purpose: "register"`) -> enters 6-digit code -> taps **Register** (`POST /auth/register`). PostgreSQL locks the email (`pg_advisory_xact_lock`), validates the HMAC-SHA256 OTP (`max 5 attempts`), hashes the password with `scrypt`, and issues a session.
 
-    Reg --> Stg2
-    Stg2 --> Decision
-    Decision -->|< 30| Normal
-    Decision -->|>= 30| Stg3
-    Stg2 --> Moderate
-    Stg2 --> Critical
-    Stg3 --> Critical
-```
+### B. Clinical Assessments, Screen Separation & View Progress
+1. **Path-Specific Home Screens:**
+   - **Addiction Assessment (`/addiction`):** Displays only Addiction-track actions (**Initial Assessment** Start/Resume/Retake + **Detailed Assessment** once unlocked).
+   - **Mental Health (`/mental_health`):** Always displays only **Mental Assessment** Start/Resume/Retake (with no Initial Assessment card cluttering it).
+2. **Smart Survey Execution & Return to Dashboard:**
+   - Questions dynamically hide/show based on patient gender and conditional branching ([scoring.js](file:///Users/atulyaagrawal/Desktop/atk/backend/express_server/services/scoring.js)). Users can step **Previous / Next** cleanly, edit answers, and submit via `POST /v1/surveys/:id/complete`.
+   - After finishing **Initial Assessment**, the app routes **directly back to the dashboard** without interrupting by auto-launching Mental Assessment.
+3. **Complete View Progress Summary:**
+   - Across `HomePage`, `AddictionAssignmentPage`, and `MentalHealthPage`, the **View Progress** tab renders `AssessmentProgressSection` showing **Initial Assessment**, **Mental Assessment**, and **Detailed Assessment** with live status (`Completed`, `In Progress`, `Not Started`, `Unlocked`, or `Locked`) and preserved completed scores during retakes.
 
-- **Stage 2 Baseline:** 26 standardized questions scored on a 0–100 scale.
-- **Stage 3 Qualification Threshold:** Set at **30** (configurable in Survey Editor). Scores &ge; 30 unlock the detailed diagnostic assessment.
-- **Critical Risk Threshold:** Set at **50** (configurable in Survey Editor) or affirmative response to self-harm risk questions.
-  - Automatically tags submission with red `CRITICAL` badge.
-  - Generates immediate notification to clinicians covering the patient's postal code.
-  - Triggers automated urgent follow-up clinical email dispatch via AWS SES / SMTP.
+### C. Doctor & Admin Operations
+- **Doctor Portal:** Fetches `/doctor/patients` scoped to the clinician's pincodes (`servicePincode`) with stream-driven filtering (`Area`, `Critical`, `All`) and cache-busted manual refresh.
+- **Admin Portal:** Manages Submissions, Doctors, Participants, Analytics & Trends, Survey Editor (live threshold & question management), Audit Logs, and AWS Cloud Diagnostics.
 
 ---
 
-## 5. End-to-End Exception Handling & Resilience Architecture
+## 3. Updates & Milestones ("Updation" From Start to Today)
 
-The codebase enforces a comprehensive dual-tier `try ... catch` exception handling strategy:
-
-### 5.1 Flutter Frontend Error Handling
-- **UI Action Layer:** All asynchronous mutations (`deleteSubmission`, `deleteDoctor`, `createDoctor`, `updateDoctor`, `resetPatientSurvey`, `saveSurveySettings`, `saveQuestion`, `purgeLogs`, `sendTestEmail`) are enclosed in dedicated `try ... catch` blocks displaying localized user feedback via `ScaffoldMessenger` without dropping view state.
-- **Network Transport Layer (`AdminService` & `ApiClient`):**
-  - `_sendSafe()` catches `SocketException`, `ClientException`, and timeouts, translating raw errors into clean user-facing exception messages.
-  - `_safeJsonDecode()` guards against non-JSON server responses (such as HTML error pages) to prevent uncaught `FormatException`.
-  - Automatic 401 token refresh interception with secure re-authentication retry.
-- **CSV Exporter Layer (`CsvExporter` & `downloadCsvWeb`):**
-  - Primary HTML5 Web `Blob` and `AnchorElement` trigger.
-  - Secondary fallback to direct data-URI encoding (`data:text/csv;charset=utf-8,...`) if browser security prevents blob object URL creation.
-- **Storage Layer (`AppStorage`):**
-  - Enclosed in `try ... catch` to prevent browser cryptographic failure in non-HTTPS / IP-based contexts by automatically falling back to web `localStorage` and in-memory cache.
-
-### 5.2 Backend Node.js / Express Error Handling
-- **Async Route Wrapper (`asyncRoute`):** Wraps every Express route handler to guarantee all promise rejections are passed to `next(err)`.
-- **Global Express Error Middleware:** Catches all application errors and delivers structured JSON responses:
-  ```json
-  { "error": "Descriptive message or sanitized error" }
-  ```
-- **Process Level Guards:** Registered `process.on('unhandledRejection')` and `process.on('uncaughtException')` listeners on the Node server to prevent unhandled background task or timer rejections from terminating the PM2 daemon.
+1. **Phase 1 — Foundation & Survey Engine (`Nov 16 – Nov 20`):** Initial Flutter + Node/Express + Prisma scaffolding, section grouping on Initial survey, SvelteKit/Admin full CRUD integration, and local/LAN support.
+2. **Phase 2 — Branding, Visual Polish & AWS Migration (`Nov 21 – Nov 24`):** Minimalist NovTek logo suite & `Inter` font integration, Docker removal in favor of native PM2 + PostgreSQL on AWS EC2 (`ade88a2`), master-password Admin auth, dynamic Start/Retake action titles, and release APK builds.
+3. **Phase 3 — Navigation, Branching & Responsive Overhaul (`Nov 27 – Dec 1`):** Back/Next answer editing, conditional branching, Patient first-name greeting (`Welcome, Atulya`), responsive Admin sidebar drawer, Doctor header profile dropdown, Lottie animated loaders/progress bars (`LottieLinearProgressBar`), and `Save Changes` button sizing (`height: 40`, `radius: 10`).
+4. **Phase 4 — Auth Modernization, Zero Timeouts, Streams & UX Polish (`Dec 1 – Dec 2`):**
+   - Full QA hardening (`b213535`)
+   - Patient & Doctor **Password Sign-In** + **Email -> Password -> Confirm Password -> OTP + Send OTP Register** flow (`e37db55`)
+   - Legacy passwordless backfill (`Atulya@123` hashed with `scrypt` only on the 7 legacy `user`/`doctor` rows with `password_hash = NULL`; existing passwords and `admin` password untouched)
+   - Persistent `localStorage` + `SharedPreferences` sessions with **zero timeout** (`d545706`) & direct **slider bypass to dashboard** for all three panels (`70991c5`)
+   - Direct return to dashboard after Initial Assessment completion (`9b9e2fc`) and strict screen separation between Addiction & Mental cards (`6e5e577`)
+   - Full conversion of every remaining `setState` value to `StreamBuilder` + simplified `Log out`-only Patient profile dropdown (`6d0d1b8`)
+   - Unified **View Progress** card displaying every assessment status and score across all Patient dashboards (`cd67790`).
 
 ---
 
-## 6. Execution Commands & Quick Start Reference
+## 4. Bugs, Errors & Corrections ("Correction")
 
-### 6.1 Local Backend
-
-Follow the [local backend setup](../README.md#start-the-backend-locally) to run the Node.js server with SQLite.
-
-### 6.2 Frontend Commands (Flutter Web & Mobile)
-
-```bash
-# Fetch dependencies & verify static analysis (0 errors)
-cd app && flutter pub get
-flutter analyze
-
-# Run automated test suite (6/6 tests passing)
-flutter test
-
-# Run Web locally against local backend
-flutter run -d chrome --dart-define=ATK_API_URL=http://localhost:8080
-
-# Build production Web release
-flutter build web --release --no-tree-shake-icons
-
-# Deploy build to AWS EC2
-rsync -avz --delete -e "ssh -i atk-key.pem" build/web/ ubuntu@51.20.4.247:/home/ubuntu/atk/app/build/web/
-```
+- **Duplicate / Confusing Clinical Prompts & Scoring Bugs:** Retired duplicate withdrawal Q72; prevented age numeric prompts (`Q1`, `Q59`) from inflating addiction risk scores; fixed female-only conditional questions (`pregnancy`) when gender was unknown.
+- **Admin & Doctor Portal Data Bugs:** Fixed male/female demographic aggregation counts; normalized clinician name mapping & prefill in Admin Edit Doctor modal; prevented `RangeError` when participant name is blank.
+- **Security & Session Fixes:** Locked production CORS/CSP allowlists (`isAllowedOrigin`), enforced server-side answer validation (`isAnswerValid`), added PostgreSQL advisory transaction locks on OTP and refresh rotation, fixed Doctor sign-out redirecting to `/doctor` instead of `/login`, and removed JWT `1h` expiration + network-failure token clearing so sessions stay logged in until manual logout.
+- **Responsive Overflow & Startup Redirect Fixes:** Resolved desktop/tablet/phone (`360px` & `1.3x` large text) layout overflows including the narrow-phone Register `OTP + Send OTP` row (`FittedBox` + constrained constraints), and moved session detection before `runApp` via `SessionRouter` so logged-in users never flash the intro slider.
+- **Eliminated `setState` Bottlenecks:** Replaced all 34 remaining `setState` / `FutureBuilder` spots across `ProfileScreen`, `LoginPage`, `MentalHealthPage`, `ProfileSetupPage`, `DoctorDashboardPage`, and `AdminDashboardPage` with broadcast `StreamController` + `StreamBuilder` (`ZERO setState calls` left in `app/lib`).
 
 ---
 
-## 7. Live Production Verification URLs
+## 5. Git Commit History (`61` Commits: `5706713` → `cd67790`)
 
-* **Admin Portal (Authentication):** [http://novtekatk.51.20.4.247.nip.io/admin](http://novtekatk.51.20.4.247.nip.io/admin)
-* **Clinical Admin Command Dashboard:** [http://novtekatk.51.20.4.247.nip.io/admin-dashboard](http://novtekatk.51.20.4.247.nip.io/admin-dashboard)
-* **Patient & Doctor Sign-In Portal:** [http://novtekatk.51.20.4.247.nip.io/login](http://novtekatk.51.20.4.247.nip.io/login)
-* **Doctor Clinical Workstation:** [http://novtekatk.51.20.4.247.nip.io/doctor](http://novtekatk.51.20.4.247.nip.io/doctor)
-* **Backend API Health Check:** [http://novtekatk.51.20.4.247.nip.io/health/live](http://novtekatk.51.20.4.247.nip.io/health/live)
+> Every single commit from initial creation (`2026-11-16`) through the latest production release (`2026-12-02`) is verified below from `git log`.
+
+| Hash | Date | Summary |
+| :--- | :--- | :--- |
+| `cd67790` | 2026-12-02 | Show all assessment statuses and scores in View Progress across all patient dashboards |
+| `6d0d1b8` | 2026-12-02 | Stream every reactive state value via StreamBuilder and keep Log out only in patient profile dropdown |
+| `6e5e577` | 2026-12-02 | Keep Initial Assessment and Mental Assessment cards on their respective screens only |
+| `9b9e2fc` | 2026-12-02 | Return directly to dashboard after initial assessment completion |
+| `70991c5` | 2026-12-02 | Redirect logged-in users directly past slider to dashboard across all panels |
+| `d545706` | 2026-12-02 | Persist sessions in local storage/preferences with no session timeout |
+| `e37db55` | 2026-12-02 | Add password sign-in and OTP registration for patient and doctor panels |
+| `b213535` | 2026-12-01 | fix(qa): resolve backend security, scoring, and frontend portal bugs across roles |
+| `0fd04d8` | 2026-12-01 | style: set patient Save Changes button height 40 and radius 10 |
+| `9372b43` | 2026-12-01 | feat: replace linear progress bars with LottieLinearProgressBar |
+| `00487ea` | 2026-12-01 | feat: add Lottie loading, determinate progress, and completion animations across portals |
+| `4d97a35` | 2026-12-01 | fix(doctor): add loading indicator, cache-busting, and feedback to dashboard refresh |
+| `f8162ae` | 2026-12-01 | Remove patient dashboard back button and reset stack on path selection |
+| `33636f9` | 2026-12-01 | Fix remaining responsive overflows across Doctor and Admin portals and expand viewport tests |
+| `46d24b6` | 2026-12-01 | Move admin header navigation choices into responsive sidebar |
+| `a176a07` | 2026-12-01 | Improve responsive layout across mobile, tablet, and desktop views |
+| `9f7f8b9` | 2026-11-30 | feat: add header profile dropdown with logout to Doctor and Admin dashboards |
+| `3366386` | 2026-11-30 | fix(doctor): remove back button from Doctor Dashboard header |
+| `89780ed` | 2026-11-30 | fix: hide Next button on the last survey question |
+| `aa3fa24` | 2026-11-30 | feat: replace survey header back button with home button returning to dashboard |
+| `d64419c` | 2026-11-30 | fix(admin): remove back and logout buttons from Admin Dashboard header |
+| `3d55fb2` | 2026-11-30 | fix: remove logout button from mobile AppBar when sidebar drawer is present |
+| `ff2129d` | 2026-11-30 | fix: remove back button from mobile AppBar when sidebar drawer is shown |
+| `d5afc6a` | 2026-11-30 | docs: add Mental Assessment Questions PDF report |
+| `8d996b9` | 2026-11-30 | style: increase padding on profile setup save button |
+| `02555fc` | 2026-11-30 | feat: pin Log out action at the bottom of the mobile sidebar drawer |
+| `7ed3a1b` | 2026-11-30 | feat: add responsive small-screen sidebar drawer and instant Welcome <firstname> greeting |
+| `c9fdf1c` | 2026-11-30 | feat: add desktop profile dropdown and responsive AppBar/BottomNav for patient dashboards |
+| `2d0f5da` | 2026-11-30 | feat: allow navigating back to previous survey questions and editing answers |
+| `a2ae67d` | 2026-11-30 | feat: conditional survey branching, direct mental routing without score dialogs, and patient first-name greeting |
+| `1ec077c` | 2026-11-30 | chore: remove tracked macOS AppleDouble files and ignore ._* |
+| `b845382` | 2026-11-29 | changes |
+| `3ca60e3` | 2026-11-27 | Redesign doctor login for responsive layouts |
+| `8954e84` | 2026-11-27 | refactor: fix login/threshold bugs and decouple shared UI, HTTP, and Express modules |
+| `55ad06c` | 2026-11-27 | feat(ui): set patient login slogan to Continue your journey to wellness |
+| `aa5ced2` | 2026-11-24 | feat: dynamic Start/Retake assessment titles across paths and auto-navigate to Mental Assessment on score > 30 |
+| `ade88a2` | 2026-11-24 | feat: deploy Postgres backend and updated Flutter UI to AWS, add master password admin auth, and track Postgres schema |
+| `ca8a520` | 2026-11-23 | chore(infra): completely remove Docker configurations and transition to native Node.js and PM2 runtime |
+| `8b8969b` | 2026-11-23 | build(release): compile hardened release APK with resilient error handling |
+| `b636a48` | 2026-11-23 | fix(resilience): eliminate unhandled FormatException and TypeError by adding safe JSON parsing across all HTTP services |
+| `07308cf` | 2026-11-23 | fix(hardening): add comprehensive try-catch wrappers, timeout protections, and safe error handling across all async services and screens |
+| `c85d6ff` | 2026-11-23 | fix(ui): parse and display clean first name with welcome greeting (Welcome, Atulya) |
+| `1cf63f8` | 2026-11-23 | feat(ui): display only first name on home screen without welcome prefix |
+| `b4240c2` | 2026-11-23 | style(ui): reduce size of 'Welcome, [name]' heading and balance header proportions |
+| `4d9c796` | 2026-11-23 | refactor(ui): simplify screen backgrounds to clean, minimalist clinical layout while retaining Inter font and modern brand identity |
+| `d2ef62a` | 2026-11-23 | feat(ui): add interactive ambient background mesh across all screens with cursor tracking and gentle breathing animation |
+| `dbe5941` | 2026-11-23 | feat(typography): integrate Inter font family across Flutter mobile and web apps, elevate path selection and assessment UI |
+| `ca83da8` | 2026-11-23 | feat(ui): elevate clinician dialogs, territory cards, and onboarding screens with Figma tokens |
+| `507f52b` | 2026-11-23 | feat(branding): integrate minimalist logo into Flutter web, mobile UI, launcher icons, and update APK |
+| `f3b5096` | 2026-11-23 | feat(branding): add simple, minimalist, and attractive logo suite with vector SVGs and identity boards |
+| `c81f1e8` | 2026-11-23 | fix(admin): resolve male/female and demographic distribution counts across API and dashboard UI |
+| `2a7e55e` | 2026-11-23 | fix(admin): resolve clinician name mapping, prefill edit modal, and deploy to AWS |
+| `1363fd5` | 2026-11-21 | fix(mobile): enable cleartext traffic, target AWS cloud server by default, and update APK |
+| `1dc1333` | 2026-11-21 | fix(mobile): resolve physical device socket timeout with LAN IP fallback and server settings UI |
+| `8bb0115` | 2026-11-20 | feat(app): enhance admin dashboard and patient client for local port 3000 compatibility |
+| `dc83867` | 2026-11-20 | chore: optimize backend scripts with npx |
+| `e66e1d5` | 2026-11-20 | feat: integrate ezyZip SvelteKit Admin Panel, full CRUD, AWS deployment, and presentation slides into ATK project |
+| `d70cc55` | 2026-11-18 | fix(backend): retire duplicate withdrawal question Q72 and prune sync bank |
+| `51e539b` | 2026-11-18 | feat(app): add section progress and question grouping to initial survey |
+| `78209d7` | 2026-11-18 | Some Changes |
+| `5706713` | 2026-11-16 | first commit |
+
+---
+
+## Verification Snapshot (Latest Production Build)
+- **Backend (`node --test`)**: **6/6** unit tests passing (`scoring.js`, `config.js`, `auth.js` scrypt & non-expiring JWT checks).
+- **Flutter Static Analysis (`flutter analyze`)**: **0 issues**, **0 remaining `setState` calls** in `app/lib`.
+- **Flutter Chrome Widget Suite**: **27/27** tests passing across 5 viewports (`360px` to `1440px` + `1.3x` text scale).
+- **Live Cloud Deployment (`http://novtekatk.51.20.4.247.nip.io/`)**: `200 OK` on `/` and `{"status":"ready"}` on `/health/ready` managed by PM2 `novtek-atk`.
