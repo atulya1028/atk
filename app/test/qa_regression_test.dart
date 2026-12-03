@@ -1101,14 +1101,15 @@ void main() {
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
 
-        // Dashboard choice buttons (ALL PATHS / ADDICTION / MENTAL HEALTH) and Score Threshold card are removed
+        // Dashboard choice buttons (ALL PATHS / ADDICTION / MENTAL HEALTH) and Score Threshold title are removed;
+        // Addiction Users, Mental Users, and Score cards complete the 2x5 KPI grid.
         expect(find.text('ALL PATHS'), findsNothing);
         expect(find.text('ADDICTION'), findsNothing);
         expect(find.text('MENTAL HEALTH'), findsNothing);
         expect(find.text('ADDICTION USERS'), findsOneWidget);
-        expect(find.text('MENTAL HEALTH USERS'), findsOneWidget);
+        expect(find.text('MENTAL USERS'), findsOneWidget);
         expect(find.text('SCORE THRESHOLD'), findsNothing);
-        expect(find.text('SCORE'), findsNothing);
+        expect(find.text('SCORE'), findsOneWidget);
 
         // Tap 3rd card -> opens Participant Directory showing all registered patients (without Reset Survey)
         await tester.tap(find.text('REGISTERED PATIENTS'));
@@ -1824,15 +1825,17 @@ void main() {
 
         expect(find.text('ALL PATHS'), findsNothing);
         expect(find.text('ADDICTION USERS'), findsOneWidget);
-        expect(find.text('MENTAL HEALTH USERS'), findsOneWidget);
+        expect(find.text('MENTAL USERS'), findsOneWidget);
         expect(find.text('SCORE THRESHOLD'), findsNothing);
-        expect(find.text('SCORE'), findsNothing);
+        expect(find.text('SCORE'), findsOneWidget);
 
         final row1Card5Y = tester.getTopLeft(find.text('REGISTERED ADMINS')).dy;
         final row1Card1Y = tester.getTopLeft(find.text('REGISTERED USERS')).dy;
         final row2Card6Y = tester.getTopLeft(find.text('TOTAL SUBMISSIONS')).dy;
+        final row2Card10Y = tester.getTopLeft(find.text('SCORE')).dy;
         expect(row1Card5Y, row1Card1Y);
         expect(row2Card6Y, greaterThan(row1Card1Y));
+        expect(row2Card10Y, row2Card6Y);
 
         final desktopCardWidth = tester.getSize(
           find.ancestor(of: find.text('ADDICTION USERS'), matching: find.byType(SizedBox)).first,
