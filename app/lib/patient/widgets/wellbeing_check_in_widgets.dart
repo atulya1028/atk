@@ -242,6 +242,7 @@ class WellbeingCheckInScaffold extends StatelessWidget {
                             : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: teal,
+                          overlayColor: Colors.transparent,
                           disabledBackgroundColor: const Color(0xFFB8CDCE),
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(

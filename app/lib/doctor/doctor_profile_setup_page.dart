@@ -499,6 +499,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                         onPressed: _addPincode,
                         style: FilledButton.styleFrom(
                           backgroundColor: _primaryColor,
+                          overlayColor: Colors.transparent,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(15),
                           ),

@@ -249,6 +249,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                                   label: const Text('Previous'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: _teal,
+                                    overlayColor: Colors.transparent,
                                     side: const BorderSide(color: _optionBorder),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
@@ -270,6 +271,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                                   style: FilledButton.styleFrom(
                                     backgroundColor: _teal,
                                     foregroundColor: Colors.white,
+                                    overlayColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -319,6 +321,7 @@ class _ChoiceStep extends StatelessWidget {
                         child: OutlinedButton(
                           onPressed: enabled ? () => onPick(option) : null,
                           style: OutlinedButton.styleFrom(
+                            overlayColor: Colors.transparent,
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
@@ -453,6 +456,7 @@ class _NumberStepState extends State<_NumberStep> {
                     style: FilledButton.styleFrom(
                       backgroundColor: _SurveyQuestionPageState._teal,
                       foregroundColor: Colors.white,
+                      overlayColor: Colors.transparent,
                       minimumSize: const Size(0, 40),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),

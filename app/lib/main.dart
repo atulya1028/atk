@@ -127,6 +127,7 @@ class MyApp extends StatelessWidget {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: const Color(0xFFF8FAFC),
+          hoverColor: Colors.transparent,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 18,
             vertical: 16,
@@ -162,11 +163,13 @@ class MyApp extends StatelessWidget {
             ),
           ).copyWith(
             overlayColor: noOverlay,
+            elevation: const WidgetStatePropertyAll<double?>(0),
             splashFactory: NoSplash.splashFactory,
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
+            elevation: 0,
             backgroundColor: const Color(0xFF4F46E5),
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
@@ -178,6 +181,7 @@ class MyApp extends StatelessWidget {
             ),
           ).copyWith(
             overlayColor: noOverlay,
+            elevation: const WidgetStatePropertyAll<double?>(0),
             splashFactory: NoSplash.splashFactory,
           ),
         ),
@@ -204,6 +208,21 @@ class MyApp extends StatelessWidget {
         switchTheme: const SwitchThemeData(overlayColor: noOverlay),
         tabBarTheme: const TabBarThemeData(overlayColor: noOverlay),
         navigationBarTheme: const NavigationBarThemeData(overlayColor: noOverlay),
+        popupMenuTheme: const PopupMenuThemeData(
+          color: Colors.white,
+          surfaceTintColor: Colors.transparent,
+        ),
+        chipTheme: const ChipThemeData(surfaceTintColor: Colors.transparent),
+        listTileTheme: const ListTileThemeData(tileColor: Colors.transparent),
+        dataTableTheme: const DataTableThemeData(
+          dataRowColor: WidgetStatePropertyAll<Color?>(Colors.transparent),
+        ),
+        scrollbarTheme: const ScrollbarThemeData(
+          thickness: WidgetStatePropertyAll<double?>(6),
+          thumbColor: WidgetStatePropertyAll<Color?>(Color(0xFFCBD5E1)),
+          trackColor: noOverlay,
+          trackBorderColor: noOverlay,
+        ),
         menuButtonTheme: MenuButtonThemeData(
           style: const ButtonStyle(
             overlayColor: noOverlay,

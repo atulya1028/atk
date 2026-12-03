@@ -399,6 +399,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                           child: FilledButton(
                             onPressed: state.isSaving ? null : _submitProfile,
                             style: FilledButton.styleFrom(
+                              overlayColor: Colors.transparent,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 20,
                               ),

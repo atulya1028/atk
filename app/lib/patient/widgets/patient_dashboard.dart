@@ -214,8 +214,9 @@ class PatientMobileDrawer extends StatelessWidget {
       ],
     );
 
-    return Drawer(
-      width: drawerWidth,
+    return NoSplashMenuWrapper(
+      child: Drawer(
+        width: drawerWidth,
       backgroundColor: Colors.white,
       child: SafeArea(
         child: Column(
@@ -352,6 +353,7 @@ class PatientMobileDrawer extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -408,26 +410,28 @@ class PatientDashboard extends StatelessWidget {
         child: IndexedStack(index: tab, children: [home, progress, account]),
       ),
       bottomNavigationBar: isWide
-          ? BottomNavigationBar(
-              currentIndex: tab,
-              onTap: onTabSelected,
-              type: BottomNavigationBarType.fixed,
-              selectedItemColor: color,
-              unselectedItemColor: Colors.grey,
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.home_rounded),
-                  label: 'Home',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.list_alt_rounded),
-                  label: 'View Progress',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.account_box_rounded),
-                  label: 'Account',
-                ),
-              ],
+          ? NoSplashMenuWrapper(
+              child: BottomNavigationBar(
+                currentIndex: tab,
+                onTap: onTabSelected,
+                type: BottomNavigationBarType.fixed,
+                selectedItemColor: color,
+                unselectedItemColor: Colors.grey,
+                items: const [
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.home_rounded),
+                    label: 'Home',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.list_alt_rounded),
+                    label: 'View Progress',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.account_box_rounded),
+                    label: 'Account',
+                  ),
+                ],
+              ),
             )
           : null,
     );
@@ -1460,6 +1464,7 @@ class _HistoryRowCard extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onView,
                 style: OutlinedButton.styleFrom(
+                  overlayColor: Colors.transparent,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,

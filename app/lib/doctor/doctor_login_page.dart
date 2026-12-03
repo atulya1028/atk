@@ -560,6 +560,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                                 : _sendOtp,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _primaryColor,
+                          overlayColor: Colors.transparent,
                           side: const BorderSide(
                             color: _primaryColor,
                             width: 1.5,
@@ -601,6 +602,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 style: FilledButton.styleFrom(
                   backgroundColor: _primaryColor,
                   foregroundColor: Colors.white,
+                  overlayColor: Colors.transparent,
                   minimumSize: const Size(0, 56),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -652,7 +654,10 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                   'Sign in as a patient',
                   textAlign: TextAlign.center,
                 ),
-                style: TextButton.styleFrom(foregroundColor: _primaryColor),
+                style: TextButton.styleFrom(
+                  foregroundColor: _primaryColor,
+                  overlayColor: Colors.transparent,
+                ),
               ),
             ),
           ],

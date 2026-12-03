@@ -290,6 +290,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       minimumSize: const Size(0, 56),
                                       backgroundColor: Colors.red.shade50,
                                       foregroundColor: Colors.red,
+                                      overlayColor: Colors.transparent,
                                       elevation: 0,
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(15),

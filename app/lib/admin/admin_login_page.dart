@@ -228,6 +228,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _purple,
                       foregroundColor: Colors.white,
+                      overlayColor: Colors.transparent,
                       minimumSize: const Size.fromHeight(46),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

@@ -558,6 +558,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   label: Text(isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: _indigo600,
+                                    overlayColor: Colors.transparent,
                                     side: const BorderSide(color: _indigo600),
                                     padding: const EdgeInsets.symmetric(vertical: 8),
                                   ),
@@ -652,7 +653,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           alignment: Alignment.centerRight,
                           child: FilledButton(
                             onPressed: () => Navigator.of(ctx).pop(),
-                            style: FilledButton.styleFrom(backgroundColor: _adminPrimary),
+                            style: FilledButton.styleFrom(backgroundColor: _adminPrimary, overlayColor: Colors.transparent),
                             child: const Text('Close Diagnostics'),
                           ),
                         ),
@@ -825,7 +826,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: _rose600),
+            style: FilledButton.styleFrom(backgroundColor: _rose600, overlayColor: Colors.transparent),
             child: const Text('Purge All'),
           ),
         ],
@@ -1154,6 +1155,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           IconButton(
             style: collapsed
                 ? IconButton.styleFrom(
+                    overlayColor: Colors.transparent,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     minimumSize: const Size(24, 24),
                     padding: EdgeInsets.zero,
@@ -2173,7 +2175,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             onPressed: _exportSubmissionsCsv,
             icon: const Icon(Icons.download_rounded, size: 16),
             label: const Text('Export CSV'),
-            style: FilledButton.styleFrom(backgroundColor: _indigo600),
+            style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
           ),
         ),
         const SizedBox(height: 14),
@@ -2286,7 +2288,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                       content: const Text('Delete this submission record permanently?'),
                                       actions: [
                                         TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
-                                        FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _rose600), child: const Text('Delete')),
+                                        FilledButton(onPressed: () => Navigator.of(c).pop(true), style: FilledButton.styleFrom(backgroundColor: _rose600, overlayColor: Colors.transparent), child: const Text('Delete')),
                                       ],
                                     ),
                                   );
@@ -2588,6 +2590,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF475569),
+                      overlayColor: Colors.transparent,
                       side: const BorderSide(color: Color(0xFFCBD5E1)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -2625,7 +2628,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           subtitle: 'MANAGE REGISTERED CLINICAL PRACTITIONERS & GEOGRAPHIC COVERAGE PINCODES',
           trailing: FilledButton(
             onPressed: () => _openAddDoctorDialog(),
-            style: FilledButton.styleFrom(backgroundColor: _indigo600),
+            style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2922,7 +2925,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                         child: const Text('Cancel'),
                                       ),
                                       FilledButton(
-                                        style: FilledButton.styleFrom(backgroundColor: _rose600),
+                                        style: FilledButton.styleFrom(backgroundColor: _rose600, overlayColor: Colors.transparent),
                                         onPressed: () => Navigator.of(c).pop(true),
                                         child: const Text('Remove'),
                                       ),
@@ -3306,6 +3309,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: const Color(0xFF64748B),
+                                  overlayColor: Colors.transparent,
                                   side: const BorderSide(color: Color(0xFFCBD5E1)),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -3333,6 +3337,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     foregroundColor: Colors.white,
+                                    overlayColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                     padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
@@ -3840,7 +3845,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 onPressed: _exportAnalyticsCsv,
                 icon: const Icon(Icons.download_rounded, size: 16),
                 label: const Text('Export CSV'),
-                style: FilledButton.styleFrom(backgroundColor: _indigo600),
+                style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
               ),
               Wrap(
                 spacing: 4,
@@ -4372,7 +4377,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           onPressed: () => _openAddQuestionDialog((activeSection['name'] ?? activeSection['title'])?.toString()),
                           icon: const Icon(Icons.add, size: 14),
                           label: const Text('Add Question', style: TextStyle(fontSize: 11)),
-                          style: FilledButton.styleFrom(backgroundColor: _indigo600, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+                          style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                         ),
                       ],
                     ),
@@ -4610,6 +4615,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           OutlinedButton(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFF64748B),
+                              overlayColor: Colors.transparent,
                               side: const BorderSide(color: Color(0xFFCBD5E1)),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -4620,6 +4626,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: _indigo600,
+                              overlayColor: Colors.transparent,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                             ),
@@ -4753,6 +4760,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           OutlinedButton(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFF64748B),
+                              overlayColor: Colors.transparent,
                               side: const BorderSide(color: Color(0xFFCBD5E1)),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -4763,6 +4771,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: _indigo600,
+                              overlayColor: Colors.transparent,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                             ),
@@ -4837,13 +4846,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 onPressed: _exportLogsCsv,
                 icon: const Icon(Icons.download_rounded, size: 16),
                 label: const Text('Export CSV'),
-                style: FilledButton.styleFrom(backgroundColor: _indigo600),
+                style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
               ),
               OutlinedButton.icon(
                 onPressed: _purgeLogs,
                 icon: const Icon(Icons.delete_sweep_rounded, size: 16, color: _rose600),
                 label: const Text('Purge Logs', style: TextStyle(color: _rose600)),
-                style: OutlinedButton.styleFrom(side: const BorderSide(color: _rose600)),
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: _rose600), overlayColor: Colors.transparent),
               ),
             ],
           ),
@@ -5184,6 +5193,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFF64748B),
+                            overlayColor: Colors.transparent,
                             side: const BorderSide(color: Color(0xFFCBD5E1)),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -5204,6 +5214,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                         FilledButton(
                           style: FilledButton.styleFrom(
                             backgroundColor: isCritical ? _rose600 : _indigo600,
+                            overlayColor: Colors.transparent,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),

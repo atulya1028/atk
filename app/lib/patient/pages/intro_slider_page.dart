@@ -143,6 +143,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                         onPressed: () => _next(page),
                         style: FilledButton.styleFrom(
                           backgroundColor: _indigo,
+                          overlayColor: Colors.transparent,
                           elevation: 4,
                           shadowColor: _indigo.withValues(alpha: 0.4),
                           shape: RoundedRectangleBorder(

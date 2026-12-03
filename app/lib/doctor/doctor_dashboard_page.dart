@@ -327,6 +327,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                             onPressed: addPin,
                             style: FilledButton.styleFrom(
                               backgroundColor: _primaryColor,
+                              overlayColor: Colors.transparent,
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                             ),
                             child: const Text('Add'),
@@ -414,7 +415,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                             }
                           }
                         },
-                  style: FilledButton.styleFrom(backgroundColor: _primaryColor),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _primaryColor,
+                    overlayColor: Colors.transparent,
+                  ),
                   child: isSaving
                       ? const LottieLoadingIndicator(
                           size: 20,

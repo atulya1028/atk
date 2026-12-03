@@ -103,10 +103,12 @@ class HomePage extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: isWide
-          ? NavigationBar(
-              selectedIndex: state.selectedTab,
-              backgroundColor: Colors.white,
-              onDestinationSelected: context.read<HomeCubit>().selectTab,
+          ? NoSplashMenuWrapper(
+              child: NavigationBar(
+                selectedIndex: state.selectedTab,
+                backgroundColor: Colors.white,
+                overlayColor: const WidgetStatePropertyAll<Color?>(Colors.transparent),
+                onDestinationSelected: context.read<HomeCubit>().selectTab,
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),
@@ -122,6 +124,7 @@ class HomePage extends StatelessWidget {
                   label: 'Account',
                 ),
               ],
+            ),
             )
           : null,
     );

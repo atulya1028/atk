@@ -447,6 +447,7 @@ class _LoginPageState extends State<LoginPage> {
                                                   : _sendOtp,
                                           style: OutlinedButton.styleFrom(
                                             foregroundColor: _teal,
+                                            overlayColor: Colors.transparent,
                                             side: const BorderSide(
                                               color: _teal,
                                               width: 1.5,
@@ -515,6 +516,7 @@ class _LoginPageState extends State<LoginPage> {
                                             : _signIn),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: _teal,
+                                    overlayColor: Colors.transparent,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(15),
                                     ),

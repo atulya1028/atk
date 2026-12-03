@@ -394,6 +394,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                     ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: teal,
+                                overlayColor: Colors.transparent,
                                 disabledBackgroundColor: const Color(
                                   0xFFB9CDCD,
                                 ),
