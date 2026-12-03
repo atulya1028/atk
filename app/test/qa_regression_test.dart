@@ -1772,7 +1772,7 @@ void main() {
     );
   });
 
-  testWidgets('admin KPI cards use fixed 250px width across devices and doctor edit dialog keeps constant width when adding choices', (
+  testWidgets('admin KPI cards place 5 per row on large screens, wrap responsively on smaller screens, and doctor edit dialog keeps constant width', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
@@ -1814,7 +1814,7 @@ void main() {
 
     await http.runWithClient(
       () async {
-        // Desktop vs mobile: KPI card keeps fixed 250px width.
+        // Large screen: 5 KPI cards on the first row, remaining 5 wrap to second row.
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(1440, 960);
         await tester.pumpWidget(
@@ -1830,17 +1830,29 @@ void main() {
         expect(find.text('ADDICTION USERS'), findsOneWidget);
         expect(find.text('MENTAL HEALTH USERS'), findsOneWidget);
         expect(find.text('SCORE'), findsOneWidget);
+
+        final row1Card5Y = tester.getTopLeft(find.text('REGISTERED ADMINS')).dy;
+        final row1Card1Y = tester.getTopLeft(find.text('REGISTERED USERS')).dy;
+        final row2Card6Y = tester.getTopLeft(find.text('TOTAL SUBMISSIONS')).dy;
+        expect(row1Card5Y, row1Card1Y);
+        expect(row2Card6Y, greaterThan(row1Card1Y));
+
         final desktopCardWidth = tester.getSize(
           find.ancestor(of: find.text('ADDICTION USERS'), matching: find.byType(SizedBox)).first,
         ).width;
-        expect(desktopCardWidth, 250.0);
+        expect(desktopCardWidth, 188.0);
 
+        // Mobile screen: cards keep fixed 188px width and wrap downward to fit fewer per row.
         tester.view.physicalSize = const Size(400, 800);
         await tester.pumpAndSettle();
         final mobileCardWidth = tester.getSize(
           find.ancestor(of: find.text('ADDICTION USERS'), matching: find.byType(SizedBox)).first,
         ).width;
-        expect(mobileCardWidth, 250.0);
+        expect(mobileCardWidth, 188.0);
+        expect(
+          tester.getTopLeft(find.text('STAGE 2 COMPLETED')).dy,
+          greaterThan(tester.getTopLeft(find.text('REGISTERED USERS')).dy),
+        );
 
         // Doctor Edit Profile Dialog keeps constant width after adding choices downward.
         tester.view.physicalSize = const Size(1280, 900);

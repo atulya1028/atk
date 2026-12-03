@@ -1565,28 +1565,35 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   Widget _responsiveKpiGrid({
     required List<Widget> children,
-    double cardWidth = 250,
+    double cardWidth = 188,
+    int maxColumns = 5,
+    double spacing = 12,
     double mainAxisExtent = 118,
   }) {
     final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
     return LayoutBuilder(
       builder: (context, constraints) {
         final resolvedWidth = math.min(cardWidth, constraints.maxWidth);
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final child in children)
-              SizedBox(
-                width: resolvedWidth,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: mainAxisExtent * textScale,
+        final maxGridWidth =
+            resolvedWidth * maxColumns + spacing * math.max(0, maxColumns - 1);
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxGridWidth),
+          child: Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: [
+              for (final child in children)
+                SizedBox(
+                  width: resolvedWidth,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: mainAxisExtent * textScale,
+                    ),
+                    child: child,
                   ),
-                  child: child,
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -1594,22 +1601,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   Widget _fixedCardWrap({
     required List<Widget> children,
-    double cardWidth = 337,
+    double cardWidth = 321,
+    int maxColumns = 3,
     double gap = 12,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final resolvedWidth = math.min(cardWidth, constraints.maxWidth);
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final child in children)
-              SizedBox(
-                width: resolvedWidth,
-                child: child,
-              ),
-          ],
+        final maxGridWidth =
+            resolvedWidth * maxColumns + gap * math.max(0, maxColumns - 1);
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxGridWidth),
+          child: Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final child in children)
+                SizedBox(
+                  width: resolvedWidth,
+                  child: child,
+                ),
+            ],
+          ),
         );
       },
     );
