@@ -129,5 +129,5 @@ elif [ "$mode" = "serve" ]; then
     open http://localhost:8080 || true
     wait "$api_pid"
 else
-    flutter run -d chrome --dart-define=ATK_API_URL=http://localhost:8080
+    flutter run -d chrome --web-port=5000
 fi

@@ -178,6 +178,55 @@ async function ensureSurveySchemaCompat() {
             ADD CONSTRAINT survey_questions_survey_type_check
             CHECK (survey_type IN ('INITIAL', 'DETAILED', 'MENTAL', 'CONFIG'))
         `);
+        await prisma.$executeRawUnsafe(`
+          CREATE OR REPLACE FUNCTION cleanup_orphaned_user_on_role_delete()
+          RETURNS TRIGGER AS $$
+          BEGIN
+            DELETE FROM users WHERE id = OLD.user_id;
+            RETURN OLD;
+          END;
+          $$ LANGUAGE plpgsql
+        `);
+        await prisma.$executeRawUnsafe(
+          `DROP TRIGGER IF EXISTS trg_doctors_delete_user ON doctors`,
+        );
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER trg_doctors_delete_user
+          AFTER DELETE ON doctors
+          FOR EACH ROW
+          EXECUTE FUNCTION cleanup_orphaned_user_on_role_delete()
+        `);
+        await prisma.$executeRawUnsafe(
+          `DROP TRIGGER IF EXISTS trg_patients_delete_user ON patients`,
+        );
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER trg_patients_delete_user
+          AFTER DELETE ON patients
+          FOR EACH ROW
+          EXECUTE FUNCTION cleanup_orphaned_user_on_role_delete()
+        `);
+        await prisma.$executeRawUnsafe(
+          `DROP TRIGGER IF EXISTS trg_admins_delete_user ON admins`,
+        );
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER trg_admins_delete_user
+          AFTER DELETE ON admins
+          FOR EACH ROW
+          EXECUTE FUNCTION cleanup_orphaned_user_on_role_delete()
+        `);
+        // Clean up any pre-existing orphaned user accounts left by direct DB deletes.
+        await prisma.$executeRawUnsafe(`
+          DELETE FROM users u
+          WHERE (
+            u.role = 'doctor'
+            AND NOT EXISTS (SELECT 1 FROM doctors d WHERE d.user_id = u.id)
+            AND EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.id)
+          ) OR (
+            u.role = 'user'
+            AND NOT EXISTS (SELECT 1 FROM patients pat WHERE pat.user_id = u.id)
+            AND EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.id)
+          )
+        `);
       } catch (err) {
         schemaCompatPromise = null;
         console.warn(
@@ -267,6 +316,12 @@ if (webDistPath) {
     res.type("text/plain").send("ATK API is running."),
   );
 }
+app.use(["/admin", "/doctor", "/user", "/v1", "/auth", "/health"], (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  next();
+});
 app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
 
 const emailSchema = z
@@ -1814,6 +1869,7 @@ app.get(
       prisma.user.count({
         where: {
           role: "user",
+          patient: { isNot: null },
           surveys: {
             some: { completedAt: { not: null }, score: { gte: riskThreshold }, ...filter },
           },
@@ -1879,9 +1935,9 @@ app.get(
       else if (p.maritalStatus && p.maritalStatus !== "N/A") maritalMap["Other"]++;
     }
 
-    const registeredPatientsCount = Math.max(totalUsers, totalPatients);
-    const registeredDoctorsCount = Math.max(totalDoctors, totalDoctorUsers);
-    const registeredAdminsCount = Math.max(totalAdminsTable, adminUsersList.length);
+    const registeredPatientsCount = totalPatients;
+    const registeredDoctorsCount = totalDoctors;
+    const registeredAdminsCount = totalAdminsTable > 0 ? totalAdminsTable : adminUsersList.length;
     const totalAllUsers =
       registeredPatientsCount + registeredDoctorsCount + registeredAdminsCount;
 
@@ -2079,10 +2135,9 @@ app.get(
   "/admin/doctors",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    const [doctorUsers, allPatients] = await Promise.all([
-      prisma.user.findMany({
-        where: { role: "doctor" },
-        include: { doctor: true, profile: true },
+    const [doctorRows, allPatients] = await Promise.all([
+      prisma.doctor.findMany({
+        include: { user: { include: { profile: true } } },
         orderBy: { createdAt: "desc" },
       }),
       prisma.patient.findMany({
@@ -2090,16 +2145,17 @@ app.get(
       }),
     ]);
 
-    const doctorsWithStats = doctorUsers.map((user) => {
-      const doc = user.doctor;
-      const prof = user.profile;
+    const doctorsWithStats = doctorRows.map((doc) => {
+      const user = doc.user;
+      const prof = user?.profile;
+      const resolvedEmail = doc.email || user?.email || "";
       const fullName =
-        doc?.fullName ||
+        doc.fullName ||
         prof?.fullName ||
-        (user.email ? user.email.split("@")[0] : "Doctor");
+        (resolvedEmail ? resolvedEmail.split("@")[0] : "Doctor");
       const rawSpec =
-        doc?.specialization || prof?.occupation || "General Practitioner";
-      const rawCodes = doc?.servicePincode || prof?.postcode || "";
+        doc.specialization || prof?.occupation || "General Practitioner";
+      const rawCodes = doc.servicePincode || prof?.postcode || "";
       const codes = rawCodes
         .split(",")
         .map((c) => c.trim().toLowerCase())
@@ -2113,20 +2169,20 @@ app.get(
       }).length;
 
       return {
-        id: doc?.id || user.id,
-        userId: user.id,
+        id: doc.id,
+        userId: doc.userId,
         fullName,
         name: fullName,
-        email: doc?.email || user.email,
+        email: resolvedEmail,
         specialization: rawSpec,
         specializations: parseSpecializationsList(rawSpec),
-        phoneNumber: doc?.phoneNumber || prof?.phoneNumber || user.phoneNumber || "",
+        phoneNumber: doc.phoneNumber || prof?.phoneNumber || user?.phoneNumber || "",
         servicePincode: rawCodes,
         pincodesList: codes,
         assignedPatientsCount: matchedPatientsCount,
-        profileComplete: Boolean(doc),
-        createdAt: doc?.createdAt || user.createdAt,
-        updatedAt: doc?.updatedAt || user.updatedAt,
+        profileComplete: true,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt,
       };
     });
 
@@ -2335,10 +2391,9 @@ app.get(
   "/admin/patients",
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
-    const [patientUsers, doctorsList, submissions, settings, catalog] = await Promise.all([
-      prisma.user.findMany({
-        where: { role: "user" },
-        include: { patient: true, profile: true },
+    const [patientRows, doctorsList, submissions, settings, catalog] = await Promise.all([
+      prisma.patient.findMany({
+        include: { user: { include: { profile: true } } },
         orderBy: { createdAt: "desc" },
       }),
       prisma.doctor.findMany({
@@ -2369,15 +2424,18 @@ app.get(
       patientMapSubmissions.get(s.userId).push(s);
     }
 
-    const enrichedPatients = patientUsers.map((user) => {
-      const pat = user.patient || user.profile;
-      const rawSubs = patientMapSubmissions.get(user.id) || [];
+    const enrichedPatients = patientRows.map((patRecord) => {
+      const user = patRecord.user;
+      const prof = user?.profile;
+      const resolvedEmail = patRecord.email || user?.email || "";
+      const rawSubs = patientMapSubmissions.get(patRecord.userId) || [];
       let maxScore = 0;
       let isCriticalRisk = false;
       const userName =
-        pat?.fullName ||
-        (user.email ? user.email.split("@")[0] : "Participant");
-      const rawPostcode = pat?.postcode || "";
+        patRecord.fullName ||
+        prof?.fullName ||
+        (resolvedEmail ? resolvedEmail.split("@")[0] : "Participant");
+      const rawPostcode = patRecord.postcode || prof?.postcode || "";
       const userSubs = rawSubs.map((sub) => {
         const rawAnswers =
           sub.answers && typeof sub.answers === "object" && !Array.isArray(sub.answers)
@@ -2389,9 +2447,9 @@ app.get(
         if (score >= riskThreshold) isCriticalRisk = true;
         return {
           id: sub.id,
-          userId: user.id,
+          userId: patRecord.userId,
           patientName: userName,
-          email: user.email,
+          email: resolvedEmail,
           postcode: rawPostcode,
           type: sub.type,
           score,
@@ -2413,18 +2471,18 @@ app.get(
         .map((d) => `${d.fullName} (${d.specialization})`);
 
       return {
-        id: user.patient?.id || user.id,
-        userId: user.id,
+        id: patRecord.id,
+        userId: patRecord.userId,
         fullName: userName,
-        email: user.email,
-        phoneNumber: pat?.phoneNumber || user.phoneNumber || "",
-        ageGroup: pat?.ageGroup || "",
-        gender: pat?.gender || "Not specified",
+        email: resolvedEmail,
+        phoneNumber: patRecord.phoneNumber || prof?.phoneNumber || user?.phoneNumber || "",
+        ageGroup: patRecord.ageGroup || prof?.ageGroup || "",
+        gender: patRecord.gender || prof?.gender || "Not specified",
         postcode: rawPostcode,
-        occupation: pat?.occupation || "",
-        maritalStatus: pat?.maritalStatus || "",
-        profileComplete: Boolean(user.patient),
-        createdAt: user.patient?.createdAt || user.createdAt,
+        occupation: patRecord.occupation || prof?.occupation || "",
+        maritalStatus: patRecord.maritalStatus || prof?.maritalStatus || "",
+        profileComplete: true,
+        createdAt: patRecord.createdAt,
         maxScore,
         isCriticalRisk,
         submissionsCount: userSubs.length,
@@ -2561,8 +2619,8 @@ app.get(
       criticalCount,
       allSubmissionsWithPatients,
     ] = await Promise.all([
-      prisma.user.count({ where: { role: "user" } }),
-      prisma.profile.count(),
+      prisma.patient.count(),
+      prisma.patient.count(),
       category === "MENTAL"
         ? Promise.resolve(0)
         : prisma.surveySubmission.count({

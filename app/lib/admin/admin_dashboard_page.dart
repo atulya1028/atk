@@ -52,11 +52,13 @@ typedef _AdminDashboardState = ({
   int busyCount,
 });
 
-class _AdminDashboardPageState extends State<AdminDashboardPage> {
+class _AdminDashboardPageState extends State<AdminDashboardPage>
+    with WidgetsBindingObserver {
   final _updates = StreamController<_AdminDashboardState>.broadcast();
   int _loadRequest = 0;
   int _analyticsRequest = 0;
   int _surveyEditorRequest = 0;
+  DateTime? _lastLoadedAt;
   final Set<String> _busyActionIds = <String>{};
 
   final TextEditingController _submissionSearchCtrl = TextEditingController();
@@ -167,6 +169,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.initialAdmin != null) {
       _adminProfile = Map<String, dynamic>.from(widget.initialAdmin ?? {});
     }
@@ -174,7 +177,30 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshIfStale(minAge: Duration.zero);
+    }
+  }
+
+  /// Refreshes dashboard data when returning from another tab or switching views
+  /// so direct database edits in PostgreSQL appear without a manual page reload.
+  void _refreshIfStale({Duration minAge = const Duration(seconds: 2)}) {
+    if (!mounted || _isLoading || _isRefreshing) return;
+    final last = _lastLoadedAt;
+    if (last == null || DateTime.now().difference(last) >= minAge) {
+      _loadAllData();
+    }
+  }
+
+  void _selectTab(int tab) {
+    _updateState(() => _currentTab = tab);
+    _refreshIfStale();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _submissionSearchCtrl.dispose();
     _doctorSearchCtrl.dispose();
     _patientSearchCtrl.dispose();
@@ -277,6 +303,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           _selectedSectionKey = _sectionKey(sections.first);
         }
 
+        _lastLoadedAt = DateTime.now();
         _hasLoadedOnce = true;
         _isLoading = false;
         _isRefreshing = false;
@@ -1189,7 +1216,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 0,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => _updateState(() => _currentTab = 0),
+        onSelect: () => _selectTab(0),
       ),
       _buildSidebarNavTile(
         label: 'Submissions (${state.submissionCount})',
@@ -1197,7 +1224,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 1,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => _updateState(() => _currentTab = 1),
+        onSelect: () => _selectTab(1),
       ),
       _buildSidebarNavTile(
         label: 'Doctors (${state.doctorCount})',
@@ -1205,7 +1232,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 2,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => _updateState(() => _currentTab = 2),
+        onSelect: () => _selectTab(2),
       ),
 
       SizedBox(height: isShort ? 8 : 14),
@@ -1216,7 +1243,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 3,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => _updateState(() => _currentTab = 3),
+        onSelect: () => _selectTab(3),
       ),
       _buildSidebarNavTile(
         label: 'Analytics & Trends',
@@ -1224,7 +1251,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 4,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => _updateState(() => _currentTab = 4),
+        onSelect: () => _selectTab(4),
       ),
 
       SizedBox(height: isShort ? 8 : 14),
@@ -1235,7 +1262,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 5,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => _updateState(() => _currentTab = 5),
+        onSelect: () => _selectTab(5),
       ),
       _buildSidebarNavTile(
         label: 'Audit Logs (${state.logCount})',
@@ -1243,7 +1270,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         isSelected: _currentTab == 6,
         collapsed: collapsed,
         isDrawer: isDrawer,
-        onSelect: () => _updateState(() => _currentTab = 6),
+        onSelect: () => _selectTab(6),
       ),
 
       SizedBox(height: isShort ? 8 : 14),
@@ -1687,29 +1714,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _buildOverviewTab() {
-    final registeredPatients = math.max(
-      _patients.length,
-      (_stats['registeredPatientsCount'] as num?)?.toInt() ??
-          (_stats['totalPatients'] as num?)?.toInt() ??
-          0,
-    );
-    final registeredDoctors = math.max(
-      _doctors.length,
-      (_stats['registeredDoctorsCount'] as num?)?.toInt() ??
-          (_stats['totalDoctors'] as num?)?.toInt() ??
-          0,
-    );
+    final registeredPatients =
+        (_stats['registeredPatientsCount'] as num?)?.toInt() ??
+            (_stats['totalPatients'] as num?)?.toInt() ??
+            _patients.length;
+    final registeredDoctors =
+        (_stats['registeredDoctorsCount'] as num?)?.toInt() ??
+            (_stats['totalDoctors'] as num?)?.toInt() ??
+            _doctors.length;
     final adminsListCount = (_stats['admins'] as List?)?.length ?? 0;
-    final registeredAdmins = math.max(
-      adminsListCount,
-      (_stats['registeredAdminsCount'] as num?)?.toInt() ??
-          (_stats['totalAdmins'] as num?)?.toInt() ??
-          1,
-    );
-    final totalUsers = math.max(
-      (_stats['totalUsers'] as num?)?.toInt() ?? 0,
-      registeredPatients + registeredDoctors + registeredAdmins,
-    );
+    final registeredAdmins =
+        (_stats['registeredAdminsCount'] as num?)?.toInt() ??
+            (_stats['totalAdmins'] as num?)?.toInt() ??
+            (adminsListCount > 0 ? adminsListCount : 1);
+    final totalUsers =
+        registeredPatients + registeredDoctors + registeredAdmins;
     final initialSurvey = (_stats['initialSurveyCompleted'] as num?)?.toInt() ?? (_stats['totalStage2'] as num?)?.toInt() ?? 0;
     final active7d = (_stats['active7d'] as num?)?.toInt() ?? 0;
     final active30d = (_stats['active30d'] as num?)?.toInt() ?? 0;

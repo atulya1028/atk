@@ -6,13 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'app_storage.dart';
 
-/// Set with `--dart-define=ATK_API_URL=https://your-api.example.com`.
-/// Android emulator users should use `http://10.0.2.2:8080`.
+/// All portals route to the canonical EC2 HTTPS backend unless overridden at
+/// build time with `--dart-define=ATK_API_URL=https://your-api.example.com`.
 class ApiClient {
   ApiClient._();
 
+  static const String ec2BaseUrl = 'https://novtekatk.51.20.4.247.nip.io';
   static const _configuredBaseUrl = String.fromEnvironment('ATK_API_URL');
-  static String? _customBaseUrl;
   static String? _cachedDisplayName;
   static final _profileUpdates =
       StreamController<Map<String, dynamic>>.broadcast();
@@ -23,37 +23,18 @@ class ApiClient {
 
   static String get baseUrl => _baseUrl;
 
-  static void setBaseUrl(String url) {
-    _customBaseUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
-    AppStorage.write(key: 'custom_api_url', value: _customBaseUrl!);
-  }
-
+  /// Clears any legacy custom base URL override so requests always use the single EC2 endpoint.
   static Future<void> loadSavedBaseUrl() async {
     try {
-      final saved = await AppStorage.read(key: 'custom_api_url');
-      if (saved != null && saved.isNotEmpty) {
-        _customBaseUrl = saved.trim().replaceAll(RegExp(r'/+$'), '');
-      }
+      await AppStorage.delete(key: 'custom_api_url');
     } catch (_) {}
   }
 
   static String get _baseUrl {
-    if (_customBaseUrl != null && _customBaseUrl!.isNotEmpty) return _customBaseUrl!;
-    if (_configuredBaseUrl.isNotEmpty) return _configuredBaseUrl;
-    if (kIsWeb) {
-      final origin = Uri.base.origin;
-      if (origin.isNotEmpty && !origin.startsWith('null') && !origin.startsWith('file://')) {
-        final uri = Uri.tryParse(origin);
-        if (uri != null && (uri.host == 'localhost' || uri.host == '127.0.0.1')) {
-          if (uri.port != 8080) {
-            return 'http://${uri.host}:8080';
-          }
-        }
-        return origin;
-      }
+    if (_configuredBaseUrl.isNotEmpty) {
+      return _configuredBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     }
-    // Default to the same public HTTPS URL across Android, iOS, and desktop.
-    return 'https://novtekatk.51.20.4.247.nip.io';
+    return ec2BaseUrl;
   }
 
   static void _requireSecureTransport() {

@@ -1643,4 +1643,119 @@ void main() {
       '/doctor',
     );
   });
+
+  testWidgets('ApiClient targets single EC2 URL and admin panel refreshes account counts downward on resume', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 960);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_admin_token': 'test'});
+
+    await AppStorage.write(key: 'custom_api_url', value: 'http://localhost:8080');
+    await ApiClient.loadSavedBaseUrl();
+    expect(ApiClient.baseUrl, 'https://novtekatk.51.20.4.247.nip.io');
+    expect(DoctorService.baseUrl, 'https://novtekatk.51.20.4.247.nip.io');
+    expect(AdminService.baseUrl, 'https://novtekatk.51.20.4.247.nip.io');
+
+    var doctorsCount = 6;
+    var patientsCount = 9;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: AdminDashboardPage(
+              initialAdmin: {
+                'fullName': 'Admin User',
+                'email': 'admin@test.invalid',
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('9 PAT • 6 DOC • 1 ADM'), findsOneWidget);
+        expect(find.text('Doctors (6)'), findsOneWidget);
+        expect(find.text('Participants (9)'), findsOneWidget);
+
+        // Simulate direct DB deletion in Postgres, then switching back to Admin tab.
+        doctorsCount = 5;
+        patientsCount = 8;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+
+        expect(find.text('8 PAT • 5 DOC • 1 ADM'), findsOneWidget);
+        expect(find.text('Doctors (5)'), findsOneWidget);
+        expect(find.text('Participants (8)'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        switch (request.url.path) {
+          case '/admin/profile':
+            return http.Response('{"admin":{"fullName":"Admin User"}}', 200);
+          case '/admin/stats':
+            return http.Response(
+              jsonEncode({
+                'stats': {
+                  'totalRegistered': patientsCount + doctorsCount + 1,
+                  'totalUsers': patientsCount + doctorsCount + 1,
+                  'totalPatients': patientsCount,
+                  'registeredPatientsCount': patientsCount,
+                  'totalDoctors': doctorsCount,
+                  'registeredDoctorsCount': doctorsCount,
+                  'totalAdmins': 1,
+                  'registeredAdminsCount': 1,
+                  'admins': [
+                    {'id': 'a1', 'fullName': 'Admin User', 'email': 'admin@test.invalid'},
+                  ],
+                },
+                'segmentation': {'age': [], 'gender': [], 'marital': []},
+              }),
+              200,
+            );
+          case '/admin/doctors':
+            return http.Response(
+              jsonEncode({
+                'doctors': List.generate(
+                  doctorsCount,
+                  (i) => {
+                    'id': 'd-$i',
+                    'fullName': 'Doctor $i',
+                    'email': 'd$i@test.invalid',
+                    'specialization': 'Psychiatry',
+                    'servicePincode': '302017',
+                    'assignedPatientsCount': 1,
+                  },
+                ),
+              }),
+              200,
+            );
+          case '/admin/patients':
+            return http.Response(
+              jsonEncode({
+                'patients': List.generate(
+                  patientsCount,
+                  (i) => {
+                    'id': 'p-$i',
+                    'fullName': 'Patient $i',
+                    'email': 'p$i@test.invalid',
+                    'postcode': '302017',
+                  },
+                ),
+              }),
+              200,
+            );
+          case '/admin/submissions':
+            return http.Response('{"submissions":[]}', 200);
+          case '/admin/logs':
+            return http.Response('{"logs":[]}', 200);
+          case '/admin/analytics':
+            return http.Response('{"funnel":[],"completionByCategory":[]}', 200);
+          case '/admin/survey-editor':
+            return http.Response('{"sections":[],"questions":[]}', 200);
+          default:
+            return http.Response('{}', 200);
+        }
+      }),
+    );
+  });
 }
