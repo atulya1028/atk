@@ -222,8 +222,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                   final title = feeling['title']!;
                                   final selected = selectedFeeling == title;
 
-                                  return AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
+                                  return Container(
                                     decoration: BoxDecoration(
                                       color: selected
                                           ? const Color(0xFFE8EFEB)
@@ -233,19 +232,8 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                         color: selected
                                             ? teal
                                             : const Color(0xFFE9E7E1),
-                                        width: selected ? 2 : 1,
+                                        width: 1.5,
                                       ),
-                                      boxShadow: selected
-                                          ? [
-                                              BoxShadow(
-                                                color: teal.withValues(
-                                                  alpha: 0.10,
-                                                ),
-                                                blurRadius: 8,
-                                                offset: Offset(0, 3),
-                                              ),
-                                            ]
-                                          : [],
                                     ),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(10),
@@ -340,8 +328,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                     duration,
                                   );
                                 },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
+                                child: Container(
                                   margin: EdgeInsets.only(bottom: 8),
                                   padding: EdgeInsets.symmetric(
                                     horizontal: 14,
@@ -356,7 +343,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                       color: selected
                                           ? teal
                                           : const Color(0xFFE9E7E1),
-                                      width: selected ? 1.5 : 1,
+                                      width: 1.5,
                                     ),
                                   ),
                                   child: Row(

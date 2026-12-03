@@ -113,9 +113,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(_slides.length, (i) {
                     final active = i == page;
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOut,
+                    return Container(
                       margin: const EdgeInsets.symmetric(horizontal: 4),
                       width: active ? 32 : 8,
                       height: 8,

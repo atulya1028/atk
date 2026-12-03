@@ -76,7 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _loadAccount({bool showLoader = true}) async {
+  Future<void> _loadAccount({bool showLoader = false}) async {
     if (showLoader || _accountData == null) {
       _emitState(() {
         _isLoading = true;

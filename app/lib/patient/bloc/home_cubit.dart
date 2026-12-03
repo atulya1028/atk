@@ -77,7 +77,7 @@ class HomeCubit extends Cubit<HomeState> {
   void clearError() => emit(state.copyWith(clearError: true));
 
   Future<void> loadSurveyStats() async {
-    emit(state.copyWith(loading: true, clearError: true));
+    emit(state.copyWith(loading: state.completedSurveys == null, clearError: true));
     try {
       final statusFuture = ApiClient.surveyStatus();
       final accountFuture = ApiClient.getAccountProfile().catchError(

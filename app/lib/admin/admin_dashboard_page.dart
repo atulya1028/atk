@@ -31,6 +31,7 @@ class AdminDashboardPage extends StatefulWidget {
 
 typedef _AdminDashboardState = ({
   bool isLoading,
+  bool isRefreshing,
   String? error,
   Map<String, dynamic> profile,
   int submissionCount,
@@ -65,6 +66,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   _AdminDashboardState get _currentState => (
     isLoading: _isLoading,
+    isRefreshing: _isRefreshing,
     error: _error,
     profile: _adminProfile,
     submissionCount: _submissions.length,
@@ -102,6 +104,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   String _surveyEditorCategory = 'ADDICTION';
 
   bool _isLoading = true;
+  bool _isRefreshing = false;
+  bool _hasLoadedOnce = false;
   String? _error;
 
   Map<String, dynamic> _adminProfile = {};
@@ -205,7 +209,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
 
     _updateState(() {
-      _isLoading = true;
+      if (!_hasLoadedOnce) {
+        _isLoading = true;
+      } else {
+        _isRefreshing = true;
+      }
       _error = null;
     });
 
@@ -266,7 +274,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           _selectedSectionKey = _sectionKey(sections.first);
         }
 
+        _hasLoadedOnce = true;
         _isLoading = false;
+        _isRefreshing = false;
       });
       if (partialWarnings.isNotEmpty && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -284,9 +294,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     } catch (e) {
       if (!mounted || request != _loadRequest) return;
       _updateState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
+        if (!_hasLoadedOnce) {
+          _error = e.toString().replaceFirst('Exception: ', '');
+        }
         _isLoading = false;
+        _isRefreshing = false;
       });
+      if (_hasLoadedOnce && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Refresh failed: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: _rose600,
+          ),
+        );
+      }
     }
   }
 
@@ -890,9 +911,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         elevation: 1,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: _adminPrimary),
+            icon: state.isRefreshing
+                ? const LottieLoadingIndicator(size: 18, color: _adminPrimary)
+                : const Icon(Icons.refresh_rounded, color: _adminPrimary),
             tooltip: 'Refresh Data',
-            onPressed: _loadAllData,
+            onPressed: state.isRefreshing ? null : _loadAllData,
           ),
 
           // Admin Profile Dropdown

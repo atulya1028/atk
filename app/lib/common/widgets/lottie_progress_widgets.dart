@@ -16,28 +16,11 @@ class LottieLoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final delegates = color == null
-        ? null
-        : LottieDelegates(
-            values: [
-              ValueDelegate.strokeColor(const ['Ring', '**'], value: color!),
-              ValueDelegate.color(const ['Pulse', '**'], value: color!),
-            ],
-          );
-
     final widget = SizedBox.square(
       dimension: size,
-      child: Lottie.asset(
-        'assets/lottie/loading_spinner.json',
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        repeat: true,
-        delegates: delegates,
-        errorBuilder: (_, _, _) => CircularProgressIndicator(
-          strokeWidth: size < 32 ? 2.2 : 3.0,
-          color: color,
-        ),
+      child: CircularProgressIndicator(
+        strokeWidth: size < 32 ? 2.2 : 2.8,
+        color: color,
       ),
     );
 

@@ -334,7 +334,7 @@ class _ChoiceStep extends StatelessWidget {
                               color: selected == option
                                   ? _SurveyQuestionPageState._teal
                                   : _SurveyQuestionPageState._optionBorder,
-                              width: selected == option ? 2 : 1.2,
+                              width: 1.5,
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -343,11 +343,9 @@ class _ChoiceStep extends StatelessWidget {
                           child: Text(
                             option,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 15,
-                              fontWeight: selected == option
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),

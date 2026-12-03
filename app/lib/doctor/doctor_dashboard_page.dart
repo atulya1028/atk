@@ -554,6 +554,12 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   Widget build(BuildContext context) {
     return StreamBuilder<_DashboardUpdate>(
       stream: _dashboard.stream,
+      initialData: (
+        data: _latestData,
+        error: null,
+        isRefreshing: _latestData == null,
+        selectedFilterIndex: _selectedFilterIndex,
+      ),
       builder: (context, snapshot) => _buildDashboard(snapshot.data),
     );
   }
@@ -1111,19 +1117,21 @@ class _MetricCard extends StatelessWidget {
     return Material(
       color: isSelected ? color.withValues(alpha: 0.08) : Colors.white,
       borderRadius: BorderRadius.circular(16),
-      elevation: isSelected ? 2 : 0,
-      shadowColor: color.withValues(alpha: 0.25),
+      elevation: 0,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        hoverColor: color.withValues(alpha: 0.04),
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        focusColor: Colors.transparent,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected ? color : Colors.grey.shade200,
-              width: isSelected ? 2 : 1,
+              width: 1.5,
             ),
           ),
           child: Column(
@@ -1196,7 +1204,7 @@ class _PatientCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isCritical ? Colors.red.shade300 : Colors.grey.shade200,
-          width: isCritical ? 1.5 : 1,
+          width: 1.5,
         ),
       ),
       padding: const EdgeInsets.all(16),

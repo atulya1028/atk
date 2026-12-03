@@ -2,7 +2,6 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:atk/patient/pages/profile_setup_page.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/addiction_dashboard_cubit.dart';
 import 'package:atk/patient/bloc/home_cubit.dart';
@@ -55,109 +54,157 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ScreenUtilInit(
-      designSize: const Size(390, 844),
-      minTextAdapt: true,
-      splitScreenMode: true,
+    const noOverlay = WidgetStatePropertyAll<Color?>(Colors.transparent);
+    const noTransitions = PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _SteadyPageTransitionsBuilder(),
+        TargetPlatform.iOS: _SteadyPageTransitionsBuilder(),
+        TargetPlatform.linux: _SteadyPageTransitionsBuilder(),
+        TargetPlatform.macOS: _SteadyPageTransitionsBuilder(),
+        TargetPlatform.windows: _SteadyPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: _SteadyPageTransitionsBuilder(),
+      },
+    );
 
-      builder: (context, child) {
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          title: 'Novtek ATK',
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Novtek ATK',
+      scrollBehavior: const _SteadyScrollBehavior(),
 
-          localizationsDelegates: [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+      localizationsDelegates: [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
 
-          supportedLocales: const [Locale('en', '')],
+      supportedLocales: const [Locale('en', '')],
 
-          theme: ThemeData(
-            useMaterial3: true,
+      theme: ThemeData(
+        useMaterial3: true,
+        fontFamily: 'Inter',
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
+        pageTransitionsTheme: noTransitions,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF4F46E5), // Electric Indigo
+          primary: const Color(0xFF4F46E5),
+          secondary: const Color(0xFF0F172A), // Slate Navy
+          tertiary: const Color(0xFF06B6D4), // Cyan Accent
+          surface: const Color(0xFFF8FAFC),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        appBarTheme: const AppBarTheme(
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          backgroundColor: Colors.transparent,
+          centerTitle: true,
+          titleTextStyle: TextStyle(
             fontFamily: 'Inter',
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF4F46E5), // Electric Indigo
-              primary: const Color(0xFF4F46E5),
-              secondary: const Color(0xFF0F172A), // Slate Navy
-              tertiary: const Color(0xFF06B6D4), // Cyan Accent
-              surface: const Color(0xFFF8FAFC),
-            ),
-            scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-            appBarTheme: const AppBarTheme(
-              elevation: 0,
-              scrolledUnderElevation: 0,
-              backgroundColor: Colors.transparent,
-              centerTitle: true,
-              titleTextStyle: TextStyle(
-                fontFamily: 'Inter',
-                color: Color(0xFF0F172A),
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-              iconTheme: IconThemeData(color: Color(0xFF0F172A)),
-            ),
-            cardTheme: CardThemeData(
-              elevation: 2,
-              shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.06),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              color: Colors.white,
-              margin: EdgeInsets.zero,
-            ),
-            inputDecorationTheme: InputDecorationTheme(
-              filled: true,
-              fillColor: const Color(0xFFF8FAFC),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 16,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
-                borderSide: BorderSide(color: Color(0xFF4F46E5), width: 2),
-              ),
-              labelStyle: const TextStyle(color: Color(0xFF64748B), fontFamily: 'Inter'),
-              floatingLabelStyle: const TextStyle(color: Color(0xFF4F46E5), fontFamily: 'Inter', fontWeight: FontWeight.w600),
-            ),
-            elevatedButtonTheme: ElevatedButtonThemeData(
-              style: ElevatedButton.styleFrom(
-                elevation: 0,
-                backgroundColor: const Color(0xFF4F46E5),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            filledButtonTheme: FilledButtonThemeData(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+            color: Color(0xFF0F172A),
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
           ),
+          iconTheme: IconThemeData(color: Color(0xFF0F172A)),
+        ),
+        cardTheme: CardThemeData(
+          elevation: 2,
+          shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.06),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFFF8FAFC),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 16,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          ),
+          focusedBorder: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+            borderSide: BorderSide(color: Color(0xFF4F46E5), width: 2),
+          ),
+          labelStyle: const TextStyle(color: Color(0xFF64748B), fontFamily: 'Inter'),
+          floatingLabelStyle: const TextStyle(color: Color(0xFF4F46E5), fontFamily: 'Inter', fontWeight: FontWeight.w600),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            backgroundColor: const Color(0xFF4F46E5),
+            foregroundColor: Colors.white,
+            minimumSize: const Size(double.infinity, 54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ).copyWith(
+            overlayColor: noOverlay,
+            splashFactory: NoSplash.splashFactory,
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF4F46E5),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: 'Inter',
+              fontWeight: FontWeight.w700,
+            ),
+          ).copyWith(
+            overlayColor: noOverlay,
+            splashFactory: NoSplash.splashFactory,
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: const ButtonStyle(
+            overlayColor: noOverlay,
+            splashFactory: NoSplash.splashFactory,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: const ButtonStyle(
+            overlayColor: noOverlay,
+            splashFactory: NoSplash.splashFactory,
+          ),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: const ButtonStyle(
+            overlayColor: noOverlay,
+            splashFactory: NoSplash.splashFactory,
+          ),
+        ),
+        checkboxTheme: const CheckboxThemeData(overlayColor: noOverlay),
+        radioTheme: const RadioThemeData(overlayColor: noOverlay),
+        switchTheme: const SwitchThemeData(overlayColor: noOverlay),
+        tabBarTheme: const TabBarThemeData(overlayColor: noOverlay),
+        navigationBarTheme: const NavigationBarThemeData(overlayColor: noOverlay),
+        menuButtonTheme: MenuButtonThemeData(
+          style: const ButtonStyle(
+            overlayColor: noOverlay,
+            splashFactory: NoSplash.splashFactory,
+          ),
+        ),
+      ),
 
           initialRoute: initialRoute,
 
@@ -307,9 +354,37 @@ class MyApp extends StatelessWidget {
               ),
             );
           },
-        );
-      },
     );
+  }
+}
+
+/// Removes Material overscroll stretch/glow distortion across web and mobile scrollables.
+class _SteadyScrollBehavior extends MaterialScrollBehavior {
+  const _SteadyScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
+  }
+}
+
+/// Renders instant route switches without zoom or slide motion jitter.
+class _SteadyPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SteadyPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
   }
 }
 

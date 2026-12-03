@@ -35,7 +35,7 @@ class WellbeingOptionTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(15),
             border: Border.all(
               color: selected ? accentColor : const Color(0xFFE1E8E8),
-              width: selected ? 1.6 : 1,
+              width: 1.5,
             ),
           ),
           child: Row(
@@ -43,10 +43,10 @@ class WellbeingOptionTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: const Color(0xFF263D3F),
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF263D3F),
                   ),
                 ),
               ),
