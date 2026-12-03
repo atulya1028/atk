@@ -102,6 +102,8 @@ class DoctorSpecializationPicker extends StatelessWidget {
             return FilterChip(
               label: Text(spec),
               selected: isSelected,
+              elevation: 0,
+              pressElevation: 0,
               surfaceTintColor: Colors.transparent,
               checkmarkColor: Colors.white,
               selectedColor: accentColor,

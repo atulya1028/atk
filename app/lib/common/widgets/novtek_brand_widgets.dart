@@ -173,6 +173,13 @@ class NoSplashMenuWrapper extends StatelessWidget {
         highlightColor: Colors.transparent,
         focusColor: Colors.transparent,
         splashFactory: NoSplash.splashFactory,
+        navigationBarTheme: const NavigationBarThemeData(
+          overlayColor: WidgetStatePropertyAll<Color?>(Colors.transparent),
+        ),
+        popupMenuTheme: const PopupMenuThemeData(
+          color: Colors.white,
+          surfaceTintColor: Colors.transparent,
+        ),
       ),
       child: child,
     );

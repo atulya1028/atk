@@ -188,18 +188,24 @@ class MyApp extends StatelessWidget {
         textButtonTheme: TextButtonThemeData(
           style: const ButtonStyle(
             overlayColor: noOverlay,
+            elevation: WidgetStatePropertyAll<double?>(0),
+            surfaceTintColor: noOverlay,
             splashFactory: NoSplash.splashFactory,
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: const ButtonStyle(
             overlayColor: noOverlay,
+            elevation: WidgetStatePropertyAll<double?>(0),
+            surfaceTintColor: noOverlay,
             splashFactory: NoSplash.splashFactory,
           ),
         ),
         iconButtonTheme: IconButtonThemeData(
           style: const ButtonStyle(
             overlayColor: noOverlay,
+            elevation: WidgetStatePropertyAll<double?>(0),
+            surfaceTintColor: noOverlay,
             splashFactory: NoSplash.splashFactory,
           ),
         ),
@@ -212,10 +218,22 @@ class MyApp extends StatelessWidget {
           color: Colors.white,
           surfaceTintColor: Colors.transparent,
         ),
-        chipTheme: const ChipThemeData(surfaceTintColor: Colors.transparent),
+        chipTheme: const ChipThemeData(
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          pressElevation: 0,
+        ),
+        drawerTheme: const DrawerThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+        ),
+        dialogTheme: const DialogThemeData(
+          surfaceTintColor: Colors.transparent,
+        ),
         listTileTheme: const ListTileThemeData(tileColor: Colors.transparent),
         dataTableTheme: const DataTableThemeData(
-          dataRowColor: WidgetStatePropertyAll<Color?>(Colors.transparent),
+          dataRowColor: noOverlay,
+          headingRowColor: noOverlay,
         ),
         scrollbarTheme: const ScrollbarThemeData(
           thickness: WidgetStatePropertyAll<double?>(6),

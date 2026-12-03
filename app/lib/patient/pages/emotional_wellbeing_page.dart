@@ -399,10 +399,11 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                   0xFFB9CDCD,
                                 ),
                                 foregroundColor: Colors.white,
-                                elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
+                              ).copyWith(
+                                elevation: const WidgetStatePropertyAll<double?>(0),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,

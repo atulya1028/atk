@@ -1512,4 +1512,39 @@ void main() {
       }),
     );
   });
+
+  testWidgets('global MyApp theme removes hover overlays and hover elevation everywhere', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(Navigator).first);
+    final theme = Theme.of(context);
+    const hovered = <WidgetState>{WidgetState.hovered};
+
+    expect(theme.hoverColor, Colors.transparent);
+    expect(theme.splashColor, Colors.transparent);
+    expect(theme.highlightColor, Colors.transparent);
+    expect(theme.focusColor, Colors.transparent);
+    expect(theme.splashFactory, NoSplash.splashFactory);
+    expect(theme.inputDecorationTheme.hoverColor, Colors.transparent);
+    expect(theme.navigationBarTheme.overlayColor?.resolve(hovered), Colors.transparent);
+    expect(theme.checkboxTheme.overlayColor?.resolve(hovered), Colors.transparent);
+    expect(theme.radioTheme.overlayColor?.resolve(hovered), Colors.transparent);
+    expect(theme.switchTheme.overlayColor?.resolve(hovered), Colors.transparent);
+    expect(theme.tabBarTheme.overlayColor?.resolve(hovered), Colors.transparent);
+    expect(theme.chipTheme.surfaceTintColor, Colors.transparent);
+    expect(theme.chipTheme.elevation, 0);
+    expect(theme.dataTableTheme.dataRowColor?.resolve(hovered), Colors.transparent);
+
+    for (final style in [
+      theme.elevatedButtonTheme.style,
+      theme.filledButtonTheme.style,
+      theme.textButtonTheme.style,
+      theme.outlinedButtonTheme.style,
+      theme.iconButtonTheme.style,
+    ]) {
+      expect(style?.overlayColor?.resolve(hovered), Colors.transparent);
+      expect(style?.elevation?.resolve(hovered), 0);
+    }
+  });
 }
