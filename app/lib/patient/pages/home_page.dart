@@ -19,12 +19,10 @@ class HomePage extends StatelessWidget {
   static const _canvas = Color(0xFFF7F8F9);
 
   Future<void> _logout(BuildContext context) async {
-    final signedOut = await showLottieSignOutDialog(
+    final signedOut = await showLottieSignOutProgress(
       context: context,
-      title: 'Sign out',
-      message: 'Are you sure you want to sign out from Novtek ATK?',
       accentColor: HomePage._teal,
-      onConfirmSignOut: () async {
+      onSignOut: () async {
         try {
           await ApiClient.logout();
         } catch (_) {}

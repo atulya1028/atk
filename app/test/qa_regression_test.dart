@@ -78,9 +78,10 @@ void main() {
         await tester.tap(find.text('Log out'));
         await tester.pump();
         expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(Dialog), findsNothing);
         expect(
           find.descendant(
-            of: find.byType(Dialog),
+            of: find.byKey(const Key('signout_progress_banner')),
             matching: find.byType(LottieLinearProgressBar),
           ),
           findsOneWidget,
@@ -885,7 +886,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Welcome, Rahul'), findsOneWidget);
 
-        // Verify Account Logout button directly shows LottieLinearProgressBar without confirmation alert
+        // Verify Account Logout directly shows inline LottieLinearProgressBar without any Dialog
         await tester.tap(find.text('Account'));
         await tester.pumpAndSettle();
         expect(find.byType(LottieLinearProgressBar), findsOneWidget);
@@ -893,6 +894,7 @@ void main() {
         await tester.tap(find.text('Logout'));
         await tester.pump();
         expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(Dialog), findsNothing);
         expect(find.byType(LottieLinearProgressBar), findsNWidgets(2));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Signing out securely…'), findsOneWidget);
@@ -1157,9 +1159,10 @@ void main() {
         await tester.tap(find.text('Log out'));
         await tester.pump();
         expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(Dialog), findsNothing);
         expect(
           find.descendant(
-            of: find.byType(Dialog),
+            of: find.byKey(const Key('signout_progress_banner')),
             matching: find.byType(LottieLinearProgressBar),
           ),
           findsOneWidget,

@@ -441,12 +441,10 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
 
   Future<void> _signOut() async {
     var signedOut = false;
-    await showLottieSignOutDialog(
+    await showLottieSignOutProgress(
       context: context,
-      title: 'Sign out',
-      message: 'Are you sure you want to sign out from the Doctor Portal?',
       accentColor: Colors.red.shade700,
-      onConfirmSignOut: () async {
+      onSignOut: () async {
         signedOut = true;
         try {
           await DoctorService.signOut();

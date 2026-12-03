@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -220,160 +222,154 @@ class LottieSuccessBadge extends StatelessWidget {
 
 enum _SignOutPhase { starting, signingOut, completed }
 
-/// Immediately signs out while displaying a compact Lottie progress bar dialog
-/// without a confirmation alert step across Patient, Doctor, and Admin portals.
-Future<bool> showLottieSignOutDialog({
+bool _signOutInProgress = false;
+
+/// Signs out immediately while rendering an inline top progress bar banner
+/// (with no dialog or alert box) across Patient, Doctor, and Admin panels.
+Future<bool> showLottieSignOutProgress({
   required BuildContext context,
-  required String title,
-  required String message,
   required Color accentColor,
-  required Future<void> Function() onConfirmSignOut,
+  required Future<void> Function() onSignOut,
 }) async {
-  final result = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _LottieSignOutDialog(
-      title: title,
-      message: message,
-      accentColor: accentColor,
-      onConfirmSignOut: onConfirmSignOut,
+  if (_signOutInProgress) return false;
+  _signOutInProgress = true;
+
+  final phase = ValueNotifier<_SignOutPhase>(_SignOutPhase.starting);
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final entry = OverlayEntry(
+    builder: (ctx) => Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: Material(
+        color: Colors.transparent,
+        child: SafeArea(
+          bottom: false,
+          child: _SignOutProgressBanner(
+            phase: phase,
+            accentColor: accentColor,
+          ),
+        ),
+      ),
     ),
   );
-  return result == true;
-}
 
-class _LottieSignOutDialog extends StatefulWidget {
-  const _LottieSignOutDialog({
-    required this.title,
-    required this.message,
-    required this.accentColor,
-    required this.onConfirmSignOut,
-  });
-
-  final String title;
-  final String message;
-  final Color accentColor;
-  final Future<void> Function() onConfirmSignOut;
-
-  @override
-  State<_LottieSignOutDialog> createState() => _LottieSignOutDialogState();
-}
-
-class _LottieSignOutDialogState extends State<_LottieSignOutDialog> {
-  final ValueNotifier<_SignOutPhase> _phase =
-      ValueNotifier(_SignOutPhase.starting);
-  bool _started = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Kick off sign-out immediately after the initial 0% bar frame so the
-    // Lottie progress bar animates smoothly from 0% -> 78% -> 100%.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _runSignOut();
-    });
-  }
-
-  @override
-  void dispose() {
-    _phase.dispose();
-    super.dispose();
-  }
-
-  Future<void> _runSignOut() async {
-    if (_started || !mounted) return;
-    _started = true;
-    _phase.value = _SignOutPhase.signingOut;
-    try {
-      await Future.wait([
-        widget.onConfirmSignOut(),
-        Future<void>.delayed(const Duration(milliseconds: 450)),
-      ]);
-      if (!mounted) return;
-      _phase.value = _SignOutPhase.completed;
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
-      if (mounted) Navigator.of(context).pop(false);
+  var removed = false;
+  void removeOverlay() {
+    if (!removed) {
+      removed = true;
+      entry.remove();
     }
   }
+
+  overlay.insert(entry);
+  try {
+    // Allow one frame at 0% before advancing to 78% so LottieLinearProgressBar
+    // animates smoothly across the panel without jumping.
+    await Future<void>.delayed(Duration.zero);
+    phase.value = _SignOutPhase.signingOut;
+    await Future.wait([
+      onSignOut(),
+      Future<void>.delayed(const Duration(milliseconds: 450)),
+    ]);
+    phase.value = _SignOutPhase.completed;
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    removeOverlay();
+    phase.dispose();
+    _signOutInProgress = false;
+  }
+}
+
+class _SignOutProgressBanner extends StatelessWidget {
+  const _SignOutProgressBanner({
+    required this.phase,
+    required this.accentColor,
+  });
+
+  final ValueNotifier<_SignOutPhase> phase;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<_SignOutPhase>(
-      valueListenable: _phase,
-      builder: (context, phase, _) {
-        final progress = switch (phase) {
+      valueListenable: phase,
+      builder: (context, currentPhase, _) {
+        final progress = switch (currentPhase) {
           _SignOutPhase.starting => 0.0,
           _SignOutPhase.signingOut => 0.78,
           _SignOutPhase.completed => 1.0,
         };
-        final barColor = phase == _SignOutPhase.completed
+        final barColor = currentPhase == _SignOutPhase.completed
             ? const Color(0xFF059669)
-            : widget.accentColor;
+            : accentColor;
 
-        return Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        return Container(
+          key: const Key('signout_progress_banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              bottom: BorderSide(color: Colors.grey.shade200),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    phase == _SignOutPhase.completed
-                        ? 'Signed out'
-                        : 'Signing out…',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
-                    ),
+                  Row(
+                    children: [
+                      if (currentPhase == _SignOutPhase.completed)
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          size: 16,
+                          color: Color(0xFF059669),
+                        )
+                      else
+                        Icon(
+                          Icons.logout_rounded,
+                          size: 16,
+                          color: accentColor,
+                        ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          currentPhase == _SignOutPhase.completed
+                              ? 'Logged out successfully • 100%'
+                              : 'Signing out securely…',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: currentPhase == _SignOutPhase.completed
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   LottieLinearProgressBar(
                     value: progress,
                     color: barColor,
                     backgroundColor: barColor.withValues(alpha: 0.14),
-                    height: 8,
+                    height: 7,
                   ),
-                  const SizedBox(height: 10),
-                  if (phase == _SignOutPhase.completed)
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 16,
-                          color: Color(0xFF059669),
-                        ),
-                        SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'Logged out successfully • 100%',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF059669),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    Text(
-                      'Signing out securely…',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: widget.accentColor,
-                      ),
-                    ),
                 ],
               ),
             ),

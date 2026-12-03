@@ -107,12 +107,10 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   }
 
   Future<void> _logout() async {
-    final signedOut = await showLottieSignOutDialog(
+    final signedOut = await showLottieSignOutProgress(
       context: context,
-      title: 'Sign out',
-      message: 'Are you sure you want to sign out from Novtek ATK?',
       accentColor: _primary,
-      onConfirmSignOut: () async {
+      onSignOut: () async {
         try {
           await ApiClient.logout();
         } catch (_) {}

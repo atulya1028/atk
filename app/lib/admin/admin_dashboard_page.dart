@@ -373,12 +373,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   Future<void> _signOut() async {
     var signedOut = false;
-    await showLottieSignOutDialog(
+    await showLottieSignOutProgress(
       context: context,
-      title: 'Admin Sign Out',
-      message: 'Are you sure you want to end your administrative session?',
       accentColor: _rose600,
-      onConfirmSignOut: () async {
+      onSignOut: () async {
         signedOut = true;
         try {
           await AdminService.signOut();
