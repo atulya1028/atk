@@ -303,7 +303,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              InkWell(
+              NoSplashInkWell(
                 onTap: onAssessment,
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
@@ -484,7 +484,7 @@ class _AssessmentCard extends StatelessWidget {
     return Material(
       color: HomePage._teal,
       borderRadius: BorderRadius.circular(15),
-      child: InkWell(
+      child: NoSplashInkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(15),
         child: Padding(

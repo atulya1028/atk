@@ -245,10 +245,12 @@ if (webDistPath) {
   app.use(
     express.static(webDistPath, {
       setHeaders(res, filePath) {
-        // Never cache entrypoints/service worker/version manifests so users always pick up new deploys,
-        // while caching large immutable bundles (main.dart.js, canvaskit.wasm, fonts) for 24h.
+        // Never cache entrypoints, main app JS, service worker, or manifests so
+        // browsers revalidate ETags and pick up new deploys immediately, while
+        // caching CanvasKit WASM, fonts, icons, and images for 24h.
         if (
           filePath.endsWith(".html") ||
+          filePath.endsWith("main.dart.js") ||
           filePath.endsWith("flutter_bootstrap.js") ||
           filePath.endsWith("flutter_service_worker.js") ||
           filePath.endsWith("version.json")

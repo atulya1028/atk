@@ -454,7 +454,7 @@ class DashboardActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
-      child: InkWell(
+      child: NoSplashInkWell(
         borderRadius: BorderRadius.circular(15),
         onTap: onTap,
         child: Container(
@@ -788,7 +788,7 @@ class _CategoryChip extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(10),
-      child: InkWell(
+      child: NoSplashInkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(

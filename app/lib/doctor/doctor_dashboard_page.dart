@@ -1119,15 +1119,9 @@ class _MetricCard extends StatelessWidget {
       color: isSelected ? color.withValues(alpha: 0.08) : Colors.white,
       borderRadius: BorderRadius.circular(16),
       elevation: 0,
-      child: InkWell(
+      child: NoSplashInkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        // Suppress Material hover/ripple overlays and keep border width constant
-        // (1.5) so selecting cards does not shift layout or highlight on hover.
-        hoverColor: Colors.transparent,
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        focusColor: Colors.transparent,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           decoration: BoxDecoration(

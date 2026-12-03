@@ -1381,7 +1381,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       child: Material(
         color: isSelected ? _indigo50 : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
-        child: InkWell(
+        child: NoSplashInkWell(
           onTap: () {
             if (isDrawer) Navigator.of(context).pop();
             onSelect();
@@ -1969,7 +1969,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   Widget _buildCategoryPill(String title, String cat) {
     final active = _currentCategory == cat;
-    return InkWell(
+    return NoSplashInkWell(
       onTap: () {
         _updateState(() => _currentCategory = cat);
         _loadAllData();
@@ -2029,7 +2029,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
-      child: InkWell(
+      child: NoSplashInkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: content,
@@ -2038,7 +2038,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _buildActionNavCard({required String title, required String subtitle, required IconData icon, required Color color, required Color bgColor, required VoidCallback onTap}) {
-    return InkWell(
+    return NoSplashInkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -2889,7 +2889,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       children: [
                         Tooltip(
                           message: 'Edit Clinician Profile',
-                          child: InkWell(
+                          child: NoSplashInkWell(
                             onTap: () => _openAddDoctorDialog(doc),
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
@@ -2906,7 +2906,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         const SizedBox(width: 8),
                         Tooltip(
                           message: 'Remove Clinician',
-                          child: InkWell(
+                          child: NoSplashInkWell(
                             onTap: _busyActionIds.contains('doc:${doc['id']}')
                                 ? null
                                 : () async {
@@ -4065,7 +4065,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   Widget _buildAnalyticsCategoryPill(String title, String cat) {
     final active = _analyticsCategory == cat;
-    return InkWell(
+    return NoSplashInkWell(
       onTap: () {
         _updateState(() => _analyticsCategory = cat);
         _loadAnalytics();
@@ -4320,7 +4320,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       final secStage = (sec['stage'] ?? 'STAGE 2').toString();
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: InkWell(
+                        child: NoSplashInkWell(
                           onTap: () => _updateState(() => _selectedSectionKey = key),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
@@ -4442,7 +4442,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   Widget _buildEditorCategoryPill(String title, String cat) {
     final active = _surveyEditorCategory == cat;
-    return InkWell(
+    return NoSplashInkWell(
       onTap: () {
         _updateState(() => _surveyEditorCategory = cat);
         _loadSurveyEditor();

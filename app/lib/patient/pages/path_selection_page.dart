@@ -212,7 +212,7 @@ class _PathCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       elevation: 4,
       shadowColor: Colors.black.withValues(alpha: 0.12),
-      child: InkWell(
+      child: NoSplashInkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(

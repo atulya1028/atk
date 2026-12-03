@@ -178,3 +178,33 @@ class NoSplashMenuWrapper extends StatelessWidget {
     );
   }
 }
+
+/// InkWell that completely disables hover, focus, highlight, and ripple
+/// color overlays across web and mobile cards.
+class NoSplashInkWell extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final BorderRadius? borderRadius;
+
+  const NoSplashInkWell({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.borderRadius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: borderRadius,
+      hoverColor: Colors.transparent,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      focusColor: Colors.transparent,
+      overlayColor: const WidgetStatePropertyAll<Color?>(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
+      child: child,
+    );
+  }
+}

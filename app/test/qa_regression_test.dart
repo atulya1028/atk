@@ -852,6 +852,19 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Batty J'), findsOneWidget);
 
+        final editProfileInkWell = tester.widget<InkWell>(
+          find.ancestor(
+            of: find.text('Edit Profile'),
+            matching: find.byType(InkWell),
+          ),
+        );
+        expect(editProfileInkWell.hoverColor, Colors.transparent);
+        expect(editProfileInkWell.splashColor, Colors.transparent);
+        expect(
+          editProfileInkWell.overlayColor?.resolve({WidgetState.hovered}),
+          Colors.transparent,
+        );
+
         await tester.tap(find.text('Edit Profile'));
         await tester.pumpAndSettle();
 

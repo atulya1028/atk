@@ -1,4 +1,5 @@
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
+import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/patient/bloc/wellbeing_cubit.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
@@ -26,7 +27,7 @@ class WellbeingOptionTile extends StatelessWidget {
     return Material(
       color: selected ? const Color(0xFFE5F3F2) : Colors.white,
       borderRadius: BorderRadius.circular(15),
-      child: InkWell(
+      child: NoSplashInkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(15),
         child: Container(

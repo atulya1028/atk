@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/wellbeing_cubit.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
+import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/patient/widgets/submit_wellbeing_check_in.dart';
 
 class EmotionalWellbeingPage extends StatelessWidget {
@@ -237,7 +238,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                         width: 1.5,
                                       ),
                                     ),
-                                    child: InkWell(
+                                    child: NoSplashInkWell(
                                       borderRadius: BorderRadius.circular(10),
                                       onTap: () {
                                         context.read<WellbeingCubit>().select(
@@ -322,7 +323,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                             return Material(
                               color: Colors.transparent,
                               borderRadius: BorderRadius.circular(10),
-                              child: InkWell(
+                              child: NoSplashInkWell(
                                 borderRadius: BorderRadius.circular(10),
                                 onTap: () {
                                   context.read<WellbeingCubit>().select(
