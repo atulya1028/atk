@@ -200,3 +200,85 @@ test("resolveQuestionAnswers maps raw question IDs and indices to readable quest
     section: "Substance History",
   });
 });
+
+test("AES-256-GCM crypto_vault encrypts and decrypts fields and JSON envelopes with legacy fallback", async () => {
+  process.env.DATA_ENCRYPTION_KEY =
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  const {
+    decryptJson,
+    decryptModelResult,
+    decryptString,
+    encryptJson,
+    encryptOperationArgs,
+    encryptString,
+    isEncryptedJsonEnvelope,
+    isEncryptedString,
+  } = await import("../services/crypto_vault.js");
+
+  const c1 = encryptString("Batty J");
+  const c2 = encryptString("Batty J");
+  assert.ok(isEncryptedString(c1));
+  assert.notEqual(c1, c2);
+  assert.equal(encryptString(c1), c1);
+  assert.equal(decryptString(c1), "Batty J");
+  assert.equal(decryptString("legacy plaintext"), "legacy plaintext");
+
+  const payload = { 1: 28, _triage: { triageStatus: "IN_REVIEW", clinicalNotes: "Follow up" } };
+  const encJson = encryptJson(payload);
+  assert.ok(isEncryptedJsonEnvelope(encJson));
+  assert.deepEqual(decryptJson(encJson), payload);
+  assert.deepEqual(decryptJson({ legacy: true }), { legacy: true });
+
+  // Verify GCM tag rejects tampered ciphertext
+  const parts = c1.split(":");
+  const tampered = `enc:v1:${parts[2]}:${parts[3]}:${parts[4].slice(0, -2)}AA`;
+  assert.throws(() => decryptString(tampered));
+
+  // Verify model-level write encryption & nested relation read decryption
+  const upsertArgs = encryptOperationArgs("Patient", "upsert", {
+    where: { userId: "u1" },
+    create: {
+      userId: "u1",
+      email: "user@example.com",
+      fullName: "Asha Rao",
+      postcode: "302017",
+      phoneNumber: "9876543210",
+    },
+    update: {
+      fullName: { set: "Asha Rao Updated" },
+    },
+  });
+  assert.equal(upsertArgs.create.email, "user@example.com");
+  assert.ok(isEncryptedString(upsertArgs.create.fullName));
+  assert.ok(isEncryptedString(upsertArgs.create.postcode));
+  assert.ok(isEncryptedString(upsertArgs.update.fullName.set));
+
+  const subArgs = encryptOperationArgs("SurveySubmission", "create", {
+    data: {
+      userId: "u1",
+      type: "INITIAL",
+      answers: { 36: 1 },
+      score: 12,
+    },
+  });
+  assert.ok(isEncryptedJsonEnvelope(subArgs.data.answers));
+
+  const decryptedUser = decryptModelResult("User", {
+    id: "u1",
+    email: "user@example.com",
+    patient: {
+      fullName: upsertArgs.create.fullName,
+      postcode: upsertArgs.create.postcode,
+    },
+    surveys: [
+      {
+        id: "s1",
+        score: 12,
+        answers: subArgs.data.answers,
+      },
+    ],
+  });
+  assert.equal(decryptedUser.patient.fullName, "Asha Rao");
+  assert.equal(decryptedUser.patient.postcode, "302017");
+  assert.deepEqual(decryptedUser.surveys[0].answers, { 36: 1 });
+});

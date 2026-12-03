@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/prisma/client.ts';
+import { attachPrismaCryptoExtension } from './services/crypto_vault.js';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -12,4 +13,5 @@ const pool = new Pool({
 });
 
 const adapter = new PrismaPg(pool, { disposeExternalPool: true });
-export const prisma = new PrismaClient({ adapter });
+export const basePrisma = new PrismaClient({ adapter });
+export const prisma = attachPrismaCryptoExtension(basePrisma);
