@@ -76,15 +76,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Edit Profile'), findsNothing);
         await tester.tap(find.text('Log out'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        expect(find.byType(AlertDialog), findsNothing);
         expect(
           find.descendant(
-            of: find.byType(AlertDialog),
+            of: find.byType(Dialog),
             matching: find.byType(LottieLinearProgressBar),
           ),
           findsOneWidget,
         );
-        await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Signing out securely…'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 450));
@@ -885,15 +885,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Welcome, Rahul'), findsOneWidget);
 
-        // Verify Account Logout button & dialog show LottieLinearProgressBar completion before /login
+        // Verify Account Logout button directly shows LottieLinearProgressBar without confirmation alert
         await tester.tap(find.text('Account'));
         await tester.pumpAndSettle();
         expect(find.byType(LottieLinearProgressBar), findsOneWidget);
         await tester.ensureVisible(find.text('Logout'));
         await tester.tap(find.text('Logout'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        expect(find.byType(AlertDialog), findsNothing);
         expect(find.byType(LottieLinearProgressBar), findsNWidgets(2));
-        await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Signing out securely…'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 450));
@@ -1155,15 +1155,15 @@ void main() {
         await tester.tap(find.byTooltip('Profile menu'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Log out'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        expect(find.byType(AlertDialog), findsNothing);
         expect(
           find.descendant(
-            of: find.byType(AlertDialog),
+            of: find.byType(Dialog),
             matching: find.byType(LottieLinearProgressBar),
           ),
           findsOneWidget,
         );
-        await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Signing out securely…'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 450));
