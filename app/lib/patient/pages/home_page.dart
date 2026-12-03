@@ -1,9 +1,11 @@
 import 'package:atk/patient/pages/profile_page.dart';
+import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/patient_dashboard.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/home_cubit.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import '../../common/widgets/lottie_progress_widgets.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 
 class HomePage extends StatelessWidget {
@@ -17,9 +19,20 @@ class HomePage extends StatelessWidget {
   static const _canvas = Color(0xFFF7F8F9);
 
   Future<void> _logout(BuildContext context) async {
-    try {
-      await context.read<HomeCubit>().logout();
-    } catch (_) {}
+    final signedOut = await showLottieSignOutDialog(
+      context: context,
+      title: 'Sign out',
+      message: 'Are you sure you want to sign out from Novtek ATK?',
+      accentColor: HomePage._teal,
+      onConfirmSignOut: () async {
+        try {
+          await ApiClient.logout();
+        } catch (_) {}
+      },
+    );
+    if (signedOut && context.mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    }
   }
 
   Future<void> _openAssessment(BuildContext context) async {

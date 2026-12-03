@@ -7,6 +7,7 @@ import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import '../../common/widgets/lottie_progress_widgets.dart';
 
 import 'survey_question_page.dart';
 
@@ -106,9 +107,20 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   }
 
   Future<void> _logout() async {
-    try {
-      await context.read<AddictionDashboardCubit>().logout();
-    } catch (_) {}
+    final signedOut = await showLottieSignOutDialog(
+      context: context,
+      title: 'Sign out',
+      message: 'Are you sure you want to sign out from Novtek ATK?',
+      accentColor: _primary,
+      onConfirmSignOut: () async {
+        try {
+          await ApiClient.logout();
+        } catch (_) {}
+      },
+    );
+    if (signedOut && mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    }
   }
 
   @override

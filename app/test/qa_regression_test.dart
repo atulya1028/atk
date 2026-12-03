@@ -76,7 +76,18 @@ void main() {
         expect(find.text('Edit Profile'), findsNothing);
         await tester.tap(find.text('Log out'));
         await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(LottieLinearProgressBar),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Signing out securely…'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.text('Logged out successfully • 100%'), findsOneWidget);
         await tester.pumpAndSettle();
 
         expect(find.text('Doctor Sign In Route'), findsOneWidget);
@@ -824,6 +835,9 @@ void main() {
       () async {
         await tester.pumpWidget(
           MaterialApp(
+            routes: {
+              '/login': (_) => const Scaffold(body: Text('Patient Login Route')),
+            },
             home: BlocProvider(
               create: (_) => HomeCubit()..loadSurveyStats(),
               child: const HomePage(),
@@ -855,10 +869,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Welcome, Rahul'), findsOneWidget);
 
-        // Verify Account Logout button includes a LottieLinearProgressBar
+        // Verify Account Logout button & dialog show LottieLinearProgressBar completion before /login
         await tester.tap(find.text('Account'));
         await tester.pumpAndSettle();
         expect(find.byType(LottieLinearProgressBar), findsOneWidget);
+        await tester.ensureVisible(find.text('Logout'));
+        await tester.tap(find.text('Logout'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LottieLinearProgressBar), findsNWidgets(2));
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Signing out securely…'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.text('Logged out successfully • 100%'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('Patient Login Route'), findsOneWidget);
       },
       () => MockClient((request) async {
         if (request.url.path == '/user/profile' && request.method == 'GET') {
@@ -1010,6 +1035,9 @@ void main() {
       () async {
         await tester.pumpWidget(
           MaterialApp(
+            routes: {
+              '/admin': (_) => const Scaffold(body: Text('Admin Sign In Route')),
+            },
             home: AdminDashboardPage(
               initialAdmin: const {
                 'fullName': 'Admin User',
@@ -1104,6 +1132,28 @@ void main() {
         await tester.tap(find.text('SCORE >= 55 • TAP TO SET THRESHOLD'));
         await tester.pumpAndSettle();
         expect(find.text('Critical Value Threshold'), findsOneWidget);
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+        await tester.pumpAndSettle();
+
+        // Admin logout shows LottieLinearProgressBar completion to 100% before routing to /admin
+        await tester.tap(find.byTooltip('Profile menu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Log out'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(LottieLinearProgressBar),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Signing out securely…'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.text('Logged out successfully • 100%'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('Admin Sign In Route'), findsOneWidget);
       },
       () => MockClient((request) async {
         switch (request.url.path) {

@@ -9,6 +9,7 @@ import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import '../../common/widgets/lottie_progress_widgets.dart';
 
 import 'survey_question_page.dart';
 
@@ -187,8 +188,18 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
   }
 
   Future<void> _logout() async {
-    await ApiClient.logout();
-    if (mounted) {
+    final signedOut = await showLottieSignOutDialog(
+      context: context,
+      title: 'Sign out',
+      message: 'Are you sure you want to sign out from Novtek ATK?',
+      accentColor: teal,
+      onConfirmSignOut: () async {
+        try {
+          await ApiClient.logout();
+        } catch (_) {}
+      },
+    );
+    if (signedOut && mounted) {
       Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
     }
   }

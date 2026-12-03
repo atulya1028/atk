@@ -927,7 +927,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         color: _indigo600,
                       ),
                       SizedBox(width: 10),
-                      Text('AWS Cloud Diagnostics'),
+                      Flexible(
+                        child: Text(
+                          'AWS Cloud Diagnostics',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -941,7 +946,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         color: _adminPrimary,
                       ),
                       SizedBox(width: 10),
-                      Text('Refresh Data'),
+                      Flexible(
+                        child: Text(
+                          'Refresh Data',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),

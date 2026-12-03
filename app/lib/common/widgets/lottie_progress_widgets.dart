@@ -235,65 +235,160 @@ class LottieSuccessBadge extends StatelessWidget {
   }
 }
 
-/// Shared sign-out confirmation dialog with an animated Lottie progress bar.
-Future<void> showLottieSignOutDialog({
+enum _SignOutPhase { prompt, signingOut, completed }
+
+/// Shared sign-out confirmation dialog with an animated Lottie progress bar
+/// that clearly fills to 100% before completing sign-out across all portals.
+Future<bool> showLottieSignOutDialog({
   required BuildContext context,
   required String title,
   required String message,
   required Color accentColor,
   required Future<void> Function() onConfirmSignOut,
 }) async {
-  var signingOut = false;
-  await showDialog<void>(
+  final result = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => StatefulBuilder(
-      builder: (dialogCtx, setDialogState) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(message),
-            const SizedBox(height: 14),
-            LottieLinearProgressBar(
-              value: signingOut ? 1.0 : 0.0,
-              color: accentColor,
-              backgroundColor: accentColor.withValues(alpha: 0.14),
-              height: 7,
-            ),
-            if (signingOut) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Signing out securely…',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: accentColor,
-                ),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: signingOut ? null : () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: signingOut
-                ? null
-                : () async {
-                    setDialogState(() => signingOut = true);
-                    await onConfirmSignOut();
-                    if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-                  },
-            style: FilledButton.styleFrom(backgroundColor: accentColor),
-            child: Text(signingOut ? 'Signing out…' : 'Sign out'),
-          ),
-        ],
-      ),
+    builder: (_) => _LottieSignOutDialog(
+      title: title,
+      message: message,
+      accentColor: accentColor,
+      onConfirmSignOut: onConfirmSignOut,
     ),
   );
+  return result == true;
+}
+
+class _LottieSignOutDialog extends StatefulWidget {
+  const _LottieSignOutDialog({
+    required this.title,
+    required this.message,
+    required this.accentColor,
+    required this.onConfirmSignOut,
+  });
+
+  final String title;
+  final String message;
+  final Color accentColor;
+  final Future<void> Function() onConfirmSignOut;
+
+  @override
+  State<_LottieSignOutDialog> createState() => _LottieSignOutDialogState();
+}
+
+class _LottieSignOutDialogState extends State<_LottieSignOutDialog> {
+  final ValueNotifier<_SignOutPhase> _phase =
+      ValueNotifier(_SignOutPhase.prompt);
+
+  @override
+  void dispose() {
+    _phase.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    if (_phase.value != _SignOutPhase.prompt) return;
+    _phase.value = _SignOutPhase.signingOut;
+    try {
+      await Future.wait([
+        widget.onConfirmSignOut(),
+        Future<void>.delayed(const Duration(milliseconds: 450)),
+      ]);
+      if (!mounted) return;
+      _phase.value = _SignOutPhase.completed;
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) Navigator.of(context).pop(false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<_SignOutPhase>(
+      valueListenable: _phase,
+      builder: (context, phase, _) {
+        final isBusy = phase != _SignOutPhase.prompt;
+        final progress = switch (phase) {
+          _SignOutPhase.prompt => 0.0,
+          _SignOutPhase.signingOut => 0.78,
+          _SignOutPhase.completed => 1.0,
+        };
+        final barColor = phase == _SignOutPhase.completed
+            ? const Color(0xFF059669)
+            : widget.accentColor;
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(
+            widget.title,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.message),
+              const SizedBox(height: 14),
+              LottieLinearProgressBar(
+                value: progress,
+                color: barColor,
+                backgroundColor: barColor.withValues(alpha: 0.14),
+                height: 8,
+              ),
+              if (phase == _SignOutPhase.signingOut) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Signing out securely…',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: widget.accentColor,
+                  ),
+                ),
+              ] else if (phase == _SignOutPhase.completed) ...[
+                const SizedBox(height: 8),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 16,
+                      color: Color(0xFF059669),
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      'Logged out successfully • 100%',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF059669),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isBusy ? null : () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: isBusy ? null : _confirm,
+              style: FilledButton.styleFrom(backgroundColor: barColor),
+              child: Text(
+                switch (phase) {
+                  _SignOutPhase.prompt => 'Sign out',
+                  _SignOutPhase.signingOut => 'Signing out…',
+                  _SignOutPhase.completed => 'Signed out',
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

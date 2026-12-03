@@ -22,7 +22,7 @@ class ProfileScreen extends StatefulWidget {
     this.onProfileUpdated,
   });
 
-  final VoidCallback onLogout;
+  final FutureOr<void> Function() onLogout;
   final VoidCallback? onProfileUpdated;
 
   @override
@@ -101,15 +101,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _reload() => _loadAccount();
 
-  void _handleLogout() {
+  Future<void> _handleLogout() async {
     if (_isLoggingOut) return;
     _emitState(() => _isLoggingOut = true);
-    widget.onLogout();
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (mounted && _isLoggingOut) {
+    try {
+      await Future.sync(widget.onLogout);
+    } finally {
+      if (mounted) {
         _emitState(() => _isLoggingOut = false);
       }
-    });
+    }
   }
 
   Future<void> _editProfile() async {
