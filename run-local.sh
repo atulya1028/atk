@@ -123,7 +123,7 @@ if [ "$mode" = "api" ]; then
     wait "$api_pid"
 elif [ "$mode" = "serve" ]; then
     if [ ! -f build/web/index.html ]; then
-        flutter build web --release --no-tree-shake-icons --no-web-resources-cdn
+        flutter build web --release --pwa-strategy=none --no-tree-shake-icons --no-web-resources-cdn
     fi
     echo 'Opening local release bundle at http://localhost:8080 (same setup as AWS EC2).'
     open http://localhost:8080 || true

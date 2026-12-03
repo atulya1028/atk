@@ -5,6 +5,7 @@ import 'package:atk/admin/admin_service.dart';
 import 'package:atk/common/services/http_helpers.dart';
 import 'package:atk/common/services/session_router.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
+import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/doctor/doctor_dashboard_page.dart';
 import 'package:atk/doctor/doctor_login_page.dart';
 import 'package:atk/doctor/doctor_profile_setup_page.dart';
@@ -852,17 +853,19 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Batty J'), findsOneWidget);
 
-        final editProfileInkWell = tester.widget<InkWell>(
+        expect(
+          find.ancestor(
+            of: find.text('Edit Profile'),
+            matching: find.byType(NoSplashInkWell),
+          ),
+          findsOneWidget,
+        );
+        expect(
           find.ancestor(
             of: find.text('Edit Profile'),
             matching: find.byType(InkWell),
           ),
-        );
-        expect(editProfileInkWell.hoverColor, Colors.transparent);
-        expect(editProfileInkWell.splashColor, Colors.transparent);
-        expect(
-          editProfileInkWell.overlayColor?.resolve({WidgetState.hovered}),
-          Colors.transparent,
+          findsNothing,
         );
 
         await tester.tap(find.text('Edit Profile'));

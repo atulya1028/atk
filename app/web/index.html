@@ -96,6 +96,12 @@
     <div class="label">Loading Novtek ATK...</div>
   </div>
   <script>
+    // Clear legacy Flutter service workers so deploys take effect on normal reload.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        regs.forEach(function (reg) { reg.unregister(); });
+      }).catch(function () {});
+    }
     window.addEventListener('flutter-first-frame', function () {
       var loader = document.getElementById('atk-loader');
       if (loader) loader.remove();

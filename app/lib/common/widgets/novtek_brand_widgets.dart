@@ -179,8 +179,8 @@ class NoSplashMenuWrapper extends StatelessWidget {
   }
 }
 
-/// InkWell that completely disables hover, focus, highlight, and ripple
-/// color overlays across web and mobile cards.
+/// Tap target that keeps a pointer cursor on hover without any Material
+/// hover, focus, highlight, or ripple background layers.
 class NoSplashInkWell extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -195,16 +195,15 @@ class NoSplashInkWell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: borderRadius,
-      hoverColor: Colors.transparent,
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      focusColor: Colors.transparent,
-      overlayColor: const WidgetStatePropertyAll<Color?>(Colors.transparent),
-      splashFactory: NoSplash.splashFactory,
-      child: child,
+    // Use MouseRegion + GestureDetector instead of InkWell so Material never
+    // allocates or paints any hover/splash overlay behind or above the card.
+    return MouseRegion(
+      cursor: onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
+      ),
     );
   }
 }
