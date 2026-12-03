@@ -408,7 +408,10 @@ void main() {
     await AppStorage.write(key: 'atk_doctor_token', value: doctorJwt);
     await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
     await AppStorage.write(key: 'atk_doctor_email', value: 'doc@test.invalid');
-    expect((await SessionRouter.resolveStartupDestination()).route, '/doctor-dashboard');
+    // Root URL `/` stays isolated to Patient portal even when Doctor is signed in;
+    // `/doctor` restores the Doctor session.
+    expect((await SessionRouter.resolveStartupDestination()).route, '/');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
 
     await http.runWithClient(
       () async {
@@ -428,7 +431,7 @@ void main() {
 
     await http.runWithClient(
       () async {
-        await tester.pumpWidget(MyApp(key: UniqueKey()));
+        await tester.pumpWidget(MyApp(key: UniqueKey(), initialRoute: '/doctor'));
         await tester.pumpAndSettle();
         expect(find.text('Welcome to NovTek ATK'), findsNothing);
         expect(find.byType(DoctorDashboardPage), findsOneWidget);
@@ -440,11 +443,14 @@ void main() {
     await DoctorService.signOut();
     final adminJwt = makeJwt({'sub': 'a-1', 'role': 'admin'});
     await AppStorage.write(key: 'atk_admin_token', value: adminJwt);
-    expect((await SessionRouter.resolveStartupDestination()).route, '/admin-dashboard');
+    // Root URL `/` stays isolated to Patient portal even when Admin is signed in;
+    // `/admin` restores the Admin session.
+    expect((await SessionRouter.resolveStartupDestination()).route, '/');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
 
     await http.runWithClient(
       () async {
-        await tester.pumpWidget(MyApp(key: UniqueKey()));
+        await tester.pumpWidget(MyApp(key: UniqueKey(), initialRoute: '/admin'));
         await tester.pumpAndSettle();
         expect(find.text('Welcome to NovTek ATK'), findsNothing);
         expect(find.byType(AdminDashboardPage), findsOneWidget);
@@ -1095,8 +1101,14 @@ void main() {
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
 
-        // Dashboard SCORE THRESHOLD card opens dual-field Score Thresholds modal and saves cleanly
-        await tester.tap(find.text('SCORE THRESHOLD'));
+        // Dashboard choice buttons (ALL PATHS / ADDICTION / MENTAL HEALTH) are removed
+        expect(find.text('ALL PATHS'), findsNothing);
+        expect(find.text('ADDICTION USERS'), findsOneWidget);
+        expect(find.text('MENTAL HEALTH USERS'), findsOneWidget);
+        expect(find.text('SCORE THRESHOLD'), findsNothing);
+
+        // Dashboard SCORE card opens dual-field Score Thresholds modal and saves cleanly
+        await tester.tap(find.text('SCORE'));
         await tester.pumpAndSettle();
         expect(find.text('Score Thresholds'), findsOneWidget);
         final dialogFields = find.descendant(
@@ -1595,6 +1607,7 @@ void main() {
     await ApiClient.logout();
     await AppStorage.write(key: 'atk_admin_token', value: makeToken('admin'));
 
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/login');
@@ -1756,6 +1769,109 @@ void main() {
             return http.Response('{}', 200);
         }
       }),
+    );
+  });
+
+  testWidgets('admin KPI cards use fixed 250px width across devices and doctor edit dialog keeps constant width when adding choices', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({
+      'atk_admin_token': 'test',
+      'atk_doctor_token': 'test',
+    });
+
+    Future<http.Response> mockHandler(http.Request request) async {
+      switch (request.url.path) {
+        case '/admin/profile':
+          return http.Response('{"admin":{"fullName":"Admin User"}}', 200);
+        case '/admin/stats':
+          return http.Response(
+            '{"stats":{"totalRegistered":3,"totalPatients":1,"registeredPatientsCount":1,"totalDoctors":1,"registeredDoctorsCount":1,"totalAdmins":1,"registeredAdminsCount":1,"addictionUsersCount":1,"mentalHealthUsersCount":1,"admins":[{"id":"a1","fullName":"Admin User","email":"admin@test.invalid"}]}}',
+            200,
+          );
+        case '/admin/doctors':
+          return http.Response('{"doctors":[{"id":"d1","fullName":"Doctor One","email":"d1@test.invalid","specialization":"Psychiatry","servicePincode":"302017"}]}', 200);
+        case '/admin/patients':
+          return http.Response('{"patients":[{"id":"p1","fullName":"Patient One","email":"p1@test.invalid","postcode":"302017"}]}', 200);
+        case '/admin/submissions':
+          return http.Response('{"submissions":[]}', 200);
+        case '/admin/logs':
+          return http.Response('{"logs":[]}', 200);
+        case '/admin/analytics':
+          return http.Response('{"funnel":[],"completionByCategory":[]}', 200);
+        case '/admin/survey-editor':
+          return http.Response('{"sections":[],"questions":[]}', 200);
+        case '/doctor/patients':
+          return http.Response(
+            '{"doctor":{"fullName":"Clinician One","specialization":"Psychiatry","specializations":["Psychiatry"],"phoneNumber":"9876543210","servicePincode":"302017"},"patients":[]}',
+            200,
+          );
+        default:
+          return http.Response('{}', 200);
+      }
+    }
+
+    await http.runWithClient(
+      () async {
+        // Desktop vs mobile: KPI card keeps fixed 250px width.
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(1440, 960);
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: AdminDashboardPage(
+              initialAdmin: {'fullName': 'Admin User', 'email': 'admin@test.invalid'},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('ALL PATHS'), findsNothing);
+        expect(find.text('ADDICTION USERS'), findsOneWidget);
+        expect(find.text('MENTAL HEALTH USERS'), findsOneWidget);
+        expect(find.text('SCORE'), findsOneWidget);
+        final desktopCardWidth = tester.getSize(
+          find.ancestor(of: find.text('ADDICTION USERS'), matching: find.byType(SizedBox)).first,
+        ).width;
+        expect(desktopCardWidth, 250.0);
+
+        tester.view.physicalSize = const Size(400, 800);
+        await tester.pumpAndSettle();
+        final mobileCardWidth = tester.getSize(
+          find.ancestor(of: find.text('ADDICTION USERS'), matching: find.byType(SizedBox)).first,
+        ).width;
+        expect(mobileCardWidth, 250.0);
+
+        // Doctor Edit Profile Dialog keeps constant width after adding choices downward.
+        tester.view.physicalSize = const Size(1280, 900);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: const DoctorDashboardPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Edit Profile'));
+        await tester.pumpAndSettle();
+
+        final bodyFinder = find.byKey(const ValueKey('doctor_edit_profile_dialog_body'));
+        expect(bodyFinder, findsOneWidget);
+        final widthBefore = tester.getSize(bodyFinder).width;
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Add another specialization (optional)'),
+          'Trauma Recovery Specialist Long Title',
+        );
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Add'));
+        await tester.pumpAndSettle();
+
+        final widthAfter = tester.getSize(bodyFinder).width;
+        expect(widthAfter, widthBefore);
+        expect(widthAfter, 440.0);
+        expect(find.text('Trauma Recovery Specialist Long Title'), findsOneWidget);
+      },
+      () => MockClient(mockHandler),
     );
   });
 }

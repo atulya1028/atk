@@ -191,13 +191,6 @@ class SessionRouter {
       final email = await ApiClient.savedEmail();
       return SessionStartupDestination(route: patientRoute, email: email);
     }
-    final doctorRoute = await DoctorService.resolveAuthenticatedRoute();
-    if (doctorRoute != null) {
-      return SessionStartupDestination(route: doctorRoute);
-    }
-    if (await AdminService.isLoggedIn()) {
-      return const SessionStartupDestination(route: '/admin-dashboard');
-    }
     return const SessionStartupDestination(route: '/');
   }
 }

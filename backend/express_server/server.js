@@ -1815,6 +1815,8 @@ app.get(
       allSurveys,
       allDoctorPostcodes,
       statsCatalog,
+      addictionUsersCount,
+      mentalHealthUsersCount,
     ] = await Promise.all([
       prisma.patient.count(),
       prisma.doctor.count(),
@@ -1900,6 +1902,30 @@ app.get(
         select: { servicePincode: true },
       }),
       loadSurveyQuestionCatalog(),
+      prisma.user.count({
+        where: {
+          role: "user",
+          patient: { isNot: null },
+          surveys: {
+            some: {
+              completedAt: { not: null },
+              type: { in: ["INITIAL", "DETAILED"] },
+            },
+          },
+        },
+      }),
+      prisma.user.count({
+        where: {
+          role: "user",
+          patient: { isNot: null },
+          surveys: {
+            some: {
+              completedAt: { not: null },
+              type: { in: mentalSurveyTypes },
+            },
+          },
+        },
+      }),
     ]);
     const uniquePostcodes = new Set();
     for (const d of allDoctorPostcodes) {
@@ -1989,6 +2015,8 @@ app.get(
         coverageAreasCount: uniquePostcodes.size,
         addictionSurveysCount: initialSubmissions + detailedSubmissions,
         mentalSurveysCount,
+        addictionUsersCount,
+        mentalHealthUsersCount,
         maleCount: genderMap["Male"] || 0,
         femaleCount: genderMap["Female"] || 0,
         otherGenderCount: (genderMap["Non-Binary"] || 0) + (genderMap["Other"] || 0),

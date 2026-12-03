@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,19 +195,27 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
               });
             }
 
+            final dialogWidth = math.min(
+              440.0,
+              math.max(240.0, MediaQuery.sizeOf(context).width - 80),
+            );
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               title: const Text(
                 'Update Doctor Profile',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-              content: Form(
-                key: formKey,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+              content: SizedBox(
+                key: const ValueKey('doctor_edit_profile_dialog_body'),
+                width: dialogWidth,
+                child: Form(
+                  key: formKey,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       TextFormField(
                         controller: nameCtrl,
                         autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -368,10 +377,11 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
                             );
                           }),
                         ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
+            ),
+          ),
               actions: [
                 TextButton(
                   onPressed: isSaving ? null : () => Navigator.of(ctx).pop(false),

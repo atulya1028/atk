@@ -100,7 +100,10 @@ class DoctorSpecializationPicker extends StatelessWidget {
               (item) => item.toLowerCase() == spec.toLowerCase(),
             );
             return FilterChip(
-              label: Text(spec),
+              label: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: Text(spec, softWrap: true),
+              ),
               selected: isSelected,
               elevation: 0,
               pressElevation: 0,

@@ -101,7 +101,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   int _currentTab = 0;
   bool _isDrawerCollapsed = false;
 
-  String _currentCategory = ''; // '': All Paths, 'ADDICTION', 'MENTAL'
+  final String _currentCategory = ''; // Overview shows all paths together.
   String _analyticsCategory = 'ALL';
   String _surveyEditorCategory = 'ADDICTION';
 
@@ -664,8 +664,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
                         // Totals
                         _responsiveKpiGrid(
-                          wideCols: 4,
-                          wideBreakpoint: 420,
+                          cardWidth: 130,
                           mainAxisExtent: 68,
                           children: [
                             _buildMiniCounter('Total Users', '${metrics['totalUsers'] ?? _patients.length}'),
@@ -1566,38 +1565,51 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   Widget _responsiveKpiGrid({
     required List<Widget> children,
-    int wideCols = 4,
-    double wideBreakpoint = 900,
+    double cardWidth = 250,
     double mainAxisExtent = 118,
   }) {
     final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = constraints.maxWidth >= wideBreakpoint
-            ? wideCols
-            : (constraints.maxWidth >= 480 ? 2 : 1);
-        if (cols == 1) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                children[i],
-              ],
-            ],
-          );
-        }
-        return GridView.builder(
-          itemCount: children.length,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: cols,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            mainAxisExtent: mainAxisExtent * textScale,
-          ),
-          itemBuilder: (_, index) => children[index],
+        final resolvedWidth = math.min(cardWidth, constraints.maxWidth);
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final child in children)
+              SizedBox(
+                width: resolvedWidth,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: mainAxisExtent * textScale,
+                  ),
+                  child: child,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _fixedCardWrap({
+    required List<Widget> children,
+    double cardWidth = 337,
+    double gap = 12,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final resolvedWidth = math.min(cardWidth, constraints.maxWidth);
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children)
+              SizedBox(
+                width: resolvedWidth,
+                child: child,
+              ),
+          ],
         );
       },
     );
@@ -1737,29 +1749,37 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     final riskCutoff = _riskThreshold;
     final criticalCount = (_stats['criticalCasesCount'] as num?)?.toInt() ??
         visibleSubs.where((s) => ((s['score'] as num?)?.toInt() ?? 0) >= riskCutoff).length;
+    final addictionSubs = visibleSubs
+        .where((s) => s['type'] == 'INITIAL' || s['type'] == 'DETAILED')
+        .toList();
+    final mentalSubs = visibleSubs
+        .where((s) => (s['type'] ?? '').toString().contains('MENTAL'))
+        .toList();
+    final addictionUsers = (_stats['addictionUsersCount'] as num?)?.toInt() ??
+        addictionSubs
+            .map((s) => (s['userId'] ?? s['patientEmail'] ?? s['email'] ?? '').toString())
+            .where((k) => k.isNotEmpty)
+            .toSet()
+            .length;
+    final mentalHealthUsers = (_stats['mentalHealthUsersCount'] as num?)?.toInt() ??
+        mentalSubs
+            .map((s) => (s['userId'] ?? s['patientEmail'] ?? s['email'] ?? '').toString())
+            .where((k) => k.isNotEmpty)
+            .toSet()
+            .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Category Pills (ALL PATHS, ADDICTION, MENTAL HEALTH)
         _responsiveSectionHeader(
           title: 'DASHBOARD',
           subtitle: 'SYSTEM ANALYTICS OVERVIEW',
-          trailing: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _buildCategoryPill('ALL PATHS', ''),
-              _buildCategoryPill('ADDICTION', 'ADDICTION'),
-              _buildCategoryPill('MENTAL HEALTH', 'MENTAL'),
-            ],
-          ),
+          trailing: const SizedBox.shrink(),
         ),
         const SizedBox(height: 16),
 
-        // Registered Users, Assessments, Patients, Doctors & Admins Summary Cards
+        // Fixed-width Summary Cards across all devices
         _responsiveKpiGrid(
-          wideCols: 4,
           children: [
             _buildKpiCard(
               'REGISTERED USERS',
@@ -1774,7 +1794,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'VIEW DETAILS',
               Icons.assignment_turned_in_outlined,
               _emerald600,
-              onTap: () => _updateState(() => _currentTab = 1),
+              onTap: () => _selectTab(1),
             ),
             _buildKpiCard(
               'REGISTERED PATIENTS',
@@ -1782,7 +1802,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'ALL PATIENTS • $_malePatientCount M / $_femalePatientCount F',
               Icons.person_search_outlined,
               const Color(0xFF9333EA),
-              onTap: () => _updateState(() => _currentTab = 3),
+              onTap: () => _selectTab(3),
             ),
             _buildKpiCard(
               'REGISTERED DOCTORS',
@@ -1790,7 +1810,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'ALL DOCTORS REGISTERED',
               Icons.medical_services_outlined,
               _indigo600,
-              onTap: () => _updateState(() => _currentTab = 2),
+              onTap: () => _selectTab(2),
             ),
             _buildKpiCard(
               'REGISTERED ADMINS',
@@ -1800,10 +1820,38 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               const Color(0xFF0F766E),
               onTap: () => _showRegisteredAdminsDialog(registeredAdmins),
             ),
-            _buildKpiCard('TOTAL SUBMISSIONS', '${visibleSubs.length}', _currentCategory.isEmpty ? 'COMPLETED ASSESSMENTS' : '$_currentCategory PATH', Icons.folder_shared_outlined, _amber600),
-            _buildKpiCard('ACTIVE USERS', '$active7d', 'LAST 7D ($active30d IN 30D)', Icons.show_chart_rounded, _emerald600),
             _buildKpiCard(
-              'SCORE THRESHOLD',
+              'TOTAL SUBMISSIONS',
+              '${visibleSubs.length}',
+              'COMPLETED ASSESSMENTS',
+              Icons.folder_shared_outlined,
+              _amber600,
+            ),
+            _buildKpiCard(
+              'ACTIVE USERS',
+              '$active7d',
+              'LAST 7D ($active30d IN 30D)',
+              Icons.show_chart_rounded,
+              _emerald600,
+            ),
+            _buildKpiCard(
+              'ADDICTION USERS',
+              '$addictionUsers',
+              '${addictionSubs.length} ADDICTION SUBMISSIONS',
+              Icons.healing_outlined,
+              const Color(0xFFEA580C),
+              onTap: () => _selectTab(1),
+            ),
+            _buildKpiCard(
+              'MENTAL HEALTH USERS',
+              '$mentalHealthUsers',
+              '${mentalSubs.length} MENTAL HEALTH SUBMISSIONS',
+              Icons.psychology_outlined,
+              const Color(0xFF0284C7),
+              onTap: () => _selectTab(1),
+            ),
+            _buildKpiCard(
+              'SCORE',
               '$_riskThreshold / $_criticalThreshold',
               'UNLOCK / CRITICAL • SET NUMBER',
               Icons.tune_rounded,
@@ -1818,8 +1866,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         ),
         const SizedBox(height: 16),
 
-        // 3 Action Cards
-        _responsivePanels(
+        // 3 Action Cards (fixed width across devices)
+        _fixedCardWrap(
           children: [
             Builder(
               builder: (_) {
@@ -1836,7 +1884,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   icon: Icons.warning_amber_rounded,
                   color: _rose600,
                   bgColor: _rose50,
-                  onTap: () => _updateState(() => _currentTab = 1),
+                  onTap: () => _selectTab(1),
                 );
               },
             ),
@@ -1846,7 +1894,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               icon: Icons.health_and_safety_outlined,
               color: _indigo600,
               bgColor: _indigo50,
-              onTap: () => _updateState(() => _currentTab = 2),
+              onTap: () => _selectTab(2),
             ),
             _buildActionNavCard(
               title: 'FUNNEL & HOTSPOTS',
@@ -1854,14 +1902,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               icon: Icons.insights_rounded,
               color: _emerald600,
               bgColor: _emerald50,
-              onTap: () => _updateState(() => _currentTab = 4),
+              onTap: () => _selectTab(4),
             ),
           ],
         ),
         const SizedBox(height: 20),
 
-        // Demographic Distributions (Age, Gender, Marital)
-        _responsivePanels(
+        // Demographic Distributions (fixed width across devices)
+        _fixedCardWrap(
           children: [
             _buildDistributionCard('AGE GROUP DISTRIBUTION', ((_segmentation['ageGroup'] ?? _segmentation['age']) as List<dynamic>?) ?? []),
             _buildDistributionCard('GENDER IDENTITY', (_segmentation['gender'] as List<dynamic>?) ?? _getGenderDistributionFromPatients()),
@@ -1986,25 +2034,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
   }
 
-  Widget _buildCategoryPill(String title, String cat) {
-    final active = _currentCategory == cat;
-    return NoSplashInkWell(
-      onTap: () {
-        _updateState(() => _currentCategory = cat);
-        _loadAllData();
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? _adminPrimary : Colors.grey.shade200,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: active ? Colors.white : Colors.grey.shade700)),
-      ),
-    );
-  }
-
   Widget _buildKpiCard(
     String title,
     String val,
@@ -2034,7 +2063,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               Icon(icon, size: 16, color: color),
             ],
           ),
-          Text(val, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: _adminPrimary)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              val,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: _adminPrimary,
+              ),
+            ),
+          ),
           Text(
             sub,
             maxLines: 1,
