@@ -1824,6 +1824,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('ALL PATHS'), findsNothing);
+        expect(find.text('ADDICTION'), findsNothing);
+        expect(find.text('MENTAL HEALTH'), findsNothing);
         expect(find.text('ADDICTION USERS'), findsOneWidget);
         expect(find.text('MENTAL USERS'), findsOneWidget);
         expect(find.text('SCORE THRESHOLD'), findsNothing);
@@ -1837,18 +1839,49 @@ void main() {
         expect(row2Card6Y, greaterThan(row1Card1Y));
         expect(row2Card10Y, row2Card6Y);
 
-        final desktopCardWidth = tester.getSize(
+        final desktopAddictionWidth = tester.getSize(
           find.ancestor(of: find.text('ADDICTION USERS'), matching: find.byType(SizedBox)).first,
         ).width;
-        expect(desktopCardWidth, 188.0);
+        final desktopScoreWidth = tester.getSize(
+          find.ancestor(of: find.text('SCORE'), matching: find.byType(SizedBox)).first,
+        ).width;
+        expect(desktopAddictionWidth, desktopScoreWidth);
+        expect(desktopAddictionWidth, greaterThanOrEqualTo(200.0));
 
-        // Mobile screen: cards keep fixed 188px width and wrap downward to fit fewer per row.
-        tester.view.physicalSize = const Size(400, 800);
+        // Tablet screen: 3 uniform cards per row.
+        tester.view.physicalSize = const Size(768, 1024);
         await tester.pumpAndSettle();
-        final mobileCardWidth = tester.getSize(
+        expect(
+          tester.getTopLeft(find.text('REGISTERED PATIENTS')).dy,
+          tester.getTopLeft(find.text('REGISTERED USERS')).dy,
+        );
+        expect(
+          tester.getTopLeft(find.text('REGISTERED DOCTORS')).dy,
+          greaterThan(tester.getTopLeft(find.text('REGISTERED USERS')).dy),
+        );
+
+        // Standard mobile phone (390px): 2 uniform cards per row.
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpAndSettle();
+        final mobileAddictionWidth = tester.getSize(
           find.ancestor(of: find.text('ADDICTION USERS'), matching: find.byType(SizedBox)).first,
         ).width;
-        expect(mobileCardWidth, 188.0);
+        final mobileScoreWidth = tester.getSize(
+          find.ancestor(of: find.text('SCORE'), matching: find.byType(SizedBox)).first,
+        ).width;
+        expect(mobileAddictionWidth, mobileScoreWidth);
+        expect(
+          tester.getTopLeft(find.text('STAGE 2 COMPLETED')).dy,
+          tester.getTopLeft(find.text('REGISTERED USERS')).dy,
+        );
+        expect(
+          tester.getTopLeft(find.text('REGISTERED PATIENTS')).dy,
+          greaterThan(tester.getTopLeft(find.text('REGISTERED USERS')).dy),
+        );
+
+        // Small phone (320px): 1 full-width card per row.
+        tester.view.physicalSize = const Size(320, 568);
+        await tester.pumpAndSettle();
         expect(
           tester.getTopLeft(find.text('STAGE 2 COMPLETED')).dy,
           greaterThan(tester.getTopLeft(find.text('REGISTERED USERS')).dy),

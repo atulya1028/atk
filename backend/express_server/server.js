@@ -411,6 +411,27 @@ const webDistPath =
     fs.existsSync(path.join(candidate, "index.html")),
   ) || "";
 if (webDistPath) {
+  // Replace legacy Flutter service worker with a self-unregistering killer
+  // script so browsers that previously cached an older build purge Cache
+  // Storage and immediately load the latest deployed bundle.
+  app.get("/flutter_service_worker.js", (_req, res) => {
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.send(
+      [
+        "self.addEventListener('install', function () { self.skipWaiting(); });",
+        "self.addEventListener('activate', function (event) {",
+        "  event.waitUntil(",
+        "    caches.keys()",
+        "      .then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); })",
+        "      .then(function () { return self.registration.unregister(); })",
+        "      .then(function () { return self.clients.matchAll({ type: 'window' }); })",
+        "      .then(function (clients) { return Promise.all(clients.map(function (c) { return c.navigate(c.url); })); })",
+        "  );",
+        "});",
+      ].join("\n"),
+    );
+  });
   app.use(
     express.static(webDistPath, {
       setHeaders(res, filePath) {

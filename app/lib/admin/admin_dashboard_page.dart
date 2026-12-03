@@ -1540,7 +1540,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   Widget _responsiveKpiGrid({
     required List<Widget> children,
-    double cardWidth = 188,
+    double? cardWidth,
     int maxColumns = 5,
     double spacing = 12,
     double mainAxisExtent = 118,
@@ -1548,11 +1548,40 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
     return LayoutBuilder(
       builder: (context, constraints) {
-        final resolvedWidth = math.min(cardWidth, constraints.maxWidth);
-        final maxGridWidth =
-            resolvedWidth * maxColumns + spacing * math.max(0, maxColumns - 1);
-        return ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxGridWidth),
+        final maxWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 1152.0;
+        final effectiveWidth = maxWidth / textScale;
+        final int targetCols;
+        if (cardWidth != null) {
+          targetCols = math.max(
+            1,
+            math.min(
+              maxColumns,
+              ((effectiveWidth + spacing) / (cardWidth + spacing)).floor(),
+            ),
+          );
+        } else if (effectiveWidth >= 960) {
+          targetCols = math.min(maxColumns, 5);
+        } else if (effectiveWidth >= 760) {
+          targetCols = math.min(maxColumns, 4);
+        } else if (effectiveWidth >= 560) {
+          targetCols = math.min(maxColumns, 3);
+        } else if (effectiveWidth >= 340) {
+          targetCols = math.min(maxColumns, 2);
+        } else {
+          targetCols = 1;
+        }
+        final columns = math.max(
+          1,
+          math.min(targetCols, children.isEmpty ? 1 : children.length),
+        );
+        final resolvedWidth = math.max(
+          0.0,
+          ((maxWidth - spacing * (columns - 1)) / columns).floorToDouble(),
+        );
+        return SizedBox(
+          width: maxWidth,
           child: Wrap(
             spacing: spacing,
             runSpacing: spacing,
@@ -1576,17 +1605,34 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   Widget _fixedCardWrap({
     required List<Widget> children,
-    double cardWidth = 321,
     int maxColumns = 3,
     double gap = 12,
   }) {
+    final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
     return LayoutBuilder(
       builder: (context, constraints) {
-        final resolvedWidth = math.min(cardWidth, constraints.maxWidth);
-        final maxGridWidth =
-            resolvedWidth * maxColumns + gap * math.max(0, maxColumns - 1);
-        return ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxGridWidth),
+        final maxWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 1152.0;
+        final effectiveWidth = maxWidth / textScale;
+        final int targetCols;
+        if (effectiveWidth >= 820) {
+          targetCols = math.min(maxColumns, 3);
+        } else if (effectiveWidth >= 520) {
+          targetCols = math.min(maxColumns, 2);
+        } else {
+          targetCols = 1;
+        }
+        final columns = math.max(
+          1,
+          math.min(targetCols, children.isEmpty ? 1 : children.length),
+        );
+        final resolvedWidth = math.max(
+          0.0,
+          ((maxWidth - gap * (columns - 1)) / columns).floorToDouble(),
+        );
+        return SizedBox(
+          width: maxWidth,
           child: Wrap(
             spacing: gap,
             runSpacing: gap,
