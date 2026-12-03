@@ -201,84 +201,75 @@ test("resolveQuestionAnswers maps raw question IDs and indices to readable quest
   });
 });
 
-test("AES-256-GCM crypto_vault encrypts and decrypts fields and JSON envelopes with legacy fallback", async () => {
+test("Auth-only encryption protects User.passwordHash and salted OtpChallenge.codeHash while revealing non-auth DB records", async () => {
   process.env.DATA_ENCRYPTION_KEY =
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
   const {
-    decryptJson,
     decryptModelResult,
     decryptString,
-    encryptJson,
     encryptOperationArgs,
     encryptString,
     isEncryptedJsonEnvelope,
     isEncryptedString,
   } = await import("../services/crypto_vault.js");
+  const {
+    hashOtpCode,
+    hashPassword,
+    verifyOtpCodeHash,
+    verifyPassword,
+  } = await import("../middleware/auth.js");
 
-  const c1 = encryptString("Batty J");
-  const c2 = encryptString("Batty J");
-  assert.ok(isEncryptedString(c1));
-  assert.notEqual(c1, c2);
-  assert.equal(encryptString(c1), c1);
-  assert.equal(decryptString(c1), "Batty J");
-  assert.equal(decryptString("legacy plaintext"), "legacy plaintext");
+  // Salted scrypt password hash + AES-256-GCM DB envelope
+  const pwHash = await hashPassword("StrongPass123!");
+  const userWrite = encryptOperationArgs("User", "create", {
+    data: { email: "patient@example.com", role: "user", passwordHash: pwHash },
+  });
+  assert.equal(userWrite.data.email, "patient@example.com");
+  assert.ok(isEncryptedString(userWrite.data.passwordHash));
+  assert.notEqual(userWrite.data.passwordHash, pwHash);
 
-  const payload = { 1: 28, _triage: { triageStatus: "IN_REVIEW", clinicalNotes: "Follow up" } };
-  const encJson = encryptJson(payload);
-  assert.ok(isEncryptedJsonEnvelope(encJson));
-  assert.deepEqual(decryptJson(encJson), payload);
-  assert.deepEqual(decryptJson({ legacy: true }), { legacy: true });
+  const decryptedUser = decryptModelResult("User", userWrite.data);
+  assert.equal(decryptedUser.passwordHash, pwHash);
+  assert.equal(await verifyPassword("StrongPass123!", decryptedUser.passwordHash), true);
 
-  // Verify GCM tag rejects tampered ciphertext
+  // Per-OTP salted HMAC + AES-256-GCM DB envelope
+  const otp1 = hashOtpCode("patient@example.com", "user", "482910");
+  const otp2 = hashOtpCode("patient@example.com", "user", "482910");
+  assert.ok(otp1.startsWith("hmac-sha256$"));
+  assert.notEqual(otp1, otp2);
+  const otpWrite = encryptOperationArgs("OtpChallenge", "create", {
+    data: { email: "patient@example.com", role: "user", codeHash: otp1, expiresAt: new Date() },
+  });
+  assert.ok(isEncryptedString(otpWrite.data.codeHash));
+  const decryptedOtp = decryptModelResult("OtpChallenge", otpWrite.data);
+  assert.equal(verifyOtpCodeHash("patient@example.com", "user", "482910", decryptedOtp.codeHash), true);
+  assert.equal(verifyOtpCodeHash("patient@example.com", "user", "000000", decryptedOtp.codeHash), false);
+
+  // Tampered ciphertext is rejected
+  const c1 = encryptString("secret-token");
   const parts = c1.split(":");
   const tampered = `enc:v1:${parts[2]}:${parts[3]}:${parts[4].slice(0, -2)}AA`;
   assert.throws(() => decryptString(tampered));
 
-  // Verify model-level write encryption & nested relation read decryption
-  const upsertArgs = encryptOperationArgs("Patient", "upsert", {
+  // Non-auth records (Patient, SurveySubmission) stay readable plaintext in DB
+  const patWrite = encryptOperationArgs("Patient", "upsert", {
     where: { userId: "u1" },
     create: {
       userId: "u1",
-      email: "user@example.com",
+      email: "patient@example.com",
       fullName: "Asha Rao",
       postcode: "302017",
       phoneNumber: "9876543210",
     },
-    update: {
-      fullName: { set: "Asha Rao Updated" },
-    },
+    update: { fullName: "Asha Rao" },
   });
-  assert.equal(upsertArgs.create.email, "user@example.com");
-  assert.ok(isEncryptedString(upsertArgs.create.fullName));
-  assert.ok(isEncryptedString(upsertArgs.create.postcode));
-  assert.ok(isEncryptedString(upsertArgs.update.fullName.set));
+  assert.equal(patWrite.create.fullName, "Asha Rao");
+  assert.equal(patWrite.create.postcode, "302017");
+  assert.equal(isEncryptedString(patWrite.create.fullName), false);
 
-  const subArgs = encryptOperationArgs("SurveySubmission", "create", {
-    data: {
-      userId: "u1",
-      type: "INITIAL",
-      answers: { 36: 1 },
-      score: 12,
-    },
+  const subWrite = encryptOperationArgs("SurveySubmission", "create", {
+    data: { userId: "u1", type: "INITIAL", answers: { 36: 1 }, score: 12 },
   });
-  assert.ok(isEncryptedJsonEnvelope(subArgs.data.answers));
-
-  const decryptedUser = decryptModelResult("User", {
-    id: "u1",
-    email: "user@example.com",
-    patient: {
-      fullName: upsertArgs.create.fullName,
-      postcode: upsertArgs.create.postcode,
-    },
-    surveys: [
-      {
-        id: "s1",
-        score: 12,
-        answers: subArgs.data.answers,
-      },
-    ],
-  });
-  assert.equal(decryptedUser.patient.fullName, "Asha Rao");
-  assert.equal(decryptedUser.patient.postcode, "302017");
-  assert.deepEqual(decryptedUser.surveys[0].answers, { 36: 1 });
+  assert.deepEqual(subWrite.data.answers, { 36: 1 });
+  assert.equal(isEncryptedJsonEnvelope(subWrite.data.answers), false);
 });

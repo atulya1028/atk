@@ -19,9 +19,11 @@ import {
   asyncRoute,
   authenticate,
   authenticateAdmin,
+  hashOtpCode,
   hashPassword,
   hashToken,
   requireRole,
+  verifyOtpCodeHash,
   verifyPassword,
 } from "./middleware/auth.js";
 import {
@@ -356,10 +358,7 @@ app.post(
 
     const isRegistered = Boolean(existingUser);
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-    const codeHash = crypto
-      .createHmac("sha256", process.env.JWT_SECRET)
-      .update(`${email}:${role}:${code}`)
-      .digest("hex");
+    const codeHash = hashOtpCode(email, role, code);
     const outcome = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
       const now = Date.now();
@@ -393,15 +392,16 @@ app.post(
         where: { email, role, consumedAt: null },
         data: { consumedAt: new Date(), expiresAt: new Date(0) },
       });
-      await tx.otpChallenge.create({
+      const createdChallenge = await tx.otpChallenge.create({
         data: {
           email,
           role,
           codeHash,
           expiresAt: new Date(now + 10 * 60 * 1000),
         },
+        select: { id: true },
       });
-      return { sent: true };
+      return { sent: true, challengeId: createdChallenge.id };
     }, TX_OPTS);
     if (outcome.limited) {
       if (outcome.limited === "hour") {
@@ -438,10 +438,12 @@ app.post(
           response: smtpResponse || undefined,
         }),
       );
-      await prisma.otpChallenge.updateMany({
-        where: { email, role, codeHash, consumedAt: null },
-        data: { consumedAt: new Date(), expiresAt: new Date(0) },
-      });
+      if (outcome.challengeId) {
+        await prisma.otpChallenge.updateMany({
+          where: { id: outcome.challengeId, consumedAt: null },
+          data: { consumedAt: new Date(), expiresAt: new Date(0) },
+        });
+      }
       return res
         .status(502)
         .json({
@@ -477,11 +479,6 @@ async function verifyOtpChallenge(
     where: { email, role, consumedAt: null, expiresAt: { gt: now } },
     orderBy: { createdAt: "desc" },
   });
-  const expected = crypto
-    .createHmac("sha256", process.env.JWT_SECRET)
-    .update(`${email}:${role}:${otp}`)
-    .digest("hex");
-  const suppliedBuf = Buffer.from(expected, "hex");
   if (!challenge && allowGrace) {
     const graceChallenge = await tx.otpChallenge.findFirst({
       where: {
@@ -493,24 +490,14 @@ async function verifyOtpChallenge(
       },
       orderBy: { consumedAt: "desc" },
     });
-    if (graceChallenge) {
-      const graceBuf = Buffer.from(graceChallenge.codeHash, "hex");
-      if (
-        graceBuf.length === suppliedBuf.length &&
-        crypto.timingSafeEqual(graceBuf, suppliedBuf)
-      ) {
-        challenge = graceChallenge;
-      }
+    if (graceChallenge && verifyOtpCodeHash(email, role, otp, graceChallenge.codeHash)) {
+      challenge = graceChallenge;
     }
   }
   if (!challenge) return { error: "invalid_code" };
   if (challenge.attempts >= 5) return { error: "max_attempts" };
 
-  const actualBuf = Buffer.from(challenge.codeHash, "hex");
-  if (
-    actualBuf.length !== suppliedBuf.length ||
-    !crypto.timingSafeEqual(actualBuf, suppliedBuf)
-  ) {
+  if (!verifyOtpCodeHash(email, role, otp, challenge.codeHash)) {
     const newAttempts = challenge.attempts + 1;
     await tx.otpChallenge.update({
       where: { id: challenge.id },

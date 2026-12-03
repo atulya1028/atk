@@ -10,6 +10,48 @@ const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
 export const hashToken = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
+/** Hashes an OTP code with a per-challenge random 16-byte salt and HMAC-SHA256. */
+export function hashOtpCode(email, role, code) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const mac = crypto
+    .createHmac("sha256", process.env.JWT_SECRET)
+    .update(`${salt}:${email}:${role}:${code}`)
+    .digest("hex");
+  return `hmac-sha256$${salt}$${mac}`;
+}
+
+/** Verifies an OTP code against a salted HMAC-SHA256 hash or legacy unsalted HMAC. */
+export function verifyOtpCodeHash(email, role, code, storedHash) {
+  if (typeof code !== "string" || typeof storedHash !== "string" || !storedHash) {
+    return false;
+  }
+  if (storedHash.startsWith("hmac-sha256$")) {
+    const parts = storedHash.split("$");
+    if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
+    const [, salt, macHex] = parts;
+    const expectedHex = crypto
+      .createHmac("sha256", process.env.JWT_SECRET)
+      .update(`${salt}:${email}:${role}:${code}`)
+      .digest("hex");
+    const actualBuf = Buffer.from(macHex, "hex");
+    const expectedBuf = Buffer.from(expectedHex, "hex");
+    return (
+      actualBuf.length === expectedBuf.length &&
+      crypto.timingSafeEqual(actualBuf, expectedBuf)
+    );
+  }
+  const expectedHex = crypto
+    .createHmac("sha256", process.env.JWT_SECRET)
+    .update(`${email}:${role}:${code}`)
+    .digest("hex");
+  const actualBuf = Buffer.from(storedHash, "hex");
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  return (
+    actualBuf.length === expectedBuf.length &&
+    crypto.timingSafeEqual(actualBuf, expectedBuf)
+  );
+}
+
 /** Hashes a plaintext password with a per-user random salt via scrypt. */
 export async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");

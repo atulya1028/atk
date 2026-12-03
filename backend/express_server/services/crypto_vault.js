@@ -16,7 +16,24 @@ const RELATION_MODEL_MAP = {
   wellbeingCheckIns: "WellbeingCheckIn",
 };
 
+/**
+ * Only authentication credential fields are encrypted/decrypted in the database:
+ * - User.passwordHash (salted scrypt hash wrapped in AES-256-GCM)
+ * - OtpChallenge.codeHash (salted HMAC OTP hash wrapped in AES-256-GCM)
+ * All profile, clinical, and survey rows remain readable plaintext in PostgreSQL.
+ */
 export const MODEL_CRYPTO_CONFIG = {
+  User: {
+    strings: ["passwordHash"],
+    jsons: [],
+  },
+  OtpChallenge: {
+    strings: ["codeHash"],
+    jsons: [],
+  },
+};
+
+const LEGACY_REVEAL_CONFIG = {
   Profile: {
     strings: [
       "fullName",
@@ -27,7 +44,6 @@ export const MODEL_CRYPTO_CONFIG = {
       "occupation",
       "maritalStatus",
     ],
-    jsons: [],
   },
   Patient: {
     strings: [
@@ -39,23 +55,12 @@ export const MODEL_CRYPTO_CONFIG = {
       "occupation",
       "maritalStatus",
     ],
-    jsons: [],
   },
   Doctor: {
     strings: ["fullName", "specialization", "phoneNumber", "servicePincode"],
-    jsons: [],
   },
   Admin: {
     strings: ["fullName", "phoneNumber"],
-    jsons: [],
-  },
-  SurveySubmission: {
-    strings: [],
-    jsons: ["answers"],
-  },
-  WellbeingCheckIn: {
-    strings: [],
-    jsons: ["responses"],
   },
 };
 
@@ -357,88 +362,106 @@ export function attachPrismaCryptoExtension(client) {
 }
 
 /**
- * Idempotently encrypts any legacy plaintext rows across protected tables
- * using a raw (unextended) Prisma client. Safe to run multiple times.
+ * Migrates PostgreSQL rows to auth-only encryption:
+ * 1) Encrypts User.passwordHash and OtpChallenge.codeHash if still unencrypted.
+ * 2) Decrypts any previously encrypted non-auth fields (Profile, Patient, Doctor,
+ *    Admin, SurveySubmission, WellbeingCheckIn) so all clinical/directory values
+ *    are clearly revealed in pgAdmin 4 / Prisma Studio.
  */
-export async function backfillLegacyPlaintextData(rawClient) {
+export async function syncAuthOnlyDatabaseEncryption(rawClient) {
   const counts = {
-    Profile: 0,
-    Patient: 0,
-    Doctor: 0,
-    Admin: 0,
-    SurveySubmission: 0,
-    WellbeingCheckIn: 0,
+    authEncrypted: { User: 0, OtpChallenge: 0 },
+    revealed: {
+      Profile: 0,
+      Patient: 0,
+      Doctor: 0,
+      Admin: 0,
+      SurveySubmission: 0,
+      WellbeingCheckIn: 0,
+    },
   };
+
+  for (const row of await rawClient.user.findMany()) {
+    if (typeof row.passwordHash === "string" && !isEncryptedString(row.passwordHash)) {
+      await rawClient.user.update({
+        where: { id: row.id },
+        data: { passwordHash: encryptString(row.passwordHash) },
+      });
+      counts.authEncrypted.User++;
+    }
+  }
+
+  for (const row of await rawClient.otpChallenge.findMany()) {
+    if (typeof row.codeHash === "string" && !isEncryptedString(row.codeHash)) {
+      await rawClient.otpChallenge.update({
+        where: { id: row.id },
+        data: { codeHash: encryptString(row.codeHash) },
+      });
+      counts.authEncrypted.OtpChallenge++;
+    }
+  }
 
   for (const row of await rawClient.profile.findMany()) {
     const patch = {};
-    for (const f of MODEL_CRYPTO_CONFIG.Profile.strings) {
-      if (typeof row[f] === "string" && !isEncryptedString(row[f])) {
-        patch[f] = encryptString(row[f]);
-      }
+    for (const f of LEGACY_REVEAL_CONFIG.Profile.strings) {
+      if (isEncryptedString(row[f])) patch[f] = decryptString(row[f]);
     }
     if (Object.keys(patch).length > 0) {
       await rawClient.profile.update({ where: { userId: row.userId }, data: patch });
-      counts.Profile++;
+      counts.revealed.Profile++;
     }
   }
 
   for (const row of await rawClient.patient.findMany()) {
     const patch = {};
-    for (const f of MODEL_CRYPTO_CONFIG.Patient.strings) {
-      if (typeof row[f] === "string" && !isEncryptedString(row[f])) {
-        patch[f] = encryptString(row[f]);
-      }
+    for (const f of LEGACY_REVEAL_CONFIG.Patient.strings) {
+      if (isEncryptedString(row[f])) patch[f] = decryptString(row[f]);
     }
     if (Object.keys(patch).length > 0) {
       await rawClient.patient.update({ where: { id: row.id }, data: patch });
-      counts.Patient++;
+      counts.revealed.Patient++;
     }
   }
 
   for (const row of await rawClient.doctor.findMany()) {
     const patch = {};
-    for (const f of MODEL_CRYPTO_CONFIG.Doctor.strings) {
-      if (typeof row[f] === "string" && !isEncryptedString(row[f])) {
-        patch[f] = encryptString(row[f]);
-      }
+    for (const f of LEGACY_REVEAL_CONFIG.Doctor.strings) {
+      if (isEncryptedString(row[f])) patch[f] = decryptString(row[f]);
     }
     if (Object.keys(patch).length > 0) {
       await rawClient.doctor.update({ where: { id: row.id }, data: patch });
-      counts.Doctor++;
+      counts.revealed.Doctor++;
     }
   }
 
   for (const row of await rawClient.admin.findMany()) {
     const patch = {};
-    for (const f of MODEL_CRYPTO_CONFIG.Admin.strings) {
-      if (typeof row[f] === "string" && !isEncryptedString(row[f])) {
-        patch[f] = encryptString(row[f]);
-      }
+    for (const f of LEGACY_REVEAL_CONFIG.Admin.strings) {
+      if (isEncryptedString(row[f])) patch[f] = decryptString(row[f]);
     }
     if (Object.keys(patch).length > 0) {
       await rawClient.admin.update({ where: { id: row.id }, data: patch });
-      counts.Admin++;
+      counts.revealed.Admin++;
     }
   }
 
   for (const row of await rawClient.surveySubmission.findMany()) {
-    if (row.answers !== null && row.answers !== undefined && !isEncryptedJsonEnvelope(row.answers)) {
+    if (isEncryptedJsonEnvelope(row.answers)) {
       await rawClient.surveySubmission.update({
         where: { id: row.id },
-        data: { answers: encryptJson(row.answers) },
+        data: { answers: decryptJson(row.answers) },
       });
-      counts.SurveySubmission++;
+      counts.revealed.SurveySubmission++;
     }
   }
 
   for (const row of await rawClient.wellbeingCheckIn.findMany()) {
-    if (row.responses !== null && row.responses !== undefined && !isEncryptedJsonEnvelope(row.responses)) {
+    if (isEncryptedJsonEnvelope(row.responses)) {
       await rawClient.wellbeingCheckIn.update({
         where: { userId_topic: { userId: row.userId, topic: row.topic } },
-        data: { responses: encryptJson(row.responses) },
+        data: { responses: decryptJson(row.responses) },
       });
-      counts.WellbeingCheckIn++;
+      counts.revealed.WellbeingCheckIn++;
     }
   }
 
