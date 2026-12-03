@@ -24,6 +24,7 @@ class AddictionDashboardState {
     this.detailedUnlocked = false,
     this.detailedScore,
     this.unlockScore = 30,
+    this.progress = const SurveyProgressSummary(),
     this.openingSurvey = false,
     this.error,
     this.signedOut = false,
@@ -47,24 +48,12 @@ class AddictionDashboardState {
   final bool detailedUnlocked;
   final int? detailedScore;
   final int unlockScore;
+  final SurveyProgressSummary progress;
   final bool openingSurvey;
   final String? error;
   final bool signedOut;
 
-  SurveyProgressSummary get progressSummary => SurveyProgressSummary(
-    initialDone: initialDone,
-    initialInProgress: initialInProgress,
-    initialScore: initialScore,
-    mentalDone: mentalDone,
-    mentalInProgress: mentalInProgress,
-    mentalUnlocked: mentalUnlocked,
-    mentalScore: mentalScore,
-    detailedDone: detailedDone,
-    detailedInProgress: detailedInProgress,
-    detailedUnlocked: detailedUnlocked,
-    detailedScore: detailedScore,
-    unlockScore: unlockScore,
-  );
+  SurveyProgressSummary get progressSummary => progress;
 
   AddictionDashboardState copyWith({
     int? tab,
@@ -85,6 +74,7 @@ class AddictionDashboardState {
     bool? detailedUnlocked,
     int? detailedScore,
     int? unlockScore,
+    SurveyProgressSummary? progress,
     bool? openingSurvey,
     String? error,
     bool clearError = false,
@@ -109,6 +99,7 @@ class AddictionDashboardState {
     detailedUnlocked: detailedUnlocked ?? this.detailedUnlocked,
     detailedScore: detailedScore ?? this.detailedScore,
     unlockScore: unlockScore ?? this.unlockScore,
+    progress: progress ?? this.progress,
     openingSurvey: openingSurvey ?? this.openingSurvey,
     error: clearError ? null : error ?? this.error,
     signedOut: signedOut ?? this.signedOut,
@@ -187,6 +178,7 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
           detailedScore: summary.detailedScore,
           detailedUnlocked: summary.detailedUnlocked,
           unlockScore: summary.unlockScore,
+          progress: summary,
           completedSurveys: stats?['completedSurveys'] as int? ?? 0,
           totalAnswers: stats?['totalAnswers'] as int? ?? 0,
           surveyDays: stats?['surveyDays'] as int? ?? 0,

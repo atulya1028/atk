@@ -1341,4 +1341,156 @@ void main() {
       }),
     );
   });
+
+  testWidgets('patient View Progress displays completed count, recent history, past 10 history, In progress/Pending/Completed statuses, and right-side View Q&A modal', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 960);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider(
+              create: (_) => HomeCubit()..loadSurveyStats(),
+              child: const HomePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('View Progress'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('2 Completed'), findsOneWidget);
+        expect(find.text('Recent History'), findsOneWidget);
+        expect(find.text('Past 10 History'), findsOneWidget);
+        expect(find.text('(3 recorded)'), findsOneWidget);
+        expect(find.text('Completed'), findsWidgets);
+        expect(find.text('In progress'), findsWidgets);
+        expect(find.text('Pending'), findsWidgets);
+        expect(find.text('36 pts'), findsWidgets);
+        expect(find.text('12 pts'), findsWidgets);
+        expect(find.text('0 pts'), findsWidgets);
+
+        final viewButtons = find.widgetWithText(OutlinedButton, 'View');
+        expect(viewButtons, findsNWidgets(4)); // 1 Recent History + 3 Past 10 History
+        await tester.ensureVisible(viewButtons.first);
+        await tester.pumpAndSettle();
+        await tester.tap(viewButtons.first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Questions & Answers'), findsOneWidget);
+        expect(find.text('Q1. Have you felt overwhelmed recently?'), findsOneWidget);
+        expect(find.text('Nearly every day'), findsOneWidget);
+
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/v1/surveys/status') {
+          return http.Response(
+            jsonEncode({
+              'unlockScore': 30,
+              'mentalUnlocked': true,
+              'stats': {'completedSurveys': 2, 'totalAnswers': 18, 'surveyDays': 2},
+              'recentHistory': {
+                'id': 'sub-recent',
+                'type': 'MENTAL_STANDALONE',
+                'title': 'Mental Health Assessment',
+                'status': 'Completed',
+                'score': 36,
+                'answeredCount': 2,
+                'completedAt': '2026-12-03T06:00:00Z',
+                'questionAnswers': [
+                  {
+                    'questionId': 'm1',
+                    'section': 'Emotional',
+                    'question': 'Have you felt overwhelmed recently?',
+                    'answer': 'Nearly every day',
+                  },
+                ],
+              },
+              'history': [
+                {
+                  'id': 'sub-recent',
+                  'type': 'MENTAL_STANDALONE',
+                  'title': 'Mental Health Assessment',
+                  'status': 'Completed',
+                  'score': 36,
+                  'answeredCount': 2,
+                  'completedAt': '2026-12-03T06:00:00Z',
+                  'questionAnswers': [
+                    {
+                      'questionId': 'm1',
+                      'section': 'Emotional',
+                      'question': 'Have you felt overwhelmed recently?',
+                      'answer': 'Nearly every day',
+                    },
+                  ],
+                },
+                {
+                  'id': 'sub-draft',
+                  'type': 'DETAILED',
+                  'title': 'Detailed Assessment',
+                  'status': 'In progress',
+                  'score': 12,
+                  'answeredCount': 1,
+                  'updatedAt': '2026-12-03T05:30:00Z',
+                  'questionAnswers': [
+                    {
+                      'questionId': 'd1',
+                      'section': 'Follow-up',
+                      'question': 'Daily cravings frequency?',
+                      'answer': 'Moderate',
+                    },
+                  ],
+                },
+                {
+                  'id': 'sub-pend',
+                  'type': 'INITIAL',
+                  'title': 'Initial Assessment',
+                  'status': 'Pending',
+                  'score': 0,
+                  'answeredCount': 0,
+                  'updatedAt': '2026-12-03T05:00:00Z',
+                  'questionAnswers': [],
+                },
+              ],
+              'initial': {
+                'status': 'COMPLETED',
+                'hasCompleted': true,
+                'score': 34,
+              },
+              'mental': {
+                'unlocked': true,
+                'status': 'COMPLETED',
+                'hasCompleted': true,
+                'score': 36,
+              },
+              'detailed': {
+                'unlocked': true,
+                'latest': {
+                  'status': 'IN_PROGRESS',
+                  'hasCompleted': false,
+                  'score': 12,
+                },
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path == '/user/profile') {
+          return http.Response(
+            '{"email":"patient@test.invalid","profile":{"fullName":"Atulya"}}',
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
 }

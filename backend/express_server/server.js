@@ -27,6 +27,8 @@ import {
   verifyPassword,
 } from "./middleware/auth.js";
 import {
+  buildPatientHistoryItem,
+  derivePatientSubmissionStatus,
   hasPassedInitialThreshold,
   hasSubstanceUseAnswer,
   isAnswerValid,
@@ -953,12 +955,13 @@ app.get(
   "/v1/surveys/status",
   requireRole("user"),
   asyncRoute(async (req, res) => {
-    const [rows, settings] = await Promise.all([
+    const [rows, settings, catalog] = await Promise.all([
       prisma.surveySubmission.findMany({
         where: { userId: req.user.sub },
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       }),
       getSurveySettings(),
+      loadSurveyQuestionCatalog(),
     ]);
     const latest = (type) => rows.find((row) => row.type === type);
     const initial = latest("INITIAL");
@@ -973,7 +976,7 @@ app.get(
     const completedDetailed = rows.find(
       (row) => row.type === "DETAILED" && row.completedAt,
     );
-    const initialQuestions = initial ? await questionsForType("INITIAL") : [];
+    const initialQuestions = catalog.INITIAL || [];
     const initialAnswers = initial
       ? restoreInitialAnswers(initial.answers)
       : null;
@@ -994,6 +997,14 @@ app.get(
         totalAnswers += Object.keys(row.answers).filter((k) => k !== "_triage").length;
       }
     }
+    const history = rows.slice(0, 10).map((row) => {
+      const normalizedRow =
+        row.type === "INITIAL"
+          ? { ...row, answers: restoreInitialAnswers(row.answers) }
+          : row;
+      const qList = catalog[row.type] || [];
+      return buildPatientHistoryItem(normalizedRow, qList);
+    });
     const unlockScore = settings.threshold;
     const thresholdUnlocked = hasPassedInitialThreshold(
       completedInitial,
@@ -1003,10 +1014,16 @@ app.get(
       unlockScore,
       mentalUnlocked: thresholdUnlocked,
       stats: { completedSurveys, totalAnswers, surveyDays: surveyDays.size },
+      recentHistory: history[0] || null,
+      history,
       initial: initial
         ? {
             id: initial.id,
-            status: initial.completedAt ? "COMPLETED" : "IN_PROGRESS",
+            status: initial.completedAt
+              ? "COMPLETED"
+              : derivePatientSubmissionStatus(initial) === "Pending"
+                ? "PENDING"
+                : "IN_PROGRESS",
             hasCompleted: Boolean(completedInitial),
             hasSubstanceUse: hasSubstanceUseAnswer(
               initialQuestions,
@@ -1020,7 +1037,11 @@ app.get(
         ? {
             id: mental.id,
             unlocked: thresholdUnlocked,
-            status: mental.completedAt ? "COMPLETED" : "IN_PROGRESS",
+            status: mental.completedAt
+              ? "COMPLETED"
+              : derivePatientSubmissionStatus(mental) === "Pending"
+                ? "PENDING"
+                : "IN_PROGRESS",
             hasCompleted: Boolean(completedMental),
             score: mental.score ?? completedMental?.score ?? null,
             answers: mental.answers,
@@ -1029,14 +1050,20 @@ app.get(
       standaloneMentalStatus: mental
         ? mental.completedAt
           ? "COMPLETED"
-          : "IN_PROGRESS"
+          : derivePatientSubmissionStatus(mental) === "Pending"
+            ? "PENDING"
+            : "IN_PROGRESS"
         : null,
       detailed: {
         unlocked: thresholdUnlocked,
         latest: detailed
           ? {
               id: detailed.id,
-              status: detailed.completedAt ? "COMPLETED" : "IN_PROGRESS",
+              status: detailed.completedAt
+                ? "COMPLETED"
+                : derivePatientSubmissionStatus(detailed) === "Pending"
+                  ? "PENDING"
+                  : "IN_PROGRESS",
               hasCompleted: Boolean(completedDetailed),
               score: detailed.score ?? completedDetailed?.score ?? null,
               answers: detailed.answers,

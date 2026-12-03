@@ -273,3 +273,61 @@ test("Auth-only encryption protects User.passwordHash and salted OtpChallenge.co
   assert.deepEqual(subWrite.data.answers, { 36: 1 });
   assert.equal(isEncryptedJsonEnvelope(subWrite.data.answers), false);
 });
+
+test("derivePatientSubmissionStatus and buildPatientHistoryItem format Completed, In progress, Pending and Q&A", async () => {
+  const {
+    buildPatientHistoryItem,
+    derivePatientSubmissionStatus,
+  } = await import("../services/scoring.js");
+
+  const now = new Date("2026-12-03T10:00:00Z");
+  const questions = [
+    {
+      id: "q1",
+      kind: "choice",
+      text: "Experiencing stress?",
+      section: "Wellbeing",
+      options: [{ label: "Never", score: 0 }, { label: "Often", score: 12 }],
+    },
+  ];
+
+  assert.equal(derivePatientSubmissionStatus({ completedAt: null, answers: {} }), "Pending");
+  assert.equal(derivePatientSubmissionStatus({ completedAt: null, answers: { _triage: {} } }), "Pending");
+  assert.equal(derivePatientSubmissionStatus({ completedAt: null, answers: { q1: 1 } }), "In progress");
+  assert.equal(derivePatientSubmissionStatus({ completedAt: now, answers: { q1: 1 } }), "Completed");
+
+  const completedItem = buildPatientHistoryItem(
+    {
+      id: "sub-1",
+      type: "INITIAL",
+      score: 36,
+      answers: { q1: 1 },
+      createdAt: now,
+      updatedAt: now,
+      completedAt: now,
+    },
+    questions,
+  );
+  assert.equal(completedItem.status, "Completed");
+  assert.equal(completedItem.score, 36);
+  assert.equal(completedItem.title, "Initial Assessment");
+  assert.equal(completedItem.answeredCount, 1);
+  assert.equal(completedItem.questionAnswers[0].question, "Experiencing stress?");
+  assert.equal(completedItem.questionAnswers[0].answer, "Often");
+
+  const draftItem = buildPatientHistoryItem(
+    {
+      id: "sub-2",
+      type: "MENTAL_STANDALONE",
+      score: null,
+      answers: { q1: 1 },
+      createdAt: now,
+      updatedAt: now,
+      completedAt: null,
+    },
+    questions,
+  );
+  assert.equal(draftItem.status, "In progress");
+  assert.equal(draftItem.score, 12);
+  assert.equal(draftItem.title, "Mental Health Assessment");
+});

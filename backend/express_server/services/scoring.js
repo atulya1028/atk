@@ -438,3 +438,69 @@ export const resolveQuestionAnswers = (answersObj, questions = []) => {
   }
   return result;
 };
+
+/**
+ * Derives human-friendly Patient View Progress status strictly from submission state:
+ * - "Completed" when completedAt is present
+ * - "In progress" when uncompleted but has >= 1 non-triage answer
+ * - "Pending" when uncompleted with 0 saved answers
+ */
+export const derivePatientSubmissionStatus = (submission) => {
+  if (!submission) return "Pending";
+  if (submission.completedAt != null) return "Completed";
+  const ans =
+    submission.answers &&
+    typeof submission.answers === "object" &&
+    !Array.isArray(submission.answers)
+      ? submission.answers
+      : {};
+  const answeredKeys = Object.keys(ans).filter((k) => k !== "_triage");
+  return answeredKeys.length > 0 ? "In progress" : "Pending";
+};
+
+const SUBMISSION_TITLES = {
+  INITIAL: "Initial Assessment",
+  MENTAL: "Mental Health Assessment",
+  MENTAL_STANDALONE: "Mental Health Assessment",
+  DETAILED: "Detailed Assessment",
+};
+
+/**
+ * Builds a single Patient View Progress history entry with status, score,
+ * and resolved question/answer pairs.
+ */
+export const buildPatientHistoryItem = (submission, questions = []) => {
+  const rawAnswers =
+    submission.answers &&
+    typeof submission.answers === "object" &&
+    !Array.isArray(submission.answers)
+      ? submission.answers
+      : {};
+  const cleanAnswers =
+    submission.type === "INITIAL"
+      ? Object.fromEntries(
+          Object.entries(rawAnswers).filter(([k]) => k !== "_triage"),
+        )
+      : Object.fromEntries(
+          Object.entries(rawAnswers).filter(([k]) => k !== "_triage"),
+        );
+  const questionAnswers = resolveQuestionAnswers(cleanAnswers, questions);
+  const status = derivePatientSubmissionStatus(submission);
+  const score =
+    submission.score != null
+      ? submission.score
+      : surveyScore(submission.type, cleanAnswers, questions);
+
+  return {
+    id: submission.id,
+    type: submission.type,
+    title: SUBMISSION_TITLES[submission.type] || submission.type,
+    status,
+    score,
+    answeredCount: questionAnswers.length,
+    createdAt: submission.createdAt,
+    updatedAt: submission.updatedAt,
+    completedAt: submission.completedAt,
+    questionAnswers,
+  };
+};

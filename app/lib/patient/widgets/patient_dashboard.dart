@@ -891,7 +891,8 @@ class DashboardStatTile extends StatelessWidget {
   }
 }
 
-/// Shared View Progress section displaying status and score for every assessment.
+/// Shared View Progress section displaying completed count, scores,
+/// recent history, and the past 10 assessment history with Q&A details.
 class AssessmentProgressSection extends StatelessWidget {
   const AssessmentProgressSection({
     super.key,
@@ -902,57 +903,295 @@ class AssessmentProgressSection extends StatelessWidget {
   final SurveyProgressSummary summary;
   final Color headingColor;
 
+  static Color _statusColor(String status) => switch (status) {
+    'Completed' => const Color(0xFF197278),
+    'In progress' => const Color(0xFFD97706),
+    'Pending' => const Color(0xFF64748B),
+    _ when status.startsWith('Locked') => const Color(0xFF64748B),
+    _ => const Color(0xFF0284C7),
+  };
+
+  static String _formatTimestamp(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return 'Not recorded';
+    final dt = DateTime.tryParse(raw.trim())?.toLocal();
+    if (dt == null) return raw;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hh:$mm';
+  }
+
+  static void _openHistoryDetailsDialog(
+    BuildContext context,
+    PatientHistoryItem item,
+  ) {
+    final statusColor = _statusColor(item.status);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640, maxHeight: 720),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.assignment_outlined,
+                        color: statusColor,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _formatTimestamp(item.completedAt ?? item.updatedAt ?? item.createdAt),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _StatusPill(status: item.status),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF2FF),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Score: ${item.score} pts',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF4F46E5),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${item.questionAnswers.length} Questions Answered',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 24),
+                const Text(
+                  'Questions & Answers',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Flexible(
+                  child: item.questionAnswers.isEmpty
+                      ? Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: const Text(
+                            'No answers recorded yet for this assessment.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: item.questionAnswers.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (_, index) {
+                            final qa = item.questionAnswers[index];
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (qa.section.isNotEmpty) ...[
+                                    Text(
+                                      qa.section.toUpperCase(),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF4F46E5),
+                                        letterSpacing: 0.4,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  Text(
+                                    'Q${index + 1}. ${qa.question}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    qa.answer.isNotEmpty ? qa.answer : '—',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF197278),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final initialStatus = summary.initialInProgress
-        ? 'In Progress'
-        : (summary.initialDone ? 'Completed' : 'Not Started');
-    final initialColor = summary.initialDone
-        ? const Color(0xFF197278)
-        : (summary.initialInProgress
-              ? const Color(0xFFD97706)
-              : Colors.grey);
+        ? 'In progress'
+        : (summary.initialDone ? 'Completed' : 'Pending');
+    final initialColor = _statusColor(initialStatus);
 
     final mentalStatus = summary.mentalInProgress
-        ? 'In Progress'
+        ? 'In progress'
         : summary.mentalDone
         ? 'Completed'
         : summary.mentalUnlocked
-        ? 'Unlocked'
+        ? 'Pending'
         : 'Locked (Score ${summary.unlockScore}+ in Initial)';
-    final mentalColor = summary.mentalDone
-        ? const Color(0xFF197278)
-        : (summary.mentalInProgress
-              ? const Color(0xFFD97706)
-              : (summary.mentalUnlocked
-                    ? const Color(0xFF0284C7)
-                    : Colors.grey));
+    final mentalColor = _statusColor(mentalStatus);
 
     final detailedStatus = summary.detailedInProgress
-        ? 'In Progress'
+        ? 'In progress'
         : summary.detailedDone
         ? 'Completed'
         : summary.detailedUnlocked
-        ? 'Unlocked'
+        ? 'Pending'
         : 'Locked (Score ${summary.unlockScore}+ in Initial)';
-    final detailedColor = summary.detailedDone
-        ? const Color(0xFF2E7D32)
-        : (summary.detailedInProgress
-              ? const Color(0xFFD97706)
-              : (summary.detailedUnlocked
-                    ? const Color(0xFF0284C7)
-                    : Colors.grey));
+    final detailedColor = _statusColor(detailedStatus);
+
+    final recent =
+        summary.recentHistory ??
+        (summary.history.isNotEmpty ? summary.history.first : null);
+    final pastTen = summary.history.take(10).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Assessment Scores',
-          style: TextStyle(
-            color: headingColor,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Text(
+              'Assessment Scores',
+              style: TextStyle(
+                color: headingColor,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFF197278).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${summary.completedSurveysCount} Completed',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF197278),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         Container(
@@ -1003,7 +1242,253 @@ class AssessmentProgressSection extends StatelessWidget {
             ],
           ),
         ),
+        if (recent != null) ...[
+          const SizedBox(height: 24),
+          Text(
+            'Recent History',
+            style: TextStyle(
+              color: headingColor,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _HistoryRowCard(
+            item: recent,
+            subtitle:
+                '${_formatTimestamp(recent.completedAt ?? recent.updatedAt ?? recent.createdAt)} • ${recent.answeredCount} answers',
+            onView: () => _openHistoryDetailsDialog(context, recent),
+            highlighted: true,
+          ),
+        ],
+        const SizedBox(height: 24),
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Past 10 History',
+              style: TextStyle(
+                color: headingColor,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              '(${pastTen.length} recorded)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (pastTen.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: const Text(
+              'No survey history yet. Start an assessment to view your status, score, and Q&A details.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: pastTen.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (ctx, index) {
+              final item = pastTen[index];
+              return _HistoryRowCard(
+                item: item,
+                indexLabel: '#${index + 1}',
+                subtitle:
+                    '${_formatTimestamp(item.completedAt ?? item.updatedAt ?? item.createdAt)} • ${item.answeredCount} answers',
+                onView: () => _openHistoryDetailsDialog(context, item),
+              );
+            },
+          ),
       ],
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AssessmentProgressSection._statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryRowCard extends StatelessWidget {
+  const _HistoryRowCard({
+    required this.item,
+    required this.subtitle,
+    required this.onView,
+    this.indexLabel,
+    this.highlighted = false,
+  });
+
+  final PatientHistoryItem item;
+  final String subtitle;
+  final VoidCallback onView;
+  final String? indexLabel;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = AssessmentProgressSection._statusColor(item.status);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: highlighted
+              ? const Color(0xFF197278).withValues(alpha: 0.35)
+              : Colors.grey.shade200,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              item.status == 'Completed'
+                  ? Icons.check_circle_rounded
+                  : (item.status == 'In progress'
+                        ? Icons.timelapse_rounded
+                        : Icons.hourglass_empty_rounded),
+              color: statusColor,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (indexLabel != null)
+                      Text(
+                        indexLabel!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF4F46E5),
+                        ),
+                      ),
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    _StatusPill(status: item.status),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${item.score} pts',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: onView,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: const Icon(
+                  Icons.visibility_outlined,
+                  size: 15,
+                  color: Color(0xFF197278),
+                ),
+                label: const Text(
+                  'View',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF197278),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
