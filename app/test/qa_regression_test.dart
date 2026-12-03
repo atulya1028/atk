@@ -1101,27 +1101,14 @@ void main() {
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
 
-        // Dashboard choice buttons (ALL PATHS / ADDICTION / MENTAL HEALTH) are removed
+        // Dashboard choice buttons (ALL PATHS / ADDICTION / MENTAL HEALTH) and Score Threshold card are removed
         expect(find.text('ALL PATHS'), findsNothing);
+        expect(find.text('ADDICTION'), findsNothing);
+        expect(find.text('MENTAL HEALTH'), findsNothing);
         expect(find.text('ADDICTION USERS'), findsOneWidget);
         expect(find.text('MENTAL HEALTH USERS'), findsOneWidget);
         expect(find.text('SCORE THRESHOLD'), findsNothing);
-
-        // Dashboard SCORE card opens dual-field Score Thresholds modal and saves cleanly
-        await tester.tap(find.text('SCORE'));
-        await tester.pumpAndSettle();
-        expect(find.text('Score Thresholds'), findsOneWidget);
-        final dialogFields = find.descendant(
-          of: find.byType(Dialog),
-          matching: find.byType(TextField),
-        );
-        expect(dialogFields, findsNWidgets(2));
-        await tester.enterText(dialogFields.at(0), '35');
-        await tester.enterText(dialogFields.at(1), '55');
-        await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
-        await tester.pumpAndSettle();
-        expect(find.text('Threshold setting updated successfully.'), findsOneWidget);
-        expect(find.text('35 / 55'), findsOneWidget);
+        expect(find.text('SCORE'), findsNothing);
 
         // Tap 3rd card -> opens Participant Directory showing all registered patients (without Reset Survey)
         await tester.tap(find.text('REGISTERED PATIENTS'));
@@ -1155,16 +1142,25 @@ void main() {
         await tester.tap(find.text('Close').last);
         await tester.pumpAndSettle();
 
-        // Check Analytics Top Risk Area with counts & threshold number dialog
+        // Check Analytics Top Risk Area with counts, removed choice pills & threshold number dialog
         await tester.tap(find.text('Analytics & Trends'));
         await tester.pumpAndSettle();
+        expect(find.text('All Categories'), findsNothing);
+        expect(find.text('Addiction'), findsNothing);
+        expect(find.text('Mental Health'), findsNothing);
         expect(find.text('302017 (4)'), findsOneWidget);
         expect(find.text('4 CRITICAL • 6 TOTAL'), findsOneWidget);
-        await tester.tap(find.text('SCORE >= 55 • TAP TO SET THRESHOLD'));
+        await tester.tap(find.text('SCORE >= 50 • TAP TO SET THRESHOLD'));
         await tester.pumpAndSettle();
         expect(find.text('Critical Value Threshold'), findsOneWidget);
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+        await tester.enterText(
+          find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+          '55',
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Save Changes'));
         await tester.pumpAndSettle();
+        expect(find.text('Threshold setting updated successfully.'), findsOneWidget);
+        expect(find.text('SCORE >= 55 • TAP TO SET THRESHOLD'), findsOneWidget);
 
         // Admin logout shows LottieLinearProgressBar completion to 100% before routing to /admin
         await tester.tap(find.byTooltip('Profile menu'));
@@ -1829,7 +1825,8 @@ void main() {
         expect(find.text('ALL PATHS'), findsNothing);
         expect(find.text('ADDICTION USERS'), findsOneWidget);
         expect(find.text('MENTAL HEALTH USERS'), findsOneWidget);
-        expect(find.text('SCORE'), findsOneWidget);
+        expect(find.text('SCORE THRESHOLD'), findsNothing);
+        expect(find.text('SCORE'), findsNothing);
 
         final row1Card5Y = tester.getTopLeft(find.text('REGISTERED ADMINS')).dy;
         final row1Card1Y = tester.getTopLeft(find.text('REGISTERED USERS')).dy;

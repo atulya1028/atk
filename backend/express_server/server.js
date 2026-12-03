@@ -304,7 +304,7 @@ if (webDistPath) {
           filePath.endsWith("flutter_service_worker.js") ||
           filePath.endsWith("version.json")
         ) {
-          res.setHeader("Cache-Control", "no-cache");
+          res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
         } else {
           res.setHeader("Cache-Control", "public, max-age=86400");
         }
@@ -3160,6 +3160,7 @@ if (webDistPath && fs.existsSync(webDistPath)) {
     ) {
       return next();
     }
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     res.sendFile(path.join(webDistPath, "index.html"));
   });
 }

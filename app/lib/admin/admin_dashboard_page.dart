@@ -56,7 +56,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     with WidgetsBindingObserver {
   final _updates = StreamController<_AdminDashboardState>.broadcast();
   int _loadRequest = 0;
-  int _analyticsRequest = 0;
   int _surveyEditorRequest = 0;
   DateTime? _lastLoadedAt;
   final Set<String> _busyActionIds = <String>{};
@@ -102,7 +101,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   bool _isDrawerCollapsed = false;
 
   final String _currentCategory = ''; // Overview shows all paths together.
-  String _analyticsCategory = 'ALL';
+  final String _analyticsCategory = 'ALL';
   String _surveyEditorCategory = 'ADDICTION';
 
   bool _isLoading = true;
@@ -334,30 +333,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Refresh failed: ${e.toString().replaceFirst('Exception: ', '')}'),
-            backgroundColor: _rose600,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _loadAnalytics() async {
-    final request = ++_analyticsRequest;
-    try {
-      final data = await AdminService.getAnalytics(category: _analyticsCategory);
-      if (mounted && request == _analyticsRequest) {
-        _updateState(() => _analytics = data);
-      }
-    } on SessionExpiredException {
-      if (!mounted || request != _analyticsRequest) return;
-      await AdminService.signOut();
-      if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/admin');
-    } catch (e) {
-      if (mounted && request == _analyticsRequest) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to load analytics: ${e.toString().replaceFirst('Exception: ', '')}'),
             backgroundColor: _rose600,
           ),
         );
@@ -1862,18 +1837,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               Icons.psychology_outlined,
               const Color(0xFF0284C7),
               onTap: () => _selectTab(1),
-            ),
-            _buildKpiCard(
-              'SCORE',
-              '$_riskThreshold / $_criticalThreshold',
-              'UNLOCK / CRITICAL • SET NUMBER',
-              Icons.tune_rounded,
-              _indigo600,
-              onTap: () => _openEditThresholdDialog(
-                'threshold',
-                _riskThreshold,
-                editBoth: true,
-              ),
             ),
           ],
         ),
@@ -3909,27 +3872,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         _responsiveSectionHeader(
           title: 'CLINICAL ANALYTICS & TRENDS',
           subtitle: 'COHORT DROP-OFF FUNNEL, RISK SEVERITY BREAKDOWNS & GEOGRAPHIC HOTSPOTS',
-          trailing: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilledButton.icon(
-                onPressed: _exportAnalyticsCsv,
-                icon: const Icon(Icons.download_rounded, size: 16),
-                label: const Text('Export CSV'),
-                style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
-              ),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  _buildAnalyticsCategoryPill('All Categories', 'ALL'),
-                  _buildAnalyticsCategoryPill('Addiction', 'ADDICTION'),
-                  _buildAnalyticsCategoryPill('Mental Health', 'MENTAL'),
-                ],
-              ),
-            ],
+          trailing: FilledButton.icon(
+            onPressed: _exportAnalyticsCsv,
+            icon: const Icon(Icons.download_rounded, size: 16),
+            label: const Text('Export CSV'),
+            style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
           ),
         ),
         const SizedBox(height: 16),
@@ -4136,25 +4083,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildAnalyticsCategoryPill(String title, String cat) {
-    final active = _analyticsCategory == cat;
-    return NoSplashInkWell(
-      onTap: () {
-        _updateState(() => _analyticsCategory = cat);
-        _loadAnalytics();
-      },
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? _adminPrimary : Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: active ? Colors.white : Colors.grey.shade700)),
-      ),
     );
   }
 
