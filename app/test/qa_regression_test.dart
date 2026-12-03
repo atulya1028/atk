@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:atk/admin/admin_dashboard_page.dart';
+import 'package:atk/admin/admin_login_page.dart';
 import 'package:atk/admin/admin_service.dart';
 import 'package:atk/common/services/http_helpers.dart';
 import 'package:atk/common/services/session_router.dart';
@@ -1546,5 +1547,100 @@ void main() {
       expect(style?.overlayColor?.resolve(hovered), Colors.transparent);
       expect(style?.elevation?.resolve(hovered), 0);
     }
+  });
+
+  testWidgets('portal URL slugs open strictly their respective Patient, Doctor, or Admin portal', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AppStorage.deleteAll);
+
+    String makeToken(String role) {
+      final header = base64Url.encode(utf8.encode('{"alg":"HS256","typ":"JWT"}')).replaceAll('=', '');
+      final payload = base64Url.encode(utf8.encode('{"sub":"u-1","role":"$role"}')).replaceAll('=', '');
+      return '$header.$payload.sig';
+    }
+
+    FlutterSecureStorage.setMockInitialValues({});
+    await AppStorage.deleteAll();
+
+    // 1. Only Patient logged in: /admin and /doctor must open their own login pages, never Patient home.
+    await AppStorage.write(key: 'atk_access_token', value: makeToken('user'));
+    await AppStorage.write(key: 'atk_patient_profile_complete', value: 'true');
+    await AppStorage.write(key: 'atk_patient_email', value: 'patient@test.invalid');
+
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/login')).route, '/admin');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin-dashboard')).route, '/admin');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/dashboard')).route, '/doctor');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/home');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/home');
+
+    final adminFromPatient = await SessionRouter.resolveStartupDestination(requestedRoute: '/admin');
+    await tester.pumpWidget(
+      MyApp(
+        key: UniqueKey(),
+        initialRoute: adminFromPatient.route,
+        initialEmail: adminFromPatient.email,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminLoginPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+
+    // 2. Only Admin logged in: /patient, /login, /home, /intro, /doctor must never jump to Admin.
+    await ApiClient.logout();
+    await AppStorage.write(key: 'atk_admin_token', value: makeToken('admin'));
+
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/intro')).route, '/intro');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
+
+    final patientFromAdmin = await SessionRouter.resolveStartupDestination(requestedRoute: '/patient');
+    await tester.pumpWidget(
+      MyApp(
+        key: UniqueKey(),
+        initialRoute: patientFromAdmin.route,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(AdminDashboardPage), findsNothing);
+
+    // 3. All three sessions active simultaneously: each slug routes strictly to its own portal.
+    await AppStorage.write(key: 'atk_access_token', value: makeToken('user'));
+    await AppStorage.write(key: 'atk_patient_profile_complete', value: 'true');
+    await AppStorage.write(key: 'atk_patient_email', value: 'patient@test.invalid');
+    await AppStorage.write(key: 'atk_doctor_token', value: makeToken('doctor'));
+    await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
+
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/home');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/home');
+
+    // 4. Web URI path / fragment helper normalization.
+    expect(
+      SessionRouter.selectInitialBrowserRoute(
+        isWeb: true,
+        platformRoute: '/',
+        webUri: Uri.parse('https://novtekatk.51.20.4.247.nip.io/admin/'),
+      ),
+      '/admin',
+    );
+    expect(
+      SessionRouter.selectInitialBrowserRoute(
+        isWeb: true,
+        platformRoute: '/',
+        webUri: Uri.parse('https://novtekatk.51.20.4.247.nip.io/#/doctor'),
+      ),
+      '/doctor',
+    );
   });
 }

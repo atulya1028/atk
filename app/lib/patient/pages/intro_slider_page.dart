@@ -31,8 +31,11 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
   }
 
   Future<void> _restorePersistedSession() async {
-    final dest = await SessionRouter.resolveStartupDestination();
-    if (!mounted || dest.route == '/') return;
+    final routeName = ModalRoute.of(context)?.settings.name;
+    final dest = await SessionRouter.resolveStartupDestination(
+      requestedRoute: routeName,
+    );
+    if (!mounted || dest.route == '/' || dest.route == '/intro') return;
     Navigator.pushNamedAndRemoveUntil(
       context,
       dest.route,

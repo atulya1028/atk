@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:atk/patient/pages/profile_setup_page.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -33,7 +34,14 @@ import 'common/services/session_router.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
-  final startup = await SessionRouter.resolveStartupDestination();
+  final requestedRoute = SessionRouter.selectInitialBrowserRoute(
+    isWeb: kIsWeb,
+    platformRoute: WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+    webUri: kIsWeb ? Uri.base : null,
+  );
+  final startup = await SessionRouter.resolveStartupDestination(
+    requestedRoute: requestedRoute,
+  );
   runApp(
     MyApp(
       initialRoute: startup.route,
@@ -250,153 +258,78 @@ class MyApp extends StatelessWidget {
       ),
 
           initialRoute: initialRoute,
+          onGenerateInitialRoutes: (routeName) => <Route<dynamic>>[
+            _buildRoute(RouteSettings(name: routeName)),
+          ],
+          onGenerateRoute: _buildRoute,
+          onUnknownRoute: _buildRoute,
+    );
+  }
 
-          routes: {
-            '/': (context) => BlocProvider(
-              create: (_) => IntroCubit(),
-              child: const IntroSliderPage(),
-            ),
-            '/intro': (context) => BlocProvider(
-              create: (_) => IntroCubit(),
-              child: const IntroSliderPage(),
-            ),
-            '/login': (context) => BlocProvider(
-              create: (_) => LoginCubit(),
-              child: const LoginPage(),
-            ),
-            '/profile-setup': (context) => const ProfileSetupPage(),
-            '/path_selection': (context) => const PathSelectionPage(),
-            '/mental_health': (context) => const MentalHealthPage(),
-            '/emotional_wellbeing': (context) => BlocProvider(
-              create: (_) => WellbeingCubit(),
-              child: const EmotionalWellbeingPage(),
-            ),
-            '/anxiety_worry': (context) => BlocProvider(
-              create: (_) => WellbeingCubit(),
-              child: const AnxietyWorryPage(),
-            ),
-            '/stress_management': (context) => BlocProvider(
-              create: (_) => WellbeingCubit(),
-              child: const StressManagementPage(),
-            ),
-            '/sleep_relaxation': (context) => BlocProvider(
-              create: (_) => WellbeingCubit(),
-              child: const SleepRelaxationPage(),
-            ),
-            '/addiction': (context) => BlocProvider(
-              create: (_) => AddictionDashboardCubit()..loadSurveyStatus(),
-              child: const AddictionAssignmentPage(),
-            ),
-            '/anxiety_worry_next': (context) =>
-                _checkinSummary(context, 'Anxiety and Worry'),
-            '/emotional_wellbeing_next': (context) =>
-                _checkinSummary(context, 'Emotional Wellbeing'),
-            '/stress_management_next': (context) =>
-                _checkinSummary(context, 'Stress Management'),
-            '/sleep_relaxation_next': (context) =>
-                _checkinSummary(context, 'Sleep and Relaxation'),
+  Route<dynamic> _buildRoute(RouteSettings settings) {
+    final path = SessionRouter.normalizePath(settings.name);
+    final emailArg = settings.arguments is String
+        ? settings.arguments! as String
+        : initialEmail;
 
-            // Temporary placeholders
-            '/home': (context) => BlocProvider(
-              create: (_) => HomeCubit()..loadSurveyStats(),
-              child: HomePage(
-                email:
-                    ModalRoute.of(context)?.settings.arguments is String
-                        ? ModalRoute.of(context)!.settings.arguments as String
-                        : initialEmail,
-              ),
-            ),
-            '/doctor': (context) => const DoctorLoginPage(),
-            '/doctor-setup': (context) => const DoctorProfileSetupPage(),
-            '/doctor-dashboard': (context) => const DoctorDashboardPage(),
-            '/admin': (context) => const AdminLoginPage(),
-            '/admin-dashboard': (context) => const AdminDashboardPage(),
-          },
+    Widget pageBuilder(BuildContext context) => switch (path) {
+      '/' || '/intro' => BlocProvider(
+        create: (_) => IntroCubit(),
+        child: const IntroSliderPage(),
+      ),
+      '/login' || '/patient' || '/patient/login' => BlocProvider(
+        create: (_) => LoginCubit(),
+        child: const LoginPage(),
+      ),
+      '/profile-setup' => const ProfileSetupPage(),
+      '/path_selection' => const PathSelectionPage(),
+      '/mental_health' => const MentalHealthPage(),
+      '/emotional_wellbeing' => BlocProvider(
+        create: (_) => WellbeingCubit(),
+        child: const EmotionalWellbeingPage(),
+      ),
+      '/anxiety_worry' => BlocProvider(
+        create: (_) => WellbeingCubit(),
+        child: const AnxietyWorryPage(),
+      ),
+      '/stress_management' => BlocProvider(
+        create: (_) => WellbeingCubit(),
+        child: const StressManagementPage(),
+      ),
+      '/sleep_relaxation' => BlocProvider(
+        create: (_) => WellbeingCubit(),
+        child: const SleepRelaxationPage(),
+      ),
+      '/addiction' => BlocProvider(
+        create: (_) => AddictionDashboardCubit()..loadSurveyStatus(),
+        child: const AddictionAssignmentPage(),
+      ),
+      '/anxiety_worry_next' => _checkinSummary(context, 'Anxiety and Worry'),
+      '/emotional_wellbeing_next' =>
+        _checkinSummary(context, 'Emotional Wellbeing'),
+      '/stress_management_next' =>
+        _checkinSummary(context, 'Stress Management'),
+      '/sleep_relaxation_next' =>
+        _checkinSummary(context, 'Sleep and Relaxation'),
+      '/home' || '/patient/home' || '/patient/dashboard' => BlocProvider(
+        create: (_) => HomeCubit()..loadSurveyStats(),
+        child: HomePage(email: emailArg),
+      ),
+      '/doctor' || '/doctor/login' || '/doctor-login' || '/doctorlogin' =>
+        const DoctorLoginPage(),
+      '/doctor-setup' || '/doctor/setup' => const DoctorProfileSetupPage(),
+      '/doctor-dashboard' || '/doctor/dashboard' => const DoctorDashboardPage(),
+      '/admin' || '/admin/login' || '/admin-login' => const AdminLoginPage(),
+      '/admin-dashboard' || '/admin/dashboard' => const AdminDashboardPage(),
+      _ => BlocProvider(
+        create: (_) => IntroCubit(),
+        child: const IntroSliderPage(),
+      ),
+    };
 
-          onGenerateRoute: (settings) {
-            final rawName = settings.name?.trim() ?? '';
-            final uri = Uri.tryParse(rawName);
-            var path = uri?.path.toLowerCase() ?? '';
-            if (path.isEmpty && rawName.isNotEmpty) {
-              path = rawName.toLowerCase();
-            }
-            if (!path.startsWith('/')) {
-              path = '/$path';
-            }
-            if (path.length > 1 && path.endsWith('/')) {
-              path = path.substring(0, path.length - 1);
-            }
-
-            switch (path) {
-              case '/admin':
-              case '/admin/login':
-              case '/admin-login':
-                return MaterialPageRoute(
-                  settings: settings,
-                  builder: (_) => const AdminLoginPage(),
-                );
-              case '/admin-dashboard':
-              case '/admin/dashboard':
-                return MaterialPageRoute(
-                  settings: settings,
-                  builder: (_) => const AdminDashboardPage(),
-                );
-              case '/doctor':
-              case '/doctor/login':
-              case '/doctor-login':
-              case '/doctorlogin':
-                return MaterialPageRoute(
-                  settings: settings,
-                  builder: (_) => const DoctorLoginPage(),
-                );
-              case '/doctor-dashboard':
-              case '/doctor/dashboard':
-                return MaterialPageRoute(
-                  settings: settings,
-                  builder: (_) => const DoctorDashboardPage(),
-                );
-              case '/doctor-setup':
-              case '/doctor/setup':
-                return MaterialPageRoute(
-                  settings: settings,
-                  builder: (_) => const DoctorProfileSetupPage(),
-                );
-              case '/login':
-              case '/patient':
-              case '/patient/login':
-                return MaterialPageRoute(
-                  settings: settings,
-                  builder: (_) => BlocProvider(
-                    create: (_) => LoginCubit(),
-                    child: const LoginPage(),
-                  ),
-                );
-              case '/home':
-              case '/patient/home':
-              case '/patient/dashboard':
-                return MaterialPageRoute(
-                  settings: settings,
-                  builder: (context) => BlocProvider(
-                    create: (_) => HomeCubit()..loadSurveyStats(),
-                    child: HomePage(
-                      email: settings.arguments as String? ?? '',
-                    ),
-                  ),
-                );
-              default:
-                return null;
-            }
-          },
-
-          onUnknownRoute: (settings) {
-            return MaterialPageRoute(
-              settings: settings,
-              builder: (_) => BlocProvider(
-                create: (_) => IntroCubit(),
-                child: const IntroSliderPage(),
-              ),
-            );
-          },
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: pageBuilder,
     );
   }
 }

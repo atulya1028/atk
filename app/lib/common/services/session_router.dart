@@ -2,6 +2,9 @@ import '../../admin/admin_service.dart';
 import '../../doctor/doctor_service.dart';
 import '../../patient/services/api_client.dart';
 
+/// Portal domain associated with a URL slug.
+enum PortalScope { patient, doctor, admin }
+
 class SessionStartupDestination {
   const SessionStartupDestination({required this.route, this.email = ''});
 
@@ -9,26 +12,192 @@ class SessionStartupDestination {
   final String email;
 }
 
-/// Resolves the initial dashboard/setup route across patient, doctor, and admin
-/// sessions so logged-in users bypass the intro slider and login forms.
+/// Resolves startup and slug destinations with strict portal isolation so each
+/// portal slug (`/patient`, `/doctor`, `/admin`) evaluates only its own session.
 class SessionRouter {
   SessionRouter._();
 
-  static Future<SessionStartupDestination> resolveStartupDestination() async {
+  static const Set<String> _patientEntryPaths = <String>{
+    '/intro',
+    '/login',
+    '/patient',
+    '/patient/login',
+  };
+
+  static const Set<String> _patientPaths = <String>{
+    '/intro',
+    '/login',
+    '/patient',
+    '/patient/login',
+    '/home',
+    '/patient/home',
+    '/patient/dashboard',
+    '/profile-setup',
+    '/path_selection',
+    '/mental_health',
+    '/emotional_wellbeing',
+    '/anxiety_worry',
+    '/stress_management',
+    '/sleep_relaxation',
+    '/addiction',
+    '/anxiety_worry_next',
+    '/emotional_wellbeing_next',
+    '/stress_management_next',
+    '/sleep_relaxation_next',
+  };
+
+  static const Set<String> _patientHomeAliases = <String>{
+    '/home',
+    '/patient/home',
+    '/patient/dashboard',
+  };
+
+  /// Normalizes raw route strings and URLs into a lowercase path without a
+  /// trailing slash.
+  static String normalizePath(String? rawRoute) {
+    final raw = rawRoute?.trim() ?? '';
+    if (raw.isEmpty) return '/';
+    final parsed = Uri.tryParse(raw);
+    var path = (parsed?.path ?? '').trim().toLowerCase();
+    if (path.isEmpty) {
+      path = raw.toLowerCase();
+    }
+    if (!path.startsWith('/')) {
+      path = '/$path';
+    }
+    if (path.length > 1 && path.endsWith('/')) {
+      path = path.substring(0, path.length - 1);
+    }
+    if (path == '/index.html') return '/';
+    return path;
+  }
+
+  /// Identifies which portal owns [normalizedPath], or `null` for root/unknown.
+  static PortalScope? portalForPath(String normalizedPath) {
+    if (normalizedPath == '/admin' ||
+        normalizedPath.startsWith('/admin/') ||
+        normalizedPath.startsWith('/admin-')) {
+      return PortalScope.admin;
+    }
+    if (normalizedPath == '/doctor' ||
+        normalizedPath.startsWith('/doctor/') ||
+        normalizedPath.startsWith('/doctor-') ||
+        normalizedPath == '/doctorlogin') {
+      return PortalScope.doctor;
+    }
+    if (_patientPaths.contains(normalizedPath) ||
+        normalizedPath.startsWith('/patient/') ||
+        normalizedPath.startsWith('/patient-')) {
+      return PortalScope.patient;
+    }
+    return null;
+  }
+
+  /// Chooses the web startup route from the platform route and `Uri.base`.
+  static String selectInitialBrowserRoute({
+    required bool isWeb,
+    required String platformRoute,
+    Uri? webUri,
+  }) {
+    final normalizedPlatform = normalizePath(platformRoute);
+    if (!isWeb || webUri == null) return normalizedPlatform;
+    final webPath = normalizePath(webUri.path);
+    if (webPath != '/') return webPath;
+    if (webUri.fragment.startsWith('/')) {
+      return normalizePath(webUri.fragment);
+    }
+    return normalizedPlatform;
+  }
+
+  static Future<SessionStartupDestination> resolveStartupDestination({
+    String? requestedRoute,
+  }) async {
     try {
-      final patientRoute = await ApiClient.resolveAuthenticatedRoute();
-      if (patientRoute != null) {
-        final email = await ApiClient.savedEmail();
-        return SessionStartupDestination(route: patientRoute, email: email);
+      final path = normalizePath(requestedRoute);
+      final portal = portalForPath(path);
+      switch (portal) {
+        case PortalScope.admin:
+          return await _resolveAdminDestination();
+        case PortalScope.doctor:
+          return await _resolveDoctorDestination(path);
+        case PortalScope.patient:
+          return await _resolvePatientDestination(path);
+        case null:
+          if (path != '/') {
+            return const SessionStartupDestination(route: '/');
+          }
+          return await _resolveRootDestination();
       }
-      final doctorRoute = await DoctorService.resolveAuthenticatedRoute();
-      if (doctorRoute != null) {
-        return SessionStartupDestination(route: doctorRoute);
-      }
-      if (await AdminService.isLoggedIn()) {
-        return const SessionStartupDestination(route: '/admin-dashboard');
-      }
-    } catch (_) {}
+    } catch (_) {
+      final portal = portalForPath(normalizePath(requestedRoute));
+      return switch (portal) {
+        PortalScope.admin => const SessionStartupDestination(route: '/admin'),
+        PortalScope.doctor => const SessionStartupDestination(route: '/doctor'),
+        PortalScope.patient => const SessionStartupDestination(route: '/login'),
+        null => const SessionStartupDestination(route: '/'),
+      };
+    }
+  }
+
+  static Future<SessionStartupDestination> _resolveAdminDestination() async {
+    if (await AdminService.isLoggedIn()) {
+      return const SessionStartupDestination(route: '/admin-dashboard');
+    }
+    return const SessionStartupDestination(route: '/admin');
+  }
+
+  static Future<SessionStartupDestination> _resolveDoctorDestination(
+    String path,
+  ) async {
+    final doctorRoute = await DoctorService.resolveAuthenticatedRoute();
+    if (doctorRoute == null) {
+      return const SessionStartupDestination(route: '/doctor');
+    }
+    if ((path == '/doctor-setup' || path == '/doctor/setup') &&
+        doctorRoute == '/doctor-dashboard') {
+      return const SessionStartupDestination(route: '/doctor-setup');
+    }
+    return SessionStartupDestination(route: doctorRoute);
+  }
+
+  static Future<SessionStartupDestination> _resolvePatientDestination(
+    String path,
+  ) async {
+    final patientRoute = await ApiClient.resolveAuthenticatedRoute();
+    if (patientRoute == null) {
+      return SessionStartupDestination(
+        route: path == '/intro' ? '/intro' : '/login',
+      );
+    }
+    final email = await ApiClient.savedEmail();
+    if (_patientEntryPaths.contains(path)) {
+      return SessionStartupDestination(route: patientRoute, email: email);
+    }
+    if (patientRoute == '/profile-setup') {
+      return SessionStartupDestination(route: '/profile-setup', email: email);
+    }
+    if (patientRoute == '/path_selection' && path != '/profile-setup') {
+      return SessionStartupDestination(route: '/path_selection', email: email);
+    }
+    if (_patientHomeAliases.contains(path) || path.endsWith('_next')) {
+      return SessionStartupDestination(route: '/home', email: email);
+    }
+    return SessionStartupDestination(route: path, email: email);
+  }
+
+  static Future<SessionStartupDestination> _resolveRootDestination() async {
+    final patientRoute = await ApiClient.resolveAuthenticatedRoute();
+    if (patientRoute != null) {
+      final email = await ApiClient.savedEmail();
+      return SessionStartupDestination(route: patientRoute, email: email);
+    }
+    final doctorRoute = await DoctorService.resolveAuthenticatedRoute();
+    if (doctorRoute != null) {
+      return SessionStartupDestination(route: doctorRoute);
+    }
+    if (await AdminService.isLoggedIn()) {
+      return const SessionStartupDestination(route: '/admin-dashboard');
+    }
     return const SessionStartupDestination(route: '/');
   }
 }
