@@ -18,34 +18,69 @@ export const detailedSurveyQuestions = [
   ),
 }));
 
+const QUESTION_CACHE_TTL_MS = 60 * 1000;
+const _questionCache = new Map();
+const _questionInFlight = new Map();
+
+export const invalidateQuestionsCache = (type) => {
+  if (type) {
+    _questionCache.delete(type);
+    _questionInFlight.delete(type);
+  } else {
+    _questionCache.clear();
+    _questionInFlight.clear();
+  }
+};
+
 export const questionsForType = async (type) => {
   if (type === "DETAILED") return detailedSurveyQuestions;
-  const rows = await prisma.surveyQuestion.findMany({
-    where: { surveyType: type === "MENTAL_STANDALONE" ? "MENTAL" : type },
-    orderBy: [{ sourceOrder: "asc" }, { questionId: "asc" }],
-  });
-  const questionIds = new Set();
-  const prompts = new Set();
-  return rows
-    .map((row) => row.definition)
-    .filter((question) => {
-      if (
-        type === "INITIAL" &&
-        !isInitialQuestion(question.id, question.sectionSlug)
-      ) {
-        return false;
-      }
-      const id = String(question.id);
-      const prompt = question.text
-        .normalize("NFKC")
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, " ")
-        .trim();
-      if (questionIds.has(id) || prompts.has(prompt)) return false;
-      questionIds.add(id);
-      prompts.add(prompt);
-      return true;
+  const cacheKey = type === "MENTAL_STANDALONE" ? "MENTAL" : type;
+  const now = Date.now();
+  const cached = _questionCache.get(cacheKey);
+  if (cached && now < cached.expiresAt) {
+    return cached.data;
+  }
+  const existing = _questionInFlight.get(cacheKey);
+  if (existing) return existing;
+
+  const loader = (async () => {
+    const rows = await prisma.surveyQuestion.findMany({
+      where: { surveyType: cacheKey },
+      orderBy: [{ sourceOrder: "asc" }, { questionId: "asc" }],
     });
+    const questionIds = new Set();
+    const prompts = new Set();
+    const list = rows
+      .map((row) => row.definition)
+      .filter((question) => {
+        if (
+          type === "INITIAL" &&
+          !isInitialQuestion(question.id, question.sectionSlug)
+        ) {
+          return false;
+        }
+        const id = String(question.id);
+        const prompt = question.text
+          .normalize("NFKC")
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .trim();
+        if (questionIds.has(id) || prompts.has(prompt)) return false;
+        questionIds.add(id);
+        prompts.add(prompt);
+        return true;
+      });
+    _questionCache.set(cacheKey, {
+      data: list,
+      expiresAt: Date.now() + QUESTION_CACHE_TTL_MS,
+    });
+    return list;
+  })().finally(() => {
+    _questionInFlight.delete(cacheKey);
+  });
+
+  _questionInFlight.set(cacheKey, loader);
+  return loader;
 };
 
 export const publicSurveyQuestions = (questions) =>

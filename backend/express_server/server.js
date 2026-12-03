@@ -31,6 +31,7 @@ import {
   derivePatientSubmissionStatus,
   hasPassedInitialThreshold,
   hasSubstanceUseAnswer,
+  invalidateQuestionsCache,
   isAnswerValid,
   mentalSurveyTypes,
   parseAndValidateSpecializations,
@@ -127,26 +128,40 @@ let cachedSurveySettings = {
   followUpEmail: { ...DEFAULT_SURVEY_SETTINGS.followUpEmail },
 };
 
+const SETTINGS_CACHE_TTL_MS = 60 * 1000;
+let settingsCacheExpiresAt = 0;
+let settingsInFlight = null;
+
 async function getSurveySettings() {
-  try {
-    const row = await prisma.surveyQuestion.findUnique({
-      where: {
-        surveyType_questionId: { surveyType: "CONFIG", questionId: "SETTINGS" },
-      },
-    });
-    if (row?.definition && typeof row.definition === "object") {
-      const def = row.definition;
-      cachedSurveySettings = {
-        threshold: Number.isFinite(Number(def.threshold)) ? Number(def.threshold) : DEFAULT_SURVEY_SETTINGS.threshold,
-        criticalValue: Number.isFinite(Number(def.criticalValue)) ? Number(def.criticalValue) : DEFAULT_SURVEY_SETTINGS.criticalValue,
-        followUpEmail: {
-          subject: typeof def.followUpEmail?.subject === "string" ? def.followUpEmail.subject : DEFAULT_SURVEY_SETTINGS.followUpEmail.subject,
-          body: typeof def.followUpEmail?.body === "string" ? def.followUpEmail.body : DEFAULT_SURVEY_SETTINGS.followUpEmail.body,
+  if (Date.now() < settingsCacheExpiresAt) {
+    return cachedSurveySettings;
+  }
+  if (settingsInFlight) return settingsInFlight;
+  settingsInFlight = (async () => {
+    try {
+      const row = await prisma.surveyQuestion.findUnique({
+        where: {
+          surveyType_questionId: { surveyType: "CONFIG", questionId: "SETTINGS" },
         },
-      };
-    }
-  } catch (_) {}
-  return cachedSurveySettings;
+      });
+      if (row?.definition && typeof row.definition === "object") {
+        const def = row.definition;
+        cachedSurveySettings = {
+          threshold: Number.isFinite(Number(def.threshold)) ? Number(def.threshold) : DEFAULT_SURVEY_SETTINGS.threshold,
+          criticalValue: Number.isFinite(Number(def.criticalValue)) ? Number(def.criticalValue) : DEFAULT_SURVEY_SETTINGS.criticalValue,
+          followUpEmail: {
+            subject: typeof def.followUpEmail?.subject === "string" ? def.followUpEmail.subject : DEFAULT_SURVEY_SETTINGS.followUpEmail.subject,
+            body: typeof def.followUpEmail?.body === "string" ? def.followUpEmail.body : DEFAULT_SURVEY_SETTINGS.followUpEmail.body,
+          },
+        };
+      }
+      settingsCacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
+    } catch (_) {}
+    return cachedSurveySettings;
+  })().finally(() => {
+    settingsInFlight = null;
+  });
+  return settingsInFlight;
 }
 
 let schemaCompatPromise = null;
@@ -191,6 +206,7 @@ async function saveSurveySettings(nextSettings) {
     },
   });
   cachedSurveySettings = nextSettings;
+  settingsCacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
   return cachedSurveySettings;
 }
 
@@ -223,7 +239,22 @@ const webDistPath =
     fs.existsSync(path.join(candidate, "index.html")),
   ) || "";
 if (webDistPath) {
-  app.use(express.static(webDistPath));
+  app.use(
+    express.static(webDistPath, {
+      setHeaders(res, filePath) {
+        if (
+          filePath.endsWith(".html") ||
+          filePath.endsWith("flutter_bootstrap.js") ||
+          filePath.endsWith("flutter_service_worker.js") ||
+          filePath.endsWith("version.json")
+        ) {
+          res.setHeader("Cache-Control", "no-cache");
+        } else {
+          res.setHeader("Cache-Control", "public, max-age=86400");
+        }
+      },
+    }),
+  );
 } else {
   app.get("/", (_req, res) =>
     res.type("text/plain").send("ATK API is running."),
@@ -1720,6 +1751,8 @@ app.get(
       criticalPatients,
       allProfiles,
       allSurveys,
+      allDoctorPostcodes,
+      statsCatalog,
     ] = await Promise.all([
       prisma.patient.count(),
       prisma.doctor.count(),
@@ -1800,12 +1833,11 @@ app.get(
         orderBy: { completedAt: "desc" },
         take: 15,
       }),
+      prisma.doctor.findMany({
+        select: { servicePincode: true },
+      }),
+      loadSurveyQuestionCatalog(),
     ]);
-
-    const allDoctorPostcodes = await prisma.doctor.findMany({
-      select: { servicePincode: true },
-    });
-    const statsCatalog = await loadSurveyQuestionCatalog();
     const uniquePostcodes = new Set();
     for (const d of allDoctorPostcodes) {
       for (const p of parsePostcodesList(d.servicePincode)) {
@@ -2955,6 +2987,7 @@ app.post(
         definition,
       },
     });
+    invalidateQuestionsCache(qType);
 
     res.json({ success: true, question: record });
   }),
