@@ -209,6 +209,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
 
     _updateState(() {
+      // Only show the full-screen loader on the very first load; keep existing
+      // console widgets mounted during category switches and manual refreshes
+      // to avoid screen flicker.
       if (!_hasLoadedOnce) {
         _isLoading = true;
       } else {

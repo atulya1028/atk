@@ -76,6 +76,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  /// Loads the account profile; passes [showLoader] = false on background
+  /// reloads so existing profile fields stay visible without spinner flicker.
   Future<void> _loadAccount({bool showLoader = false}) async {
     if (showLoader || _accountData == null) {
       _emitState(() {

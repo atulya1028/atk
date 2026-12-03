@@ -31,6 +31,7 @@ class WellbeingOptionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(15),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          // Constant 1.5px border and w600 weight keep rows from shifting on tap.
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(15),
             border: Border.all(

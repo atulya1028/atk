@@ -330,6 +330,8 @@ class _ChoiceStep extends StatelessWidget {
                             backgroundColor: selected == option
                                 ? const Color(0xFFEEF2FF)
                                 : Colors.white,
+                            // Fixed border width (1.5) and weight keep text layout
+                            // stationary when toggling option selection.
                             side: BorderSide(
                               color: selected == option
                                   ? _SurveyQuestionPageState._teal

@@ -554,6 +554,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   Widget build(BuildContext context) {
     return StreamBuilder<_DashboardUpdate>(
       stream: _dashboard.stream,
+      // Seed initialData so parent rebuilds never flash a null snapshot state.
       initialData: (
         data: _latestData,
         error: null,
@@ -1121,6 +1122,8 @@ class _MetricCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
+        // Suppress Material hover/ripple overlays and keep border width constant
+        // (1.5) so selecting cards does not shift layout or highlight on hover.
         hoverColor: Colors.transparent,
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,

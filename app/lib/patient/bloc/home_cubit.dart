@@ -77,6 +77,8 @@ class HomeCubit extends Cubit<HomeState> {
   void clearError() => emit(state.copyWith(clearError: true));
 
   Future<void> loadSurveyStats() async {
+    // Only show full-page loading before the initial stats arrive so
+    // subsequent background refreshes keep the dashboard steady in place.
     emit(state.copyWith(loading: state.completedSurveys == null, clearError: true));
     try {
       final statusFuture = ApiClient.surveyStatus();

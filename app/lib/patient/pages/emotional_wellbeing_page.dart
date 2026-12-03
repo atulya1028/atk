@@ -222,6 +222,8 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                   final title = feeling['title']!;
                                   final selected = selectedFeeling == title;
 
+                                  // Static Container + uniform 1.5px border avoids
+                                  // hover/selection shadow and width jumps.
                                   return Container(
                                     decoration: BoxDecoration(
                                       color: selected

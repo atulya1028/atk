@@ -128,14 +128,17 @@ let cachedSurveySettings = {
   followUpEmail: { ...DEFAULT_SURVEY_SETTINGS.followUpEmail },
 };
 
+// Cache global survey settings for 60s to avoid querying Postgres on every request.
 const SETTINGS_CACHE_TTL_MS = 60 * 1000;
 let settingsCacheExpiresAt = 0;
 let settingsInFlight = null;
 
+/** Returns cached clinical threshold/email settings, refreshing from DB when expired. */
 async function getSurveySettings() {
   if (Date.now() < settingsCacheExpiresAt) {
     return cachedSurveySettings;
   }
+  // Reuse the active DB lookup if multiple requests arrive together on cold start.
   if (settingsInFlight) return settingsInFlight;
   settingsInFlight = (async () => {
     try {
@@ -242,6 +245,8 @@ if (webDistPath) {
   app.use(
     express.static(webDistPath, {
       setHeaders(res, filePath) {
+        // Never cache entrypoints/service worker/version manifests so users always pick up new deploys,
+        // while caching large immutable bundles (main.dart.js, canvaskit.wasm, fonts) for 24h.
         if (
           filePath.endsWith(".html") ||
           filePath.endsWith("flutter_bootstrap.js") ||

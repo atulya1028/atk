@@ -54,7 +54,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Shared transparent overlay state removes Material 3 hover, focus, and ripple
+    // tinting on every button, checkbox, radio, tab, and menu trigger.
     const noOverlay = WidgetStatePropertyAll<Color?>(Colors.transparent);
+    // Replace default zoom/slide route animations with instant page switches so
+    // browser navigation feels steady like a standard web application.
     const noTransitions = PageTransitionsTheme(
       builders: {
         TargetPlatform.android: _SteadyPageTransitionsBuilder(),
@@ -69,6 +73,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Novtek ATK',
+      // Disable scroll glow/stretch effects across all scrollable web containers.
       scrollBehavior: const _SteadyScrollBehavior(),
 
       localizationsDelegates: [
@@ -82,6 +87,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Inter',
+        // Disable InkWell / Material hover and ripple splash colors app-wide.
         hoverColor: Colors.transparent,
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
