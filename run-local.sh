@@ -1,24 +1,47 @@
 #!/bin/bash
 set -euo pipefail
 
-case "${1:-}" in
-    '') real_email=false ;;
-    --real-email) real_email=true ;;
-    -h|--help)
-        echo 'Usage: ./run-local.sh [--real-email]'
-        echo 'Default: start the API, Mailpit, and Flutter in Chrome.'
-        echo '--real-email: prompt for SMTP credentials and use your provider.'
-        exit 0 ;;
-    *) echo 'Usage: ./run-local.sh [--real-email]' >&2; exit 2 ;;
-esac
+mode="flutter"
+use_mailpit=false
+restart_port=false
+
+for arg in "$@"; do
+    case "$arg" in
+        --serve|--same-origin) mode="serve" ;;
+        --api-only) mode="api" ;;
+        --mailpit) use_mailpit=true ;;
+        --restart) restart_port=true ;;
+        --real-email) use_mailpit=false ;;
+        -h|--help)
+            echo 'Usage: ./run-local.sh [--serve] [--api-only] [--mailpit] [--restart]'
+            echo '  Default:      Start Express API + PostgreSQL on http://localhost:8080 and launch Flutter in Chrome.'
+            echo '  --serve:      Serve built Flutter Web + API together on http://localhost:8080 (mirrors AWS EC2).'
+            echo '  --api-only:   Run Express API on http://localhost:8080 without opening Chrome.'
+            echo '  --mailpit:    Use local Mailpit SMTP inbox at http://127.0.0.1:8025 instead of .env SMTP.'
+            echo '  --restart:    Stop any existing process listening on port 8080 before starting.'
+            exit 0 ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            echo 'Usage: ./run-local.sh [--serve] [--api-only] [--mailpit] [--restart]' >&2
+            exit 2 ;;
+    esac
+done
 
 cd "$(dirname "$0")"
 project_dir=$PWD
+express_dir="$project_dir/backend/express_server"
 
-if lsof -nP -iTCP:8080 -sTCP:LISTEN >/dev/null; then
-    echo 'Port 8080 is already in use. Stop the previous backend with Ctrl+C and rerun this command.' >&2
-    lsof -nP -iTCP:8080 -sTCP:LISTEN >&2
-    exit 1
+existing_pids=$(lsof -nP -iTCP:8080 -sTCP:LISTEN -t 2>/dev/null || true)
+if [ -n "$existing_pids" ]; then
+    if [ "$restart_port" = true ]; then
+        echo "Stopping existing process on port 8080 ($existing_pids)..."
+        kill $existing_pids 2>/dev/null || true
+        sleep 1
+    else
+        echo 'Port 8080 is already in use. Re-run with --restart or stop the previous process.' >&2
+        lsof -nP -iTCP:8080 -sTCP:LISTEN >&2
+        exit 1
+    fi
 fi
 
 api_pid=
@@ -31,48 +54,53 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-cd backend
+cd "$express_dir"
 if [ ! -f .env ]; then
-    sed "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 32)/" .env.example > .env
+    sed \
+        -e "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" \
+        -e "s|^DATA_ENCRYPTION_KEY=.*|DATA_ENCRYPTION_KEY=$(openssl rand -hex 32)|" \
+        .env.example > .env
 fi
-if [ ! -x node_modules/.bin/prisma ]; then
-    npm ci
+
+if ! grep -q '^DATA_ENCRYPTION_KEY=' .env; then
+    printf '\nDATA_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)" >> .env
 fi
+
+if [ ! -d node_modules ]; then
+    npm install
+fi
+
 if ! grep -q '^DATABASE_URL=' .env; then
-    echo 'Set DATABASE_URL in backend/.env before starting the API.' >&2
+    echo 'Set DATABASE_URL in backend/express_server/.env before starting the API.' >&2
     exit 1
 fi
-if grep -Eq '^DATABASE_URL="?file:\./dev\.db"?$' .env && [ ! -e prisma/dev.db ]; then
-    sqlite3 prisma/dev.db 'PRAGMA user_version = 0;'
-fi
-npm run db:generate
-npm run db:push -- --skip-generate
 
-if [ "$real_email" = true ]; then
-    zsh scripts/dev-smtp.zsh </dev/tty &
-else
-    if ! curl -fsS --max-time 2 http://127.0.0.1:8025/api/v1/messages >/dev/null; then
-        mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 &
+if [ "$use_mailpit" = true ]; then
+    if ! curl -fsS --max-time 2 http://127.0.0.1:8025/api/v1/messages >/dev/null 2>&1; then
+        mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 >/dev/null 2>&1 &
         mail_pid=$!
         if ! curl -fsS --retry 5 --retry-connrefused --retry-delay 1 --max-time 2 \
             http://127.0.0.1:8025/api/v1/messages >/dev/null 2>&1; then
-            echo 'Mailpit failed to start. Check that it is installed and ports 1025 and 8025 are available.' >&2
+            echo 'Mailpit failed to start. Check that mailpit is installed and ports 1025/8025 are free.' >&2
             exit 1
         fi
     fi
     echo 'Local OTP inbox: http://127.0.0.1:8025'
-    SMTP_HOST=127.0.0.1 SMTP_PORT=1025 SMTP_SECURE=false SMTP_USER= SMTP_PASS= \
-        SMTP_FROM='ATK Local <no-reply@atk.test>' \
-        node --env-file=.env node_modules/vite/bin/vite.js dev --host 127.0.0.1 --port 8080 --strictPort &
+    SMTP_HOST=127.0.0.1 SMTP_PORT=1025 SMTP_SECURE=false SMTP_USER= SMTP_PASS= SMTP_PASSWORD= \
+        SMTP_FROM='ATK Local <no-reply@atk.test>' OTP_FROM_EMAIL='no-reply@atk.test' \
+        node server.js &
+else
+    node server.js &
 fi
 api_pid=$!
 
-# Wait for the API. In real-email mode this also gives the user time to enter credentials.
-while true; do
-    api_status=$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/health || true)
-    if [ "$api_status" = 200 ]; then break; fi
-    if [ "$api_status" = 503 ]; then
-        echo 'The API started but could not connect to the database. Check backend/.env.' >&2
+for _ in $(seq 1 30); do
+    ready_code=$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health/ready || true)
+    if [ "$ready_code" = 200 ]; then
+        break
+    fi
+    if [ "$ready_code" = 503 ]; then
+        echo 'Express started but PostgreSQL is not reachable. Check backend/express_server/.env and PostgreSQL service.' >&2
         exit 1
     fi
     if ! kill -0 "$api_pid" 2>/dev/null; then
@@ -82,5 +110,24 @@ while true; do
     sleep 1
 done
 
+if [ "${ready_code:-}" != 200 ]; then
+    echo 'Timed out waiting for http://127.0.0.1:8080/health/ready.' >&2
+    exit 1
+fi
+
+echo 'Express API + PostgreSQL ready at http://localhost:8080'
+
 cd "$project_dir/app"
-flutter run -d chrome --dart-define=ATK_API_URL=http://localhost:8080
+if [ "$mode" = "api" ]; then
+    echo 'Running in --api-only mode (Ctrl+C to stop).'
+    wait "$api_pid"
+elif [ "$mode" = "serve" ]; then
+    if [ ! -f build/web/index.html ]; then
+        flutter build web --release --no-tree-shake-icons --no-web-resources-cdn
+    fi
+    echo 'Opening local release bundle at http://localhost:8080 (same setup as AWS EC2).'
+    open http://localhost:8080 || true
+    wait "$api_pid"
+else
+    flutter run -d chrome --dart-define=ATK_API_URL=http://localhost:8080
+fi

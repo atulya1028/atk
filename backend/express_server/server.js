@@ -204,8 +204,21 @@ async function loadSurveyQuestionCatalog() {
   };
 }
 
-const webDistPath = path.resolve(process.cwd(), "../app/build/web");
-if (fs.existsSync(webDistPath)) {
+const webDistCandidates = [
+  path.resolve(process.cwd(), "../app/build/web"),
+  path.resolve(process.cwd(), "../../app/build/web"),
+  ...(import.meta.dirname
+    ? [
+        path.resolve(import.meta.dirname, "../../app/build/web"),
+        path.resolve(import.meta.dirname, "../../../app/build/web"),
+      ]
+    : []),
+];
+const webDistPath =
+  webDistCandidates.find((candidate) =>
+    fs.existsSync(path.join(candidate, "index.html")),
+  ) || "";
+if (webDistPath) {
   app.use(express.static(webDistPath));
 } else {
   app.get("/", (_req, res) =>
@@ -2994,7 +3007,7 @@ app.post(
   }),
 );
 
-if (fs.existsSync(webDistPath)) {
+if (webDistPath && fs.existsSync(webDistPath)) {
   app.use((req, res, next) => {
     if (
       (req.method !== "GET" && req.method !== "HEAD") ||
@@ -3026,9 +3039,47 @@ app.use((err, _req, res, _next) => {
         : err.message,
     });
 });
+async function ensureConfiguredAdminUser() {
+  const email = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || "";
+  if (!email || !password) return;
+  try {
+    let user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email,
+          role: "admin",
+          emailVerifiedAt: new Date(),
+        },
+      });
+    } else if (user.role !== "admin") {
+      return;
+    }
+    await prisma.admin.upsert({
+      where: { userId: user.id },
+      update: { email },
+      create: {
+        userId: user.id,
+        fullName: "Administrator",
+        email,
+      },
+    });
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        event: "admin_bootstrap_warning",
+        code: err?.code,
+        message: err?.message,
+      }),
+    );
+  }
+}
+
 const port = Number(process.env.PORT || 8080);
 const server = app.listen(port, process.env.HOST, () => {
   ensureSurveySchemaCompat().catch(() => {});
+  ensureConfiguredAdminUser().catch(() => {});
   console.info(
     JSON.stringify({
       event: "server_started",

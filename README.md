@@ -1,21 +1,22 @@
 # Novtek ATK
 
-Flutter wellbeing app in [app/](app/) with a SvelteKit API in [backend/](backend/).
+Flutter clinical wellbeing web & mobile app in [app/](app/) backed by the Express + PostgreSQL + Prisma API in [backend/express_server/](backend/express_server/).
 
-## Start the backend locally
+## Run Locally (Same Setup as AWS EC2)
 
-Install Node.js 22, Flutter, and Chrome. For the local test inbox, install Mailpit (`brew install mailpit` on macOS). From the repository root, run:
+Ensure Node.js 22+, PostgreSQL (`127.0.0.1:5432`), Flutter, and Chrome are available, then run from the repository root:
 
 ```sh
 ./run-local.sh
 ```
 
-The launcher prepares the local SQLite database, starts the API at `http://localhost:8080`, and opens Flutter in Chrome. Request a code and read it in the Mailpit inbox at `http://127.0.0.1:8025`.
+What `./run-local.sh` does:
+- Ensures `backend/express_server/.env` has `JWT_SECRET`, `DATA_ENCRYPTION_KEY` (AES-256-GCM field encryption), and `DATABASE_URL` configured
+- Starts the Express API server (`backend/express_server/server.js`) on `http://localhost:8080` and waits for `/health/ready` (`200`)
+- Launches the Flutter app in Chrome connected to `http://localhost:8080`
 
-For real email delivery, run `./run-local.sh --real-email`. Press Enter to accept the Novtek SMTP host and port defaults, then enter your SMTP username, approved sender address, and password. The launcher verifies the credentials before starting the API.
-
-To run the components separately, use `npm run mail:local` and `npm run dev:local` in separate terminals from `backend/`. Use `npm run dev:smtp` for a real SMTP provider. From `app/`, start Flutter with `flutter run -d chrome --dart-define=ATK_API_URL=http://localhost:8080`.
-
-## Hosted backend
-
-For hosting with MySQL, set `DATABASE_URL` to your MySQL connection string and initialize the database with `npm run db:push -- --schema=prisma/schema.mysql.prisma`. The [Render Blueprint](render.yaml) and [AWS deployment guide](AWS_DEPLOYMENT_GUIDE.md) use the MySQL schema.
+Useful flags:
+- `./run-local.sh --serve`: serves the compiled `app/build/web` bundle directly from Express at `http://localhost:8080` (exact 1:1 mirror of EC2)
+- `./run-local.sh --api-only`: runs only Express on `http://localhost:8080`
+- `./run-local.sh --mailpit`: intercepts OTP emails locally in Mailpit (`http://127.0.0.1:8025`) instead of sending via SMTP
+- `./run-local.sh --restart`: replaces any existing listener on port `8080`
