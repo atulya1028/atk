@@ -185,6 +185,11 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
         ),
       );
     } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await ApiClient.logout();
+        if (!isClosed) emit(state.copyWith(signedOut: true));
+        return;
+      }
       if (!isClosed) emit(state.copyWith(error: error.message));
     } catch (_) {
       if (!isClosed) {

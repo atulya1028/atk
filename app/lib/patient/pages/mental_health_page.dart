@@ -9,6 +9,7 @@ import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import '../../common/widgets/live_sync_observer.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 
 import 'survey_question_page.dart';
@@ -117,7 +118,13 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
           }
         }
       });
-    } on ApiException {
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await ApiClient.logout();
+        if (mounted) {
+          Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+        }
+      }
       // The assessment action can still be used if status is unavailable.
     } catch (_) {
       // Keeps locked default if status could not be loaded.
@@ -211,10 +218,16 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<_MentalDashboardState>(
-      stream: _updates.stream,
-      initialData: _currentState,
-      builder: (context, snapshot) => _buildDashboard(context, snapshot.requireData),
+    return LiveSyncObserver(
+      onResume: () {
+        _loadAssessmentStatus();
+        _loadName();
+      },
+      child: StreamBuilder<_MentalDashboardState>(
+        stream: _updates.stream,
+        initialData: _currentState,
+        builder: (context, snapshot) => _buildDashboard(context, snapshot.requireData),
+      ),
     );
   }
 

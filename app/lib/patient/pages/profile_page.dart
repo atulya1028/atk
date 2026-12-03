@@ -5,6 +5,7 @@ import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../common/widgets/live_sync_observer.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 import 'profile_setup_page.dart';
@@ -141,7 +142,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final colorScheme = theme.colorScheme;
     final primaryColor = colorScheme.primary;
 
-    return Scaffold(
+    return LiveSyncObserver(
+      onResume: () => _loadAccount(showLoader: false),
+      child: Scaffold(
       backgroundColor: colorScheme.surface,
       body: Container(
         decoration: const BoxDecoration(
@@ -320,6 +323,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

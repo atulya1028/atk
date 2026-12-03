@@ -128,17 +128,12 @@ let cachedSurveySettings = {
   followUpEmail: { ...DEFAULT_SURVEY_SETTINGS.followUpEmail },
 };
 
-// Cache global survey settings for 60s to avoid querying Postgres on every request.
-const SETTINGS_CACHE_TTL_MS = 60 * 1000;
-let settingsCacheExpiresAt = 0;
+// Always load clinical settings live from PostgreSQL so direct DB edits reflect
+// immediately, while coalescing concurrent in-flight lookups.
 let settingsInFlight = null;
 
-/** Returns cached clinical threshold/email settings, refreshing from DB when expired. */
+/** Returns live clinical threshold/email settings directly from PostgreSQL. */
 async function getSurveySettings() {
-  if (Date.now() < settingsCacheExpiresAt) {
-    return cachedSurveySettings;
-  }
-  // Reuse the active DB lookup if multiple requests arrive together on cold start.
   if (settingsInFlight) return settingsInFlight;
   settingsInFlight = (async () => {
     try {
@@ -157,8 +152,13 @@ async function getSurveySettings() {
             body: typeof def.followUpEmail?.body === "string" ? def.followUpEmail.body : DEFAULT_SURVEY_SETTINGS.followUpEmail.body,
           },
         };
+      } else {
+        cachedSurveySettings = {
+          threshold: DEFAULT_SURVEY_SETTINGS.threshold,
+          criticalValue: DEFAULT_SURVEY_SETTINGS.criticalValue,
+          followUpEmail: { ...DEFAULT_SURVEY_SETTINGS.followUpEmail },
+        };
       }
-      settingsCacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
     } catch (_) {}
     return cachedSurveySettings;
   })().finally(() => {
@@ -214,6 +214,127 @@ async function ensureSurveySchemaCompat() {
           FOR EACH ROW
           EXECUTE FUNCTION cleanup_orphaned_user_on_role_delete()
         `);
+        // Bidirectional sync triggers so direct DB updates on patients, doctors,
+        // profiles, or users immediately stay consistent across all tables.
+        await prisma.$executeRawUnsafe(`
+          CREATE OR REPLACE FUNCTION sync_patient_update_to_profile()
+          RETURNS TRIGGER AS $$
+          BEGIN
+            IF pg_trigger_depth() <= 1 THEN
+              UPDATE profiles
+              SET full_name = NEW.full_name,
+                  age_group = NEW.age_group,
+                  phone_number = NEW.phone_number,
+                  postcode = NEW.postcode,
+                  gender = NEW.gender,
+                  occupation = NEW.occupation,
+                  marital_status = NEW.marital_status,
+                  updated_at = NOW()
+              WHERE user_id = NEW.user_id;
+              IF NEW.email IS DISTINCT FROM OLD.email AND NEW.email IS NOT NULL THEN
+                UPDATE users SET email = NEW.email, updated_at = NOW() WHERE id = NEW.user_id;
+              END IF;
+            END IF;
+            RETURN NEW;
+          END;
+          $$ LANGUAGE plpgsql
+        `);
+        await prisma.$executeRawUnsafe(
+          `DROP TRIGGER IF EXISTS trg_patients_sync_profile ON patients`,
+        );
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER trg_patients_sync_profile
+          AFTER UPDATE ON patients
+          FOR EACH ROW
+          EXECUTE FUNCTION sync_patient_update_to_profile()
+        `);
+        await prisma.$executeRawUnsafe(`
+          CREATE OR REPLACE FUNCTION sync_doctor_update_to_profile()
+          RETURNS TRIGGER AS $$
+          BEGIN
+            IF pg_trigger_depth() <= 1 THEN
+              UPDATE profiles
+              SET full_name = NEW.full_name,
+                  occupation = NEW.specialization,
+                  postcode = NEW.service_pincode,
+                  phone_number = NEW.phone_number,
+                  updated_at = NOW()
+              WHERE user_id = NEW.user_id;
+              IF NEW.email IS DISTINCT FROM OLD.email AND NEW.email IS NOT NULL THEN
+                UPDATE users SET email = NEW.email, updated_at = NOW() WHERE id = NEW.user_id;
+              END IF;
+            END IF;
+            RETURN NEW;
+          END;
+          $$ LANGUAGE plpgsql
+        `);
+        await prisma.$executeRawUnsafe(
+          `DROP TRIGGER IF EXISTS trg_doctors_sync_profile ON doctors`,
+        );
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER trg_doctors_sync_profile
+          AFTER UPDATE ON doctors
+          FOR EACH ROW
+          EXECUTE FUNCTION sync_doctor_update_to_profile()
+        `);
+        await prisma.$executeRawUnsafe(`
+          CREATE OR REPLACE FUNCTION sync_profile_update_to_role()
+          RETURNS TRIGGER AS $$
+          BEGIN
+            IF pg_trigger_depth() <= 1 THEN
+              UPDATE patients
+              SET full_name = NEW.full_name,
+                  age_group = NEW.age_group,
+                  phone_number = NEW.phone_number,
+                  postcode = NEW.postcode,
+                  gender = NEW.gender,
+                  occupation = NEW.occupation,
+                  marital_status = NEW.marital_status,
+                  updated_at = NOW()
+              WHERE user_id = NEW.user_id;
+              UPDATE doctors
+              SET full_name = NEW.full_name,
+                  specialization = NEW.occupation,
+                  service_pincode = NEW.postcode,
+                  phone_number = NEW.phone_number,
+                  updated_at = NOW()
+              WHERE user_id = NEW.user_id;
+            END IF;
+            RETURN NEW;
+          END;
+          $$ LANGUAGE plpgsql
+        `);
+        await prisma.$executeRawUnsafe(
+          `DROP TRIGGER IF EXISTS trg_profiles_sync_role ON profiles`,
+        );
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER trg_profiles_sync_role
+          AFTER UPDATE ON profiles
+          FOR EACH ROW
+          EXECUTE FUNCTION sync_profile_update_to_role()
+        `);
+        await prisma.$executeRawUnsafe(`
+          CREATE OR REPLACE FUNCTION sync_user_email_to_roles()
+          RETURNS TRIGGER AS $$
+          BEGIN
+            IF pg_trigger_depth() <= 1 AND NEW.email IS DISTINCT FROM OLD.email AND NEW.email IS NOT NULL THEN
+              UPDATE patients SET email = NEW.email, updated_at = NOW() WHERE user_id = NEW.id;
+              UPDATE doctors SET email = NEW.email, updated_at = NOW() WHERE user_id = NEW.id;
+              UPDATE admins SET email = NEW.email, updated_at = NOW() WHERE user_id = NEW.id;
+            END IF;
+            RETURN NEW;
+          END;
+          $$ LANGUAGE plpgsql
+        `);
+        await prisma.$executeRawUnsafe(
+          `DROP TRIGGER IF EXISTS trg_users_sync_email ON users`,
+        );
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER trg_users_sync_email
+          AFTER UPDATE OF email ON users
+          FOR EACH ROW
+          EXECUTE FUNCTION sync_user_email_to_roles()
+        `);
         // Clean up any pre-existing orphaned user accounts left by direct DB deletes.
         await prisma.$executeRawUnsafe(`
           DELETE FROM users u
@@ -258,7 +379,6 @@ async function saveSurveySettings(nextSettings) {
     },
   });
   cachedSurveySettings = nextSettings;
-  settingsCacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
   return cachedSurveySettings;
 }
 
@@ -2841,7 +2961,7 @@ app.post(
     try {
       if (emailEnabled && mailer) {
         const info = await mailer.sendMail({
-          from: process.env.OTP_FROM_EMAIL || '"Novtek ATK Admin" <no-reply@novtekatk.com>',
+          from: process.env.OTP_FROM_EMAIL || '"Novtek ATK Admin" <no-reply@novtekatk.51.20.4.247.nip.io>',
           to: alertRecipient,
           subject: "[TEST ALERT] Novtek ATK System Diagnostic Test",
           text: `This is a test notification confirming that the Novtek ATK AWS/SMTP email gateway is operational.\n\nTimestamp: ${new Date().toISOString()}`,
@@ -3226,8 +3346,10 @@ const server = app.listen(port, process.env.HOST, () => {
       event: "server_started",
       port,
       environment: process.env.NODE_ENV || "development",
-      url: `http://localhost:${port}/`,
-      healthUrl: `http://localhost:${port}/health/live`,
+      // Canonical AWS EC2 endpoint (local URL disabled):
+      // url: `http://localhost:${port}/`,
+      url: "https://novtekatk.51.20.4.247.nip.io/",
+      healthUrl: "https://novtekatk.51.20.4.247.nip.io/health/live",
     }),
   );
 });

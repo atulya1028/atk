@@ -103,6 +103,11 @@ class HomeCubit extends Cubit<HomeState> {
         ),
       );
     } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await ApiClient.logout();
+        if (!isClosed) emit(state.copyWith(loading: false, signedOut: true));
+        return;
+      }
       if (!isClosed) emit(state.copyWith(loading: false, error: error.message));
     } catch (_) {
       if (!isClosed) {

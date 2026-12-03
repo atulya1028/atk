@@ -33,7 +33,8 @@ typedef _DashboardData = ({
   List<String> postcodes,
 });
 
-class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
+class _DoctorDashboardPageState extends State<DoctorDashboardPage>
+    with WidgetsBindingObserver {
   final _dashboard = StreamController<_DashboardUpdate>.broadcast();
   _DashboardData? _latestData;
   int _requestId = 0;
@@ -56,11 +57,20 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadDashboardData();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadDashboardData(showFeedback: false);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _dashboard.close();
     super.dispose();
   }

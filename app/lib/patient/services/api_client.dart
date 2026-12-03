@@ -6,13 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'app_storage.dart';
 
-/// All portals route to the canonical EC2 HTTPS backend unless overridden at
-/// build time with `--dart-define=ATK_API_URL=https://your-api.example.com`.
+/// All portals route exclusively to the single canonical AWS EC2 HTTPS backend.
 class ApiClient {
   ApiClient._();
 
   static const String ec2BaseUrl = 'https://novtekatk.51.20.4.247.nip.io';
-  static const _configuredBaseUrl = String.fromEnvironment('ATK_API_URL');
+  // Legacy build-time/local URL overrides disabled so only the single AWS EC2 URL is active:
+  // static const _configuredBaseUrl = String.fromEnvironment('ATK_API_URL');
   static String? _cachedDisplayName;
   static final _profileUpdates =
       StreamController<Map<String, dynamic>>.broadcast();
@@ -30,12 +30,7 @@ class ApiClient {
     } catch (_) {}
   }
 
-  static String get _baseUrl {
-    if (_configuredBaseUrl.isNotEmpty) {
-      return _configuredBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    }
-    return ec2BaseUrl;
-  }
+  static String get _baseUrl => ec2BaseUrl;
 
   static void _requireSecureTransport() {
     final parsed = Uri.tryParse(_baseUrl);

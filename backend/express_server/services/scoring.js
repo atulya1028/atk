@@ -18,34 +18,25 @@ export const detailedSurveyQuestions = [
   ),
 }));
 
-// Cache question definitions per survey type for 60s and deduplicate
-// concurrent DB queries to avoid repeated cross-region round-trips.
-const QUESTION_CACHE_TTL_MS = 60 * 1000;
-const _questionCache = new Map();
+// Read question definitions live from PostgreSQL on every request so direct DB
+// inserts, edits, and deletes reflect immediately, while still deduplicating
+// simultaneous in-flight queries per survey type.
 const _questionInFlight = new Map();
 
-/** Clears cached questions for one survey type or all types after an admin edit. */
+/** Kept for caller compatibility; questions are always read live from PostgreSQL. */
 export const invalidateQuestionsCache = (type) => {
   if (type) {
-    _questionCache.delete(type);
     _questionInFlight.delete(type);
   } else {
-    _questionCache.clear();
     _questionInFlight.clear();
   }
 };
 
-/** Loads and caches ordered survey questions for the requested [type]. */
+/** Loads ordered survey questions live from PostgreSQL for the requested [type]. */
 export const questionsForType = async (type) => {
   if (type === "DETAILED") return detailedSurveyQuestions;
   // Standalone and unlocked mental surveys share the same MENTAL catalog.
   const cacheKey = type === "MENTAL_STANDALONE" ? "MENTAL" : type;
-  const now = Date.now();
-  const cached = _questionCache.get(cacheKey);
-  if (cached && now < cached.expiresAt) {
-    return cached.data;
-  }
-  // Coalesce concurrent cold requests so only one DB query runs per window.
   const existing = _questionInFlight.get(cacheKey);
   if (existing) return existing;
 
@@ -76,10 +67,6 @@ export const questionsForType = async (type) => {
         prompts.add(prompt);
         return true;
       });
-    _questionCache.set(cacheKey, {
-      data: list,
-      expiresAt: Date.now() + QUESTION_CACHE_TTL_MS,
-    });
     return list;
   })().finally(() => {
     _questionInFlight.delete(cacheKey);

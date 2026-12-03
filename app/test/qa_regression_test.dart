@@ -1883,4 +1883,118 @@ void main() {
       () => MockClient(mockHandler),
     );
   });
+
+  testWidgets('only single EC2 URL is allowed and Patient/Doctor portals reflect live DB updates & 401 deletes on resume', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AppStorage.deleteAll);
+
+    expect(AtkHttpHelpers.isLocalOrAllowedHttpHost(Uri.parse('https://novtekatk.51.20.4.247.nip.io')), isTrue);
+    expect(AtkHttpHelpers.isLocalOrAllowedHttpHost(Uri.parse('http://localhost:8080')), isFalse);
+    expect(AtkHttpHelpers.isLocalOrAllowedHttpHost(Uri.parse('https://novtekatk.com')), isFalse);
+    expect(AtkHttpHelpers.isLocalOrAllowedHttpHost(Uri.parse('http://51.20.4.247')), isFalse);
+
+    FlutterSecureStorage.setMockInitialValues({
+      'atk_doctor_token': 'test',
+      'atk_access_token': 'test',
+    });
+
+    // 1. Doctor dashboard reflects direct DB updates/deletes on resume.
+    var doctorPatientName = 'Alice Initial';
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MaterialApp(home: DoctorDashboardPage()));
+        await tester.pumpAndSettle();
+        expect(find.text('Alice Initial'), findsOneWidget);
+
+        doctorPatientName = 'Alice UpdatedInDB';
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(find.text('Alice UpdatedInDB'), findsOneWidget);
+        expect(find.text('Alice Initial'), findsNothing);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/doctor/patients') {
+          return http.Response(
+            jsonEncode({
+              'doctor': {
+                'fullName': 'Clinician One',
+                'specialization': 'Psychiatry',
+                'servicePincode': '302017',
+              },
+              'doctorPincodes': ['302017'],
+              'patients': [
+                {
+                  'id': 'p1',
+                  'name': doctorPatientName,
+                  'fullName': doctorPatientName,
+                  'email': 'alice@test.invalid',
+                  'postcode': '302017',
+                  'submissions': [],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+
+    // 2. Patient portal reflects DB profile edit on resume, then signs out immediately on 401 when deleted from DB.
+    var patientName = 'Patient BeforeDB';
+    var deletedInDb = false;
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            routes: {
+              '/login': (_) => const Scaffold(body: Text('Deleted Patient Login')),
+            },
+            home: BlocProvider(
+              create: (_) => HomeCubit()..loadSurveyStats(),
+              child: const HomePage(email: 'patient@test.invalid'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome, Patient'), findsOneWidget);
+
+        patientName = 'Zara UpdatedDB';
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome, Zara'), findsOneWidget);
+
+        deletedInDb = true;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(find.text('Deleted Patient Login'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (deletedInDb) {
+          return http.Response('{"error":"Your session is no longer valid."}', 401);
+        }
+        if (request.url.path == '/v1/surveys/status') {
+          return http.Response(
+            '{"stats":{"completedSurveys":0,"totalAnswers":0,"surveyDays":0}}',
+            200,
+          );
+        }
+        if (request.url.path == '/user/profile') {
+          return http.Response(
+            jsonEncode({
+              'email': 'patient@test.invalid',
+              'profile': {'fullName': patientName, 'postcode': '302017'},
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
 }

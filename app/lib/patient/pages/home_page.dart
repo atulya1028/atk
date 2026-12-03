@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/home_cubit.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import '../../common/widgets/live_sync_observer.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 
@@ -43,7 +44,9 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.select((HomeCubit cubit) => cubit);
-    return BlocListener<HomeCubit, HomeState>(
+    return LiveSyncObserver(
+      onResume: () => cubit.loadSurveyStats(),
+      child: BlocListener<HomeCubit, HomeState>(
       listenWhen: (previous, current) =>
           previous.error != current.error ||
           previous.signedOut != current.signedOut,
@@ -62,6 +65,7 @@ class HomePage extends StatelessWidget {
         stream: cubit.stream,
         initialData: cubit.state,
         builder: (context, snapshot) => _buildHome(context, snapshot.requireData),
+      ),
       ),
     );
   }

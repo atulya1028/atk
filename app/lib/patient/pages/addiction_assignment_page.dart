@@ -7,6 +7,7 @@ import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import '../../common/widgets/live_sync_observer.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 
 import 'survey_question_page.dart';
@@ -124,7 +125,9 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   @override
   Widget build(BuildContext context) {
     final cubit = context.select((AddictionDashboardCubit cubit) => cubit);
-    return BlocListener<AddictionDashboardCubit, AddictionDashboardState>(
+    return LiveSyncObserver(
+      onResume: () => cubit.loadSurveyStatus(),
+      child: BlocListener<AddictionDashboardCubit, AddictionDashboardState>(
       listenWhen: (previous, current) =>
           previous.error != current.error ||
           previous.signedOut != current.signedOut,
@@ -143,6 +146,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
         stream: cubit.stream,
         initialData: cubit.state,
         builder: (context, snapshot) => _buildDashboard(context, snapshot.requireData),
+      ),
       ),
     );
   }

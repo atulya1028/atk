@@ -79,10 +79,10 @@ test("production CORS allowlist rejects lookalike and wildcards not in APP_ORIGI
   process.env.SMTP_USER = "user";
   process.env.SMTP_PASSWORD = "pass";
   process.env.OTP_FROM_EMAIL = "no-reply@example.com";
-  process.env.APP_ORIGINS = "http://novtekatk.51.20.4.247.nip.io";
+  process.env.APP_ORIGINS = "https://novtekatk.51.20.4.247.nip.io";
 
   const { isAllowedOrigin } = await import("../config.js?prodcheck=1");
-  assert.equal(isAllowedOrigin("http://novtekatk.51.20.4.247.nip.io"), true);
+  assert.equal(isAllowedOrigin("https://novtekatk.51.20.4.247.nip.io"), true);
   assert.equal(isAllowedOrigin("https://evil-novtek.com"), false);
   assert.equal(isAllowedOrigin("http://attacker.nip.io"), false);
   assert.equal(isAllowedOrigin("http://localhost:3000"), false);
