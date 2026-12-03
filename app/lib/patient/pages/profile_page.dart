@@ -297,13 +297,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 10),
-                                  LottieLinearProgressBar(
-                                    value: loggingOut ? 1.0 : 0.0,
-                                    color: Colors.red.shade600,
-                                    backgroundColor: Colors.red.shade50,
-                                    height: 6,
-                                  ),
+                                  if (loggingOut) ...[
+                                    const SizedBox(height: 10),
+                                    LottieLinearProgressBar(
+                                      value: 1.0,
+                                      color: Colors.red.shade600,
+                                      backgroundColor: Colors.red.shade50,
+                                      height: 6,
+                                    ),
+                                  ],
                                 ],
                               );
                             },

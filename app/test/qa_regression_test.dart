@@ -887,10 +887,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Welcome, Rahul'), findsOneWidget);
 
-        // Verify Account Logout directly shows inline LottieLinearProgressBar without any Dialog
+        // Verify Account Logout shows no idle bar beforehand and displays inline LottieLinearProgressBar without any Dialog when tapped
         await tester.tap(find.text('Account'));
         await tester.pumpAndSettle();
-        expect(find.byType(LottieLinearProgressBar), findsOneWidget);
+        expect(find.byType(LottieLinearProgressBar), findsNothing);
         await tester.ensureVisible(find.text('Logout'));
         await tester.tap(find.text('Logout'));
         await tester.pump();
