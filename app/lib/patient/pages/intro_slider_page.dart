@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,7 +19,7 @@ class IntroSliderPage extends StatefulWidget {
 }
 
 class _IntroSliderPageState extends State<IntroSliderPage> {
-  static const _indigo = Color(0xFF4F46E5);
+  static const _indigo = AtkPalette.brand;
   static const _cyan = Color(0xFF06B6D4);
 
   final PageController _controller = PageController();
@@ -52,12 +54,12 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
           'Your companion on the journey to a healthier, addiction free life.',
     ),
     _Slide(
-      icon: Icons.assignment_turned_in_rounded,
+      icon: LucideIcons.clipboardCheck,
       title: 'Take Surveys',
       text: 'Answer simple, confidential surveys to track your progress and get insights.',
     ),
     _Slide(
-      icon: Icons.health_and_safety_rounded,
+      icon: LucideIcons.shieldPlus,
       title: 'Get support when you need it',
       text: 'Access resources and support to help you stay on track and motivated.',
     ),
@@ -95,7 +97,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
         final page = snapshot.requireData;
         final isLast = page == _slides.length - 1;
         return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
+          backgroundColor: AtkPalette.canvas,
           body: SafeArea(
             child: Column(
               children: [
@@ -129,7 +131,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                                 end: Alignment.centerRight,
                               )
                             : null,
-                        color: active ? null : const Color(0xFFCBD5E1),
+                        color: active ? null : AtkPalette.fieldOutline,
                         borderRadius: BorderRadius.circular(10),
                       ),
                     );
@@ -179,9 +181,9 @@ class _SlideView extends StatelessWidget {
   final _Slide slide;
   const _SlideView({required this.slide});
 
-  static const _indigo = Color(0xFF4F46E5);
-  static const _slate = Color(0xFF0F172A);
-  static const _muted = Color(0xFF64748B);
+  static const _indigo = AtkPalette.brand;
+  static const _slate = AtkPalette.ink;
+  static const _muted = AtkPalette.muted;
 
   @override
   Widget build(BuildContext context) {

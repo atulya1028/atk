@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/patient_dashboard.dart';
 import 'package:atk/patient/pages/profile_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,8 +27,8 @@ class AddictionAssignmentPage extends StatefulWidget {
 }
 
 class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
-  static const _primary = Color(0xFF197278);
-  static const _dark = Color(0xFF283D3B);
+  static const _primary = AtkPalette.clinical;
+  static const _dark = AtkPalette.clinicalInk;
   static const _red = Color(0xFFC44536);
 
   Future<void> _openSurvey(String type) async {
@@ -175,7 +177,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   Widget _homeTab(AddictionDashboardState state) => PatientDashboardHome(
     name: state.name,
     category: 'Addiction Assessment',
-    categoryIcon: Icons.health_and_safety,
+    categoryIcon: LucideIcons.shieldPlus,
     completedSurveys: state.completedSurveys,
     totalAnswers: state.totalAnswers,
     surveyDays: state.surveyDays,
@@ -191,7 +193,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   List<Widget> _assessmentActions(AddictionDashboardState state) {
     return [
       DashboardActionTile(
-        icon: Icons.assignment_turned_in,
+        icon: LucideIcons.clipboardCheck,
         title: state.initialInProgress
             ? 'Resume Initial Assessment'
             : state.initialDone
@@ -208,7 +210,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
       if (state.detailedUnlocked) ...[
         const SizedBox(height: 16),
         DashboardActionTile(
-          icon: Icons.assignment_outlined,
+          icon: LucideIcons.clipboardList,
           title: state.detailedInProgress
               ? 'Resume Detailed Assessment'
               : state.detailedDone
@@ -242,21 +244,21 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
           ),
           const SizedBox(height: 20),
           DashboardStatTile(
-            icon: Icons.assignment_turned_in,
+            icon: LucideIcons.clipboardCheck,
             label: 'Surveys Completed',
             value: '${state.completedSurveys}',
             color: _primary,
           ),
           const SizedBox(height: 12),
           DashboardStatTile(
-            icon: Icons.question_answer,
+            icon: LucideIcons.messagesSquare,
             label: 'Total Answers',
             value: '${state.totalAnswers}',
             color: _red,
           ),
           const SizedBox(height: 12),
           DashboardStatTile(
-            icon: Icons.calendar_today,
+            icon: LucideIcons.calendar,
             label: 'Survey Days',
             value: '${state.surveyDays}',
             color: _dark,

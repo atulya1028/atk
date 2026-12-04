@@ -1,3 +1,4 @@
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/wellbeing_check_in_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,7 +43,7 @@ class SleepRelaxationPage extends StatelessWidget {
         prompt: '2. How do you usually feel after waking up?',
         options: restOptions,
       ),
-      disclaimerIcon: Icons.nightlight_outlined,
+      disclaimerIcon: LucideIcons.moon,
       disclaimerText:
           'Rest and relaxation look different for everyone. These questions are for general wellbeing reflection, not medical diagnosis.',
     );

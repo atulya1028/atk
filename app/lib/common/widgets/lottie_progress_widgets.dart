@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -146,7 +148,7 @@ class LottieLinearProgressBar extends StatelessWidget {
   const LottieLinearProgressBar({
     super.key,
     required this.value,
-    this.color = const Color(0xFF197278),
+    this.color = AtkPalette.clinical,
     this.backgroundColor = const Color(0xFFE0EAEA),
     this.height = 8,
     this.borderRadius = 999,
@@ -227,9 +229,9 @@ class LottieSuccessBadge extends StatelessWidget {
         delegates: delegates,
         errorBuilder: (_, _, _) => CircleAvatar(
           radius: size / 2,
-          backgroundColor: color ?? const Color(0xFF4F46E5),
+          backgroundColor: color ?? AtkPalette.brand,
           child: Icon(
-            Icons.check_rounded,
+            LucideIcons.check,
             color: Colors.white,
             size: size * 0.48,
           ),
@@ -339,7 +341,7 @@ class _SignOutProgressBanner extends StatelessWidget {
                 children: [
                   if (completed)
                     const Icon(
-                      Icons.check_circle_rounded,
+                      LucideIcons.circleCheck,
                       size: 25,
                       color: Color(0xFF059669),
                     )
@@ -358,7 +360,7 @@ class _SignOutProgressBanner extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: completed
                             ? const Color(0xFF059669)
-                            : const Color(0xFF0F172A),
+                            : AtkPalette.ink,
                       ),
                     ),
                   ),

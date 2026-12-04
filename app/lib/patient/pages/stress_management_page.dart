@@ -1,3 +1,4 @@
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/wellbeing_check_in_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,7 +44,7 @@ class StressManagementPage extends StatelessWidget {
         prompt: '2. What usually helps you deal with stress?',
         options: copingMethods,
       ),
-      disclaimerIcon: Icons.favorite_outline,
+      disclaimerIcon: LucideIcons.heart,
       disclaimerText:
           'Small steps toward relaxation can make everyday challenges easier to approach. This experience is not a medical diagnosis.',
     );

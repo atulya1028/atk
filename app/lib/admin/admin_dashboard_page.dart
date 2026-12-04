@@ -1,6 +1,9 @@
+import 'package:atk/common/widgets/atk_icon_badge.dart';
 import 'dart:async';
 
 import 'dart:math' as math;
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/selectable_routes.dart';
@@ -11,9 +14,9 @@ import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
 import '../doctor/doctor_specialization_picker.dart';
 
-const Color _adminPrimary = Color(0xFF0F172A); // Slate 900
-const Color _indigo600 = Color(0xFF4F46E5);
-const Color _indigo50 = Color(0xFFEEF2FF);
+const Color _adminPrimary = AtkPalette.ink; // Slate 900
+const Color _indigo600 = AtkPalette.brand;
+const Color _indigo50 = AtkPalette.brandTint;
 const Color _emerald600 = Color(0xFF059669);
 const Color _emerald50 = Color(0xFFECFDF5);
 const Color _rose600 = Color(0xFFE11D48);
@@ -447,7 +450,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(color: hasError ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(12)),
                               child: Icon(
-                                hasError ? Icons.cloud_off_rounded : Icons.cloud_done_rounded,
+                                hasError ? LucideIcons.cloudOff : LucideIcons.cloudCheck,
                                 color: hasError ? _rose600 : _indigo600,
                                 size: 24,
                               ),
@@ -463,7 +466,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.close),
+                              icon: const Icon(LucideIcons.x),
                               onPressed: () => Navigator.of(ctx).pop(),
                             ),
                           ],
@@ -496,7 +499,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.storage_rounded, color: hasError ? _rose600 : _emerald600, size: 28),
+                              Icon(LucideIcons.database, color: hasError ? _rose600 : _emerald600, size: 28),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -530,7 +533,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.mark_email_read_rounded, color: _indigo600, size: 26),
+                                  const Icon(LucideIcons.mailCheck, color: _indigo600, size: 26),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
@@ -557,7 +560,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 child: OutlinedButton.icon(
                                   icon: isSendingTestEmail
                                       ? const LottieLoadingIndicator(size: 16, color: _indigo600)
-                                      : const Icon(Icons.send_rounded, size: 14),
+                                      : const Icon(LucideIcons.send, size: 14),
                                   label: Text(isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: _indigo600,
@@ -873,7 +876,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     if (_currentTab == 6) activeTitle = 'System Audit & Security Logs';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AtkPalette.canvas,
       drawer: showSidebar
           ? null
           : Drawer(
@@ -889,14 +892,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             ? null
             : Builder(
                 builder: (ctx) => IconButton(
-                  icon: const Icon(Icons.menu_rounded, color: _adminPrimary),
+                  icon: const Icon(LucideIcons.menu, color: _adminPrimary),
                   tooltip: 'Open navigation menu',
                   onPressed: () => Scaffold.of(ctx).openDrawer(),
                 ),
               ),
         title: Row(
           children: [
-            const Icon(Icons.shield_rounded, color: _indigo600, size: 24),
+            const Icon(LucideIcons.shield, color: _indigo600, size: 24),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -912,12 +915,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           ],
         ),
         backgroundColor: Colors.white,
-        elevation: 1,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AtkPalette.outline),
+        ),
         actions: [
           IconButton(
             icon: state.isRefreshing
                 ? const LottieLoadingIndicator(size: 18, color: _adminPrimary)
-                : const Icon(Icons.refresh_rounded, color: _adminPrimary),
+                : const Icon(LucideIcons.refreshCw, color: _adminPrimary),
             tooltip: 'Refresh Data',
             onPressed: state.isRefreshing ? null : _loadAllData,
           ),
@@ -951,7 +958,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   child: Row(
                     children: [
                       Icon(
-                        Icons.person_add_alt_1_rounded,
+                        LucideIcons.userRoundPlus,
                         size: 19,
                         color: _indigo600,
                       ),
@@ -970,7 +977,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   child: Row(
                     children: [
                       Icon(
-                        Icons.cloud_queue_rounded,
+                        LucideIcons.cloud,
                         size: 19,
                         color: _indigo600,
                       ),
@@ -989,7 +996,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   child: Row(
                     children: [
                       Icon(
-                        Icons.refresh_rounded,
+                        LucideIcons.refreshCw,
                         size: 19,
                         color: _adminPrimary,
                       ),
@@ -1009,7 +1016,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   child: Row(
                     children: [
                       Icon(
-                        Icons.logout_rounded,
+                        LucideIcons.logOut,
                         size: 19,
                         color: _rose600,
                       ),
@@ -1031,9 +1038,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: AtkPalette.canvas,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: AtkPalette.outline),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1042,7 +1049,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       radius: 12,
                       backgroundColor: _indigo600.withValues(alpha: 0.12),
                       child: const Icon(
-                        Icons.admin_panel_settings_rounded,
+                        LucideIcons.shieldUser,
                         size: 14,
                         color: _indigo600,
                       ),
@@ -1073,7 +1080,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     ],
                     const SizedBox(width: 4),
                     const Icon(
-                      Icons.keyboard_arrow_down_rounded,
+                      LucideIcons.chevronDown,
                       size: 18,
                       color: Colors.grey,
                     ),
@@ -1095,7 +1102,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: _rose600),
+                      const Icon(LucideIcons.circleAlert, size: 48, color: _rose600),
                       const SizedBox(height: 12),
                       Text(state.error ?? "", style: const TextStyle(color: _rose600), textAlign: TextAlign.center),
                       const SizedBox(height: 16),
@@ -1186,8 +1193,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 : null,
             icon: Icon(
               isDrawer
-                  ? Icons.close_rounded
-                  : (collapsed ? Icons.chevron_right_rounded : Icons.chevron_left_rounded),
+                  ? LucideIcons.x
+                  : (collapsed ? LucideIcons.chevronRight : LucideIcons.chevronLeft),
               size: 18,
               color: Colors.grey,
             ),
@@ -1208,7 +1215,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       _buildSidebarSection('CLINICAL OPERATIONS', collapsed: collapsed),
       _buildSidebarNavTile(
         label: 'Dashboard',
-        icon: Icons.dashboard_outlined,
+        icon: LucideIcons.layoutDashboard,
         isSelected: _currentTab == 0,
         collapsed: collapsed,
         isDrawer: isDrawer,
@@ -1216,7 +1223,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       ),
       _buildSidebarNavTile(
         label: 'Submissions (${state.submissionCount})',
-        icon: Icons.assignment_outlined,
+        icon: LucideIcons.clipboardList,
         isSelected: _currentTab == 1,
         collapsed: collapsed,
         isDrawer: isDrawer,
@@ -1224,7 +1231,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       ),
       _buildSidebarNavTile(
         label: 'Doctors (${state.doctorCount})',
-        icon: Icons.medical_services_outlined,
+        icon: LucideIcons.briefcaseMedical,
         isSelected: _currentTab == 2,
         collapsed: collapsed,
         isDrawer: isDrawer,
@@ -1235,7 +1242,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       _buildSidebarSection('POPULATION HEALTH', collapsed: collapsed),
       _buildSidebarNavTile(
         label: 'Participants (${state.patientCount})',
-        icon: Icons.people_outline,
+        icon: LucideIcons.usersRound,
         isSelected: _currentTab == 3,
         collapsed: collapsed,
         isDrawer: isDrawer,
@@ -1243,7 +1250,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       ),
       _buildSidebarNavTile(
         label: 'Analytics & Trends',
-        icon: Icons.trending_up_rounded,
+        icon: LucideIcons.trendingUp,
         isSelected: _currentTab == 4,
         collapsed: collapsed,
         isDrawer: isDrawer,
@@ -1254,7 +1261,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       _buildSidebarSection('SYSTEM & GOVERNANCE', collapsed: collapsed),
       _buildSidebarNavTile(
         label: 'Survey Editor',
-        icon: Icons.quiz_outlined,
+        icon: LucideIcons.listChecks,
         isSelected: _currentTab == 5,
         collapsed: collapsed,
         isDrawer: isDrawer,
@@ -1262,7 +1269,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       ),
       _buildSidebarNavTile(
         label: 'Audit Logs (${state.logCount})',
-        icon: Icons.history_edu_outlined,
+        icon: LucideIcons.bookOpenText,
         isSelected: _currentTab == 6,
         collapsed: collapsed,
         isDrawer: isDrawer,
@@ -1273,7 +1280,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       _buildSidebarSection('CLOUD INFRASTRUCTURE', collapsed: collapsed),
       _buildSidebarNavTile(
         label: 'AWS & Cloud Health',
-        icon: Icons.cloud_queue_rounded,
+        icon: LucideIcons.cloud,
         iconColor: _indigo600,
         isSelected: false,
         collapsed: collapsed,
@@ -1801,7 +1808,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.admin_panel_settings_outlined, color: _indigo600, size: 22),
+                    const Icon(LucideIcons.shieldUser, color: _indigo600, size: 22),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -1810,7 +1817,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.grey),
+                      icon: const Icon(LucideIcons.x, color: Colors.grey),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -1818,7 +1825,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 const SizedBox(height: 6),
                 const Text(
                   'All listed administrators can sign in on /admin using their email or username to monitor progress.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style: TextStyle(fontSize: 12, color: AtkPalette.muted),
                 ),
                 const SizedBox(height: 14),
                 if (admins.isEmpty)
@@ -1846,13 +1853,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
+                              color: AtkPalette.canvas,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(color: AtkPalette.outline),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.verified_user_outlined, size: 18, color: _indigo600),
+                                const Icon(LucideIcons.shieldCheck, size: 18, color: _indigo600),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
@@ -1894,7 +1901,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                       ),
                                       Text(
                                         email,
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                        style: const TextStyle(fontSize: 11, color: AtkPalette.muted),
                                       ),
                                       if (username.isNotEmpty)
                                         Text(
@@ -1915,7 +1922,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                       overlayColor: Colors.transparent,
                                     ),
                                     icon: const Icon(
-                                      Icons.delete_outline_rounded,
+                                      LucideIcons.trash2,
                                       size: 18,
                                       color: _rose600,
                                     ),
@@ -1958,7 +1965,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           Navigator.of(ctx).pop();
                           _openAddAdminDialog();
                         },
-                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                        icon: const Icon(LucideIcons.userRoundPlus, size: 16),
                         label: const Text('Add New Admin'),
                       ),
                     ],
@@ -2024,7 +2031,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           trailing: FilledButton.icon(
             key: const ValueKey('admin_add_new_admin_button'),
             onPressed: _openAddAdminDialog,
-            icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+            icon: const Icon(LucideIcons.userRoundPlus, size: 16),
             label: const Text('Add New Admin'),
             style: FilledButton.styleFrom(
               backgroundColor: _indigo600,
@@ -2046,14 +2053,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'REGISTERED USERS',
               '$totalUsers',
               '$registeredPatients PAT • $registeredDoctors DOC • $registeredAdmins ADM',
-              Icons.people_outline,
+              LucideIcons.usersRound,
               _indigo600,
             ),
             _buildKpiCard(
               'STAGE 2 COMPLETED',
               '$initialSurvey',
               'VIEW DETAILS',
-              Icons.assignment_turned_in_outlined,
+              LucideIcons.clipboardCheck,
               _emerald600,
               onTap: () => _selectTab(1),
             ),
@@ -2061,7 +2068,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'REGISTERED PATIENTS',
               '$registeredPatients',
               'ALL PATIENTS • $_malePatientCount M / $_femalePatientCount F',
-              Icons.person_search_outlined,
+              LucideIcons.userRoundSearch,
               const Color(0xFF9333EA),
               onTap: () => _selectTab(3),
             ),
@@ -2069,7 +2076,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'REGISTERED DOCTORS',
               '$registeredDoctors',
               'ALL DOCTORS REGISTERED',
-              Icons.medical_services_outlined,
+              LucideIcons.briefcaseMedical,
               _indigo600,
               onTap: () => _selectTab(2),
             ),
@@ -2077,7 +2084,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'REGISTERED ADMINS',
               '$registeredAdmins',
               'PLATFORM ADMINISTRATORS • + ADD',
-              Icons.admin_panel_settings_outlined,
+              LucideIcons.shieldUser,
               const Color(0xFF0F766E),
               onTap: () => _showRegisteredAdminsDialog(registeredAdmins),
             ),
@@ -2085,21 +2092,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'TOTAL SUBMISSIONS',
               '${visibleSubs.length}',
               'COMPLETED ASSESSMENTS',
-              Icons.folder_shared_outlined,
+              LucideIcons.folderOpen,
               _amber600,
             ),
             _buildKpiCard(
               'ACTIVE USERS',
               '$active7d',
               'LAST 7D ($active30d IN 30D)',
-              Icons.show_chart_rounded,
+              LucideIcons.chartLine,
               _emerald600,
             ),
             _buildKpiCard(
               'ADDICTION USERS',
               '$addictionUsers',
               'UNIQUE PATIENTS',
-              Icons.healing_outlined,
+              LucideIcons.bandage,
               const Color(0xFFEA580C),
               explanation:
                   'Counts registered patients who completed at least one initial '
@@ -2112,7 +2119,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'MENTAL USERS',
               '$mentalHealthUsers',
               'UNIQUE PATIENTS',
-              Icons.psychology_outlined,
+              LucideIcons.brain,
               const Color(0xFF0284C7),
               explanation:
                   'Counts registered patients who completed at least one mental '
@@ -2125,7 +2132,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'SCORE',
               '$_riskThreshold / $_criticalThreshold',
               'UNLOCK / CRITICAL • SET NUMBER',
-              Icons.tune_rounded,
+              LucideIcons.slidersHorizontal,
               _indigo600,
               onTap: () => _openEditThresholdDialog(
                 'threshold',
@@ -2152,7 +2159,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 return _buildActionNavCard(
                   title: 'CRITICAL RISK CASES',
                   subtitle: subText,
-                  icon: Icons.warning_amber_rounded,
+                  icon: LucideIcons.triangleAlert,
                   color: _rose600,
                   bgColor: _rose50,
                   onTap: () => _selectTab(1),
@@ -2162,7 +2169,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             _buildActionNavCard(
               title: 'CLINICIAN COVERAGE',
               subtitle: '${_doctors.length} Active Practitioners',
-              icon: Icons.health_and_safety_outlined,
+              icon: LucideIcons.shieldPlus,
               color: _indigo600,
               bgColor: _indigo50,
               onTap: () => _selectTab(2),
@@ -2170,7 +2177,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             _buildActionNavCard(
               title: 'FUNNEL & HOTSPOTS',
               subtitle: 'Cohort drop-off & area analytics',
-              icon: Icons.insights_rounded,
+              icon: LucideIcons.chartNoAxesCombined,
               color: _emerald600,
               bgColor: _emerald50,
               onTap: () => _selectTab(4),
@@ -2216,7 +2223,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                         ),
                         SizedBox(width: 6),
-                        Icon(Icons.arrow_forward_rounded, size: 14, color: _indigo600),
+                        Icon(LucideIcons.arrowRight, size: 14, color: _indigo600),
                       ],
                     ),
                   ),
@@ -2243,7 +2250,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           final badgeIcon = Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(color: isCritical ? _rose50 : Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
-                            child: Icon(isCritical ? Icons.warning_rounded : Icons.assignment_outlined, size: 16, color: isCritical ? _rose600 : Colors.grey.shade700),
+                            child: Icon(isCritical ? LucideIcons.triangleAlert : LucideIcons.clipboardList, size: 16, color: isCritical ? _rose600 : Colors.grey.shade700),
                           );
                           final detailsCol = Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2316,7 +2323,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }) {
     final content = Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AtkPalette.outline)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2328,16 +2335,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.5),
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AtkPalette.muted, letterSpacing: 0.5),
                 ),
               ),
               const SizedBox(width: 6),
               if (explanation == null)
-                Icon(icon, size: 16, color: color)
+                AtkIconBadge(icon: icon, color: color, size: 32)
               else
                 IconButton(
                   tooltip: 'About ${title.toLowerCase()}',
-                  icon: Icon(Icons.info_outline, size: 18, color: color),
+                  icon: AtkIconBadge(icon: LucideIcons.info, color: color, size: 32),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   onPressed: () => showSelectableDialog<void>(
@@ -2381,10 +2388,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     if (onTap == null) return content;
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: NoSplashInkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: content,
       ),
     );
@@ -2410,7 +2417,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.grey, size: 18),
+            const Icon(LucideIcons.chevronRight, color: Colors.grey, size: 18),
           ],
         ),
       ),
@@ -2440,7 +2447,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 ),
               ),
               if (title.contains('GENDER'))
-                const Icon(Icons.wc_rounded, size: 14, color: _indigo600),
+                const Icon(LucideIcons.venusAndMars, size: 14, color: _indigo600),
             ],
           ),
           const SizedBox(height: 10),
@@ -2464,12 +2471,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           if (isMale)
                             const Padding(
                               padding: EdgeInsets.only(right: 6),
-                              child: Icon(Icons.male_rounded, size: 14, color: Colors.blue),
+                              child: Icon(LucideIcons.mars, size: 14, color: Colors.blue),
                             )
                           else if (isFemale)
                             const Padding(
                               padding: EdgeInsets.only(right: 6),
-                              child: Icon(Icons.female_rounded, size: 14, color: Colors.pink),
+                              child: Icon(LucideIcons.venus, size: 14, color: Colors.pink),
                             ),
                           Flexible(
                             child: Text(
@@ -2526,7 +2533,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           subtitle: 'CLINICAL CASE REVIEW, RISK SCORES & CLINICIAN ASSIGNMENT',
           trailing: FilledButton.icon(
             onPressed: _exportSubmissionsCsv,
-            icon: const Icon(Icons.download_rounded, size: 16),
+            icon: const Icon(LucideIcons.download, size: 16),
             label: const Text('Export CSV'),
             style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
           ),
@@ -2542,7 +2549,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               controller: _submissionSearchCtrl,
               decoration: InputDecoration(
                 hintText: 'Search by participant name or email...',
-                prefixIcon: const Icon(Icons.search, size: 18),
+                prefixIcon: const Icon(LucideIcons.search, size: 18),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -2599,7 +2606,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     final iconBox = Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(color: isCritical ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(8)),
-                      child: Icon(isCritical ? Icons.warning_rounded : Icons.description_outlined, color: isCritical ? _rose600 : _indigo600, size: 20),
+                      child: Icon(isCritical ? LucideIcons.triangleAlert : LucideIcons.fileText, color: isCritical ? _rose600 : _indigo600, size: 20),
                     );
                     final infoColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2629,7 +2636,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         IconButton(
                           icon: isBusy
                               ? const LottieLoadingIndicator(size: 14, color: _rose600)
-                              : const Icon(Icons.delete_outline, size: 16, color: _rose600),
+                              : const Icon(LucideIcons.trash2, size: 16, color: _rose600),
                           tooltip: 'Delete Submission',
                           onPressed: (id.isEmpty || isBusy)
                               ? null
@@ -2727,9 +2734,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: AtkPalette.canvas,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AtkPalette.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2740,7 +2747,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             style: const TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF64748B),
+              color: AtkPalette.muted,
               letterSpacing: 0.4,
             ),
           ),
@@ -2828,7 +2835,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        isCritical ? Icons.warning_amber_rounded : Icons.assignment_turned_in_rounded,
+                        isCritical ? LucideIcons.triangleAlert : LucideIcons.clipboardCheck,
                         color: Colors.white,
                         size: 22,
                       ),
@@ -2844,13 +2851,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                           Text(
                             '$patientName • $stage (Score: $score)',
-                            style: TextStyle(fontSize: 12, color: isCritical ? _rose600 : const Color(0xFF64748B), fontWeight: FontWeight.w600),
+                            style: TextStyle(fontSize: 12, color: isCritical ? _rose600 : AtkPalette.muted, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                      icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -2888,9 +2895,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             return Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: AtkPalette.canvas,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(color: AtkPalette.outline),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2916,7 +2923,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                             padding: const EdgeInsets.only(bottom: 2),
                                             child: Text(
                                               section.toUpperCase(),
-                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AtkPalette.muted),
                                             ),
                                           ),
                                         Text(
@@ -2942,9 +2949,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   alignment: Alignment.centerRight,
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF475569),
+                      foregroundColor: AtkPalette.muted,
                       overlayColor: Colors.transparent,
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      side: const BorderSide(color: AtkPalette.fieldOutline),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
@@ -2985,7 +2992,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.add, size: 16),
+                Icon(LucideIcons.plus, size: 16),
                 SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -3013,10 +3020,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             final criticalPatientsCount = _patients.where((p) => p['isCriticalRisk'] == true).length;
             return _responsiveKpiGrid(
               children: [
-                _buildKpiCard('TOTAL CLINICIANS', '${_doctors.length}', 'REGISTERED PRACTITIONERS', Icons.medical_services_outlined, _indigo600),
-                _buildKpiCard('PINCODES COVERED', '${coveredPins.length}', 'ACTIVE DISTRICTS', Icons.map_outlined, _emerald600),
-                _buildKpiCard('COVERAGE REACH', '${_patients.length} Patients', 'LINKED IN TERRITORY', Icons.people_outline, _indigo600),
-                _buildKpiCard('CRITICAL IN TERRITORY', '$criticalPatientsCount Alerts', 'DIRECT CLINICAL ALERTS', Icons.warning_amber_rounded, _rose600),
+                _buildKpiCard('TOTAL CLINICIANS', '${_doctors.length}', 'REGISTERED PRACTITIONERS', LucideIcons.briefcaseMedical, _indigo600),
+                _buildKpiCard('PINCODES COVERED', '${coveredPins.length}', 'ACTIVE DISTRICTS', LucideIcons.map, _emerald600),
+                _buildKpiCard('COVERAGE REACH', '${_patients.length} Patients', 'LINKED IN TERRITORY', LucideIcons.usersRound, _indigo600),
+                _buildKpiCard('CRITICAL IN TERRITORY', '$criticalPatientsCount Alerts', 'DIRECT CLINICAL ALERTS', LucideIcons.triangleAlert, _rose600),
               ],
             );
           },
@@ -3027,7 +3034,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           controller: _doctorSearchCtrl,
           decoration: InputDecoration(
             hintText: 'Search by name, email, specialization, or pincode...',
-            prefixIcon: const Icon(Icons.search, size: 18),
+            prefixIcon: const Icon(LucideIcons.search, size: 18),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
@@ -3065,7 +3072,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: AtkPalette.outline),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x080F172A),
@@ -3125,7 +3132,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             const SizedBox(width: 6),
                             const Icon(
-                              Icons.verified_rounded,
+                              LucideIcons.badgeCheck,
                               size: 16,
                               color: _emerald600,
                             ),
@@ -3134,12 +3141,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            const Icon(Icons.mail_outline_rounded, size: 13, color: Color(0xFF94A3B8)),
+                            const Icon(LucideIcons.mail, size: 13, color: Color(0xFF94A3B8)),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
                                 doc['email'] ?? '',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                style: const TextStyle(fontSize: 12, color: AtkPalette.muted),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -3182,12 +3189,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         decoration: BoxDecoration(
                           color: const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: AtkPalette.outline),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.pin_drop_outlined, size: 11, color: Color(0xFF64748B)),
+                            const Icon(LucideIcons.mapPin, size: 11, color: AtkPalette.muted),
                             const SizedBox(width: 3),
                             Text(
                               pin,
@@ -3208,10 +3215,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: AtkPalette.canvas,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.people_alt_outlined, size: 16, color: Color(0xFF64748B)),
+                          child: const Icon(LucideIcons.usersRound, size: 16, color: AtkPalette.muted),
                         ),
                         const SizedBox(width: 8),
                         Flexible(
@@ -3249,11 +3256,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             child: Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: AtkPalette.canvas,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(color: AtkPalette.outline),
                               ),
-                              child: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF475569)),
+                              child: const Icon(LucideIcons.pencil, size: 16, color: AtkPalette.muted),
                             ),
                           ),
                         ),
@@ -3315,7 +3322,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: const Color(0x33E11D48)),
                               ),
-                              child: const Icon(Icons.delete_outline_rounded, size: 16, color: _rose600),
+                              child: const Icon(LucideIcons.trash2, size: 16, color: _rose600),
                             ),
                           ),
                         ),
@@ -3440,7 +3447,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 ],
                               ),
                               child: Icon(
-                                doctor == null ? Icons.person_add_alt_1_rounded : Icons.edit_note_rounded,
+                                doctor == null ? LucideIcons.userRoundPlus : LucideIcons.filePenLine,
                                 color: Colors.white,
                                 size: 24,
                               ),
@@ -3464,13 +3471,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                     doctor == null
                                         ? 'Add a clinical practitioner and map regional coverage pincodes.'
                                         : 'Update credentials, service pincodes, and contact details.',
-                                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                    style: const TextStyle(fontSize: 12, color: AtkPalette.muted),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                              icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
                               onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
                             ),
                           ],
@@ -3491,7 +3498,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.error_outline_rounded, size: 18, color: _rose600),
+                                const Icon(LucideIcons.circleAlert, size: 18, color: _rose600),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -3515,17 +3522,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           decoration: InputDecoration(
                             hintText: 'e.g. Umesh Janwar (add Dr. manually if desired)',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(Icons.badge_outlined, color: _indigo600, size: 20),
+                            prefixIcon: const Icon(LucideIcons.idCard, color: _indigo600, size: 20),
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: AtkPalette.canvas,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -3547,19 +3554,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           decoration: InputDecoration(
                             hintText: 'doctor@hospital.org',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(Icons.alternate_email_rounded, color: _indigo600, size: 20),
+                            prefixIcon: const Icon(LucideIcons.atSign, color: _indigo600, size: 20),
                             filled: true,
-                            fillColor: doctor == null ? const Color(0xFFF8FAFC) : const Color(0xFFF1F5F9),
+                            fillColor: doctor == null ? AtkPalette.canvas : const Color(0xFFF1F5F9),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                             helperText: doctor == null ? null : 'Email cannot be changed after initial registration',
                             helperStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -3597,19 +3604,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           decoration: InputDecoration(
                             hintText: 'e.g. 302017, 302018, 302019',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(Icons.map_outlined, color: _indigo600, size: 20),
+                            prefixIcon: const Icon(LucideIcons.map, color: _indigo600, size: 20),
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: AtkPalette.canvas,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                             helperText: 'Comma-separated 6-digit PIN codes for automated patient routing',
-                            helperStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+                            helperStyle: const TextStyle(color: AtkPalette.muted, fontSize: 11),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -3631,17 +3638,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           decoration: InputDecoration(
                             hintText: 'e.g. 9876543210',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(Icons.phone_outlined, color: _indigo600, size: 20),
+                            prefixIcon: const Icon(LucideIcons.phone, color: _indigo600, size: 20),
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: AtkPalette.canvas,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                              borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -3661,9 +3668,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             children: [
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF64748B),
+                                  foregroundColor: AtkPalette.muted,
                                   overlayColor: Colors.transparent,
-                                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                  side: const BorderSide(color: AtkPalette.fieldOutline),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                                 ),
@@ -3673,7 +3680,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               Container(
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
-                                    colors: [_indigo600, Color(0xFF4338CA)],
+                                    colors: [_indigo600, AtkPalette.brand],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   ),
@@ -3765,7 +3772,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                         },
                                   icon: isSubmitting
                                       ? const LottieLoadingIndicator(size: 20, color: Colors.white)
-                                      : const Icon(Icons.check_circle_outline_rounded, size: 18),
+                                      : const Icon(LucideIcons.circleCheck, size: 18),
                                   label: Text(
                                     doctor == null ? 'Save Clinician' : 'Update Clinician',
                                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
@@ -3826,7 +3833,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.male_rounded, size: 14, color: Colors.blue),
+                  const Icon(LucideIcons.mars, size: 14, color: Colors.blue),
                   const SizedBox(width: 4),
                   Text('Male: $_malePatientCount', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blue)),
                 ],
@@ -3838,7 +3845,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.female_rounded, size: 14, color: Colors.pink),
+                  const Icon(LucideIcons.venus, size: 14, color: Colors.pink),
                   const SizedBox(width: 4),
                   Text('Female: $_femalePatientCount', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.pink)),
                 ],
@@ -3852,7 +3859,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           controller: _patientSearchCtrl,
           decoration: InputDecoration(
             hintText: 'Search by participant name or email...',
-            prefixIcon: const Icon(Icons.search, size: 18),
+            prefixIcon: const Icon(LucideIcons.search, size: 18),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
@@ -3922,9 +3929,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (isMale)
-                                const Icon(Icons.male_rounded, size: 12, color: Colors.blue)
+                                const Icon(LucideIcons.mars, size: 12, color: Colors.blue)
                               else if (isFemale)
-                                const Icon(Icons.female_rounded, size: 12, color: Colors.pink),
+                                const Icon(LucideIcons.venus, size: 12, color: Colors.pink),
                               const SizedBox(width: 2),
                               Text(
                                 '${p['gender'] ?? 'Not specified'}',
@@ -3940,7 +3947,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       ],
                     );
                     final viewUserBtn = OutlinedButton.icon(
-                      icon: const Icon(Icons.visibility_outlined, size: 14, color: _indigo600),
+                      icon: const Icon(LucideIcons.eye, size: 14, color: _indigo600),
                       label: const Text('View User', style: TextStyle(fontSize: 11, color: _indigo600)),
                       onPressed: () => _openPatientDetailsAndHistoryModal(
                         Map<String, dynamic>.from(p),
@@ -4041,7 +4048,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     CircleAvatar(
                       radius: 22,
                       backgroundColor: _indigo50,
-                      child: const Icon(Icons.person_outline_rounded, color: _indigo600),
+                      child: const Icon(LucideIcons.userRound, color: _indigo600),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -4054,13 +4061,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                           Text(
                             patEmail.isNotEmpty ? patEmail : 'No email recorded',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontSize: 12, color: AtkPalette.muted),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                      icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -4084,7 +4091,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   ],
                 ),
                 const SizedBox(height: 18),
-                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                const Divider(height: 1, color: AtkPalette.outline),
                 const SizedBox(height: 14),
                 Text(
                   'Assessment History (${history.length})',
@@ -4112,10 +4119,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             return Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: AtkPalette.canvas,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: isCrit ? _rose600.withValues(alpha: 0.35) : const Color(0xFFE2E8F0),
+                                  color: isCrit ? _rose600.withValues(alpha: 0.35) : AtkPalette.outline,
                                 ),
                               ),
                               child: Row(
@@ -4135,7 +4142,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                         if (ts.isNotEmpty)
                                           Text(
                                             'Completed: $ts',
-                                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                            style: const TextStyle(fontSize: 11, color: AtkPalette.muted),
                                           ),
                                       ],
                                     ),
@@ -4191,7 +4198,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           subtitle: 'COHORT DROP-OFF FUNNEL, RISK SEVERITY BREAKDOWNS & GEOGRAPHIC HOTSPOTS',
           trailing: FilledButton.icon(
             onPressed: _exportAnalyticsCsv,
-            icon: const Icon(Icons.download_rounded, size: 16),
+            icon: const Icon(LucideIcons.download, size: 16),
             label: const Text('Export CSV'),
             style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
           ),
@@ -4212,23 +4219,23 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 : (_analytics['topRiskAreaTotal'] as num?)?.toInt() ?? 0;
             return _responsiveKpiGrid(
               children: [
-                _buildKpiCard('COMPLETED ASSESSMENTS', '$completedSubs', 'STAGE 2 & STAGE 3', Icons.check_circle_outline, _indigo600),
+                _buildKpiCard('COMPLETED ASSESSMENTS', '$completedSubs', 'STAGE 2 & STAGE 3', LucideIcons.circleCheck, _indigo600),
                 _buildKpiCard(
                   'CRITICAL SEVERITY ALERTS',
                   '$criticalAlerts',
                   'SCORE >= $_criticalThreshold • TAP TO SET THRESHOLD',
-                  Icons.warning_rounded,
+                  LucideIcons.triangleAlert,
                   _rose600,
                   onTap: () => _openEditThresholdDialog('criticalValue', _criticalThreshold),
                 ),
-                _buildKpiCard('OVERALL CRITICAL RATE', '$criticalRate%', 'COHORT RATIO', Icons.pie_chart_outline, _amber600),
+                _buildKpiCard('OVERALL CRITICAL RATE', '$criticalRate%', 'COHORT RATIO', LucideIcons.chartPie, _amber600),
                 _buildKpiCard(
                   'TOP RISK AREA',
                   topPin != 'None' && topCriticalCount > 0 ? '$topPin ($topCriticalCount)' : topPin,
                   topPin != 'None'
                       ? '$topCriticalCount CRITICAL • $topTotalCount TOTAL'
                       : 'HIGHEST CRITICAL DENSITY',
-                  Icons.pin_drop_outlined,
+                  LucideIcons.mapPin,
                   _rose600,
                 ),
               ],
@@ -4414,7 +4421,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           Expanded(
             child: Row(
               children: [
-                Icon(Icons.circle, color: color, size: 10),
+                Icon(LucideIcons.circle, color: color, size: 10),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -4592,8 +4599,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           breakpoint: 760,
           gap: 12,
           children: [
-            _buildThresholdCard('STAGE 3 UNLOCK', '$threshold', 'Min score required to unlock Stage 3 detailed modules', Icons.lock_open_rounded, _indigo600, () => _openEditThresholdDialog('threshold', threshold)),
-            _buildThresholdCard('CRITICAL VALUE', '$criticalVal', 'Score threshold for highlighting critical severity risk', Icons.notification_important_rounded, _rose600, () => _openEditThresholdDialog('criticalValue', criticalVal)),
+            _buildThresholdCard('STAGE 3 UNLOCK', '$threshold', 'Min score required to unlock Stage 3 detailed modules', LucideIcons.lockOpen, _indigo600, () => _openEditThresholdDialog('threshold', threshold)),
+            _buildThresholdCard('CRITICAL VALUE', '$criticalVal', 'Score threshold for highlighting critical severity risk', LucideIcons.bellRing, _rose600, () => _openEditThresholdDialog('criticalValue', criticalVal)),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
@@ -4607,7 +4614,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   const SizedBox(height: 6),
                   OutlinedButton.icon(
                     onPressed: _openEditEmailTemplateDialog,
-                    icon: const Icon(Icons.edit_note_rounded, size: 14),
+                    icon: const Icon(LucideIcons.filePenLine, size: 14),
                     label: const Text('Edit Template', style: TextStyle(fontSize: 11)),
                   ),
                 ],
@@ -4694,7 +4701,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         Text((activeSection['name'] ?? activeSection['title'] ?? 'Question Bank').toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _adminPrimary)),
                         FilledButton.icon(
                           onPressed: () => _openAddQuestionDialog((activeSection['name'] ?? activeSection['title'])?.toString()),
-                          icon: const Icon(Icons.add, size: 14),
+                          icon: const Icon(LucideIcons.plus, size: 14),
                           label: const Text('Add Question', style: TextStyle(fontSize: 11)),
                           style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                         ),
@@ -4707,7 +4714,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     controller: _questionSearchCtrl,
                     decoration: InputDecoration(
                       hintText: 'Filter questions...',
-                      prefixIcon: const Icon(Icons.search, size: 16),
+                      prefixIcon: const Icon(LucideIcons.search, size: 16),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -4732,7 +4739,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.drag_indicator_rounded, color: Colors.grey, size: 18),
+                              const Icon(LucideIcons.gripVertical, color: Colors.grey, size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
@@ -4793,7 +4800,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey)),
-              IconButton(icon: const Icon(Icons.edit, size: 14, color: Colors.grey), onPressed: onEdit),
+              IconButton(icon: const Icon(LucideIcons.pencil, size: 14, color: Colors.grey), onPressed: onEdit),
             ],
           ),
           Text(val, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: color)),
@@ -4874,7 +4881,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 20),
+                          child: const Icon(LucideIcons.mailCheck, color: Colors.white, size: 20),
                         ),
                         const SizedBox(width: 14),
                         const Expanded(
@@ -4882,12 +4889,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Follow-Up Email Template', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary)),
-                              Text('Dispatched automatically when severe critical scores are flagged', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              Text('Dispatched automatically when severe critical scores are flagged', style: TextStyle(fontSize: 11, color: AtkPalette.muted)),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                          icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
                           onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
                         ),
                       ],
@@ -4899,11 +4906,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       controller: subjCtrl,
                       enabled: !isSubmitting,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.title_rounded, color: _indigo600, size: 20),
+                        prefixIcon: const Icon(LucideIcons.type, color: _indigo600, size: 20),
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        fillColor: AtkPalette.canvas,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AtkPalette.fieldOutline)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AtkPalette.fieldOutline)),
                         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
                       ),
                     ),
@@ -4917,9 +4924,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       decoration: InputDecoration(
                         errorText: dialogError,
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        fillColor: AtkPalette.canvas,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AtkPalette.fieldOutline)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AtkPalette.fieldOutline)),
                         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
                       ),
                     ),
@@ -4933,9 +4940,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         children: [
                           OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF64748B),
+                              foregroundColor: AtkPalette.muted,
                               overlayColor: Colors.transparent,
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              side: const BorderSide(color: AtkPalette.fieldOutline),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                             ),
@@ -5034,7 +5041,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.help_outline_rounded, color: Colors.white, size: 20),
+                          child: const Icon(LucideIcons.circleHelp, color: Colors.white, size: 20),
                         ),
                         const SizedBox(width: 14),
                         const Expanded(
@@ -5042,12 +5049,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Add Question to Section', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _adminPrimary)),
-                              Text('Configure item prompt and clinical telemetry', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              Text('Configure item prompt and clinical telemetry', style: TextStyle(fontSize: 11, color: AtkPalette.muted)),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8)),
+                          icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
                           onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
                         ),
                       ],
@@ -5062,9 +5069,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         hintText: 'e.g. How often do you experience withdrawal symptoms?',
                         errorText: dialogError,
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        fillColor: AtkPalette.canvas,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AtkPalette.fieldOutline)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AtkPalette.fieldOutline)),
                         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _indigo600, width: 2)),
                       ),
                     ),
@@ -5078,9 +5085,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         children: [
                           OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF64748B),
+                              foregroundColor: AtkPalette.muted,
                               overlayColor: Colors.transparent,
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              side: const BorderSide(color: AtkPalette.fieldOutline),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                             ),
@@ -5163,13 +5170,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             children: [
               FilledButton.icon(
                 onPressed: _exportLogsCsv,
-                icon: const Icon(Icons.download_rounded, size: 16),
+                icon: const Icon(LucideIcons.download, size: 16),
                 label: const Text('Export CSV'),
                 style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
               ),
               OutlinedButton.icon(
                 onPressed: _purgeLogs,
-                icon: const Icon(Icons.delete_sweep_rounded, size: 16, color: _rose600),
+                icon: const Icon(LucideIcons.brushCleaning, size: 16, color: _rose600),
                 label: const Text('Purge Logs', style: TextStyle(color: _rose600)),
                 style: OutlinedButton.styleFrom(side: const BorderSide(color: _rose600), overlayColor: Colors.transparent),
               ),
@@ -5368,8 +5375,8 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                         ),
                         child: Icon(
                           isCritical
-                              ? Icons.notification_important_rounded
-                              : Icons.lock_open_rounded,
+                              ? LucideIcons.bellRing
+                              : LucideIcons.lockOpen,
                           color: Colors.white,
                           size: 20,
                         ),
@@ -5399,7 +5406,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                                         : 'Required score to unlock in-depth modules'),
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF64748B),
+                                color: AtkPalette.muted,
                               ),
                             ),
                           ],
@@ -5407,7 +5414,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                       ),
                       IconButton(
                         icon: const Icon(
-                          Icons.close_rounded,
+                          LucideIcons.x,
                           color: Color(0xFF94A3B8),
                         ),
                         onPressed: status.isSubmitting
@@ -5436,20 +5443,20 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                     decoration: InputDecoration(
                       hintText: 'Enter numeric score threshold (e.g. 30)',
                       prefixIcon: Icon(
-                        Icons.speed_rounded,
+                        LucideIcons.gauge,
                         color: isCritical ? _rose600 : _indigo600,
                         size: 20,
                       ),
                       errorText: widget.editBoth ? null : status.error,
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
+                      fillColor: AtkPalette.canvas,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -5479,20 +5486,20 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                       decoration: InputDecoration(
                         hintText: 'Enter critical score threshold (e.g. 50)',
                         prefixIcon: const Icon(
-                          Icons.notification_important_rounded,
+                          LucideIcons.bellRing,
                           color: _rose600,
                           size: 20,
                         ),
                         errorText: status.error,
                         filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
+                        fillColor: AtkPalette.canvas,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          borderSide: const BorderSide(color: AtkPalette.fieldOutline),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -5511,9 +5518,9 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                       children: [
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF64748B),
+                            foregroundColor: AtkPalette.muted,
                             overlayColor: Colors.transparent,
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            side: const BorderSide(color: AtkPalette.fieldOutline),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -5583,8 +5590,8 @@ class _AddAdminDialog extends StatefulWidget {
 }
 
 class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
-  static const _adminPrimary = Color(0xFF0F172A);
-  static const _indigo600 = Color(0xFF4F46E5);
+  static const _adminPrimary = AtkPalette.ink;
+  static const _indigo600 = AtkPalette.brand;
   static const _rose600 = Color(0xFFE11D48);
   static const _rose50 = Color(0xFFFFF1F2);
 
@@ -5719,18 +5726,18 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
   }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      borderSide: const BorderSide(color: AtkPalette.fieldOutline),
     );
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
       helperText: helper,
-      helperStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+      helperStyle: const TextStyle(color: AtkPalette.muted, fontSize: 11),
       helperMaxLines: 2,
       prefixIcon: Icon(icon, color: _indigo600, size: 19),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: AtkPalette.canvas,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: border,
       enabledBorder: border,
@@ -5774,7 +5781,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
-                          Icons.person_add_alt_1_rounded,
+                          LucideIcons.userRoundPlus,
                           color: Colors.white,
                           size: 22,
                         ),
@@ -5797,7 +5804,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                               'Grant another administrator access to view platform progress',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF64748B),
+                                color: AtkPalette.muted,
                               ),
                             ),
                           ],
@@ -5805,7 +5812,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                       ),
                       IconButton(
                         icon: const Icon(
-                          Icons.close_rounded,
+                          LucideIcons.x,
                           color: Color(0xFF94A3B8),
                         ),
                         onPressed: state.isSubmitting
@@ -5829,7 +5836,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.error_outline_rounded,
+                            LucideIcons.circleAlert,
                             size: 16,
                             color: _rose600,
                           ),
@@ -5867,7 +5874,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                     },
                     decoration: _inputDecoration(
                       hint: 'e.g. Priya Sharma',
-                      icon: Icons.badge_outlined,
+                      icon: LucideIcons.idCard,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -5897,7 +5904,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                     },
                     decoration: _inputDecoration(
                       hint: 'e.g. priya@novtek.com',
-                      icon: Icons.alternate_email_rounded,
+                      icon: LucideIcons.atSign,
                       helper:
                           'Can sign in on /admin using this email or the username before @',
                     ),
@@ -5928,7 +5935,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                           textInputAction: TextInputAction.next,
                           decoration: _inputDecoration(
                             hint: 'Six-digit code',
-                            icon: Icons.pin_outlined,
+                            icon: LucideIcons.keyRound,
                             helper: state.otpEmail == null
                                 ? null
                                 : 'Code sent. It expires in 10 minutes.',
@@ -5973,15 +5980,15 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                     },
                     decoration: _inputDecoration(
                       hint: 'Minimum 8 characters',
-                      icon: Icons.lock_outline_rounded,
+                      icon: LucideIcons.lockKeyhole,
                       suffixIcon: IconButton(
                         style: IconButton.styleFrom(
                           overlayColor: Colors.transparent,
                         ),
                         icon: Icon(
                           state.obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                              ? LucideIcons.eye
+                              : LucideIcons.eyeOff,
                           size: 18,
                           color: const Color(0xFF94A3B8),
                         ),
@@ -6015,15 +6022,15 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                     onSubmitted: (_) => _submit(),
                     decoration: _inputDecoration(
                       hint: 'Re-enter password',
-                      icon: Icons.verified_user_outlined,
+                      icon: LucideIcons.shieldCheck,
                       suffixIcon: IconButton(
                         style: IconButton.styleFrom(
                           overlayColor: Colors.transparent,
                         ),
                         icon: Icon(
                           state.obscureConfirmPassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                              ? LucideIcons.eye
+                              : LucideIcons.eyeOff,
                           size: 18,
                           color: const Color(0xFF94A3B8),
                         ),
@@ -6044,7 +6051,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                       children: [
                         TextButton(
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF64748B),
+                            foregroundColor: AtkPalette.muted,
                             overlayColor: Colors.transparent,
                           ),
                           onPressed: state.isSubmitting

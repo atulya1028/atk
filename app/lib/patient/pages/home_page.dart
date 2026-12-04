@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/pages/profile_page.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/patient_dashboard.dart';
@@ -14,10 +16,10 @@ class HomePage extends StatelessWidget {
 
   final String email;
 
-  static const _teal = Color(0xFF197278);
-  static const _ink = Color(0xFF283D3B);
+  static const _teal = AtkPalette.clinical;
+  static const _ink = AtkPalette.clinicalInk;
   static const _muted = Color(0xFF777D7C);
-  static const _canvas = Color(0xFFF7F8F9);
+  static const _canvas = AtkPalette.canvas;
 
   Future<void> _logout(BuildContext context) async {
     final signedOut = await showLottieSignOutProgress(
@@ -115,16 +117,16 @@ class HomePage extends StatelessWidget {
                 onDestinationSelected: context.read<HomeCubit>().selectTab,
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
+                  icon: Icon(LucideIcons.house),
+                  selectedIcon: Icon(LucideIcons.house),
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.fact_check_outlined),
+                  icon: Icon(LucideIcons.clipboardCheck),
                   label: 'View Progress',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.account_circle_outlined),
+                  icon: Icon(LucideIcons.circleUserRound),
                   label: 'Account',
                 ),
               ],
@@ -286,7 +288,7 @@ class _Header extends StatelessWidget {
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                color: AtkPalette.brand.withValues(alpha: 0.12),
                 blurRadius: 12,
                 offset: const Offset(0, 3),
               ),
@@ -325,7 +327,7 @@ class _Header extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.health_and_safety,
+                        LucideIcons.shieldPlus,
                         size: 17,
                         color: HomePage._teal,
                       ),
@@ -340,7 +342,7 @@ class _Header extends StatelessWidget {
                         ),
                       ),
                       SizedBox(width: 7),
-                      Icon(Icons.swap_horiz, size: 17, color: HomePage._teal),
+                      Icon(LucideIcons.arrowLeftRight, size: 17, color: HomePage._teal),
                     ],
                   ),
                 ),
@@ -370,21 +372,21 @@ class _StatCard extends StatelessWidget {
   });
   const _StatCard.completed({required String value})
     : this._(
-        icon: Icons.assignment_turned_in,
+        icon: LucideIcons.clipboardCheck,
         valueColor: HomePage._teal,
         label: 'Surveys Completed',
         value: value,
       );
   const _StatCard.answers({required String value})
     : this._(
-        icon: Icons.forum,
+        icon: LucideIcons.messagesSquare,
         valueColor: const Color(0xFFC9483B),
         label: 'Total Answers',
         value: value,
       );
   const _StatCard.days({required String value})
     : this._(
-        icon: Icons.calendar_month,
+        icon: LucideIcons.calendarDays,
         valueColor: HomePage._ink,
         label: 'Survey Days',
         value: value,
@@ -459,7 +461,7 @@ class _QuoteCard extends StatelessWidget {
       ),
       child: const Column(
         children: [
-          Icon(Icons.format_quote, color: Color(0xFF9BC5C5), size: 34),
+          Icon(LucideIcons.quote, color: Color(0xFF9BC5C5), size: 34),
           SizedBox(height: 10),
           Text(
             '"You are stronger than you think."',
@@ -500,7 +502,7 @@ class _AssessmentCard extends StatelessWidget {
                 radius: 28,
                 backgroundColor: Color(0x447FFFFF),
                 child: Icon(
-                  Icons.assignment_turned_in_outlined,
+                  LucideIcons.clipboardCheck,
                   color: Colors.white,
                   size: 27,
                 ),
@@ -530,7 +532,7 @@ class _AssessmentCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward, color: Colors.white),
+              const Icon(LucideIcons.arrowRight, color: Colors.white),
             ],
           ),
         ),

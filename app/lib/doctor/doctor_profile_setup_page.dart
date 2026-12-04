@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
@@ -60,8 +62,8 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
   String? _specializationError;
   bool _isSaving = false;
 
-  static const Color _primaryColor = Color(0xFF197278);
-  static const Color _secondaryColor = Color(0xFF283D3B);
+  static const Color _primaryColor = AtkPalette.clinical;
+  static const Color _secondaryColor = AtkPalette.clinicalInk;
 
   @override
   void dispose() {
@@ -155,7 +157,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
         const SnackBar(
           content: Row(
             children: [
-              Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+              Icon(LucideIcons.circleCheck, color: Colors.white, size: 20),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -215,7 +217,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
 
   Widget _buildRegistration(BuildContext context, _RegistrationState state) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: AtkPalette.canvas,
       appBar: AppBar(
         leading: Center(
           child: BackNavigationButton(
@@ -272,7 +274,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
-                              Icons.medical_services_rounded,
+                              LucideIcons.briefcaseMedical,
                               color: Colors.white,
                               size: 26,
                             ),
@@ -314,7 +316,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.verified, color: Colors.lightGreenAccent, size: 16),
+                              const Icon(LucideIcons.badgeCheck, color: Colors.lightGreenAccent, size: 16),
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
@@ -352,7 +354,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
                     hintText: 'e.g. Jane Smith (add Dr. manually if desired)',
-                    prefixIcon: Icon(Icons.person_outline, color: _primaryColor),
+                    prefixIcon: Icon(LucideIcons.userRound, color: _primaryColor),
                   ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s\.\'-]")),
@@ -420,7 +422,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
                     hintText: 'e.g. 9876543210 (10 to 15 digits)',
-                    prefixIcon: Icon(Icons.phone_outlined, color: _primaryColor),
+                    prefixIcon: Icon(LucideIcons.phone, color: _primaryColor),
                   ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[\d+\-\s]')),
@@ -487,7 +489,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                         textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
                           hintText: 'e.g. 302017 or SW1A1AA',
-                          prefixIcon: const Icon(Icons.pin_drop_outlined, color: _primaryColor),
+                          prefixIcon: const Icon(LucideIcons.mapPin, color: _primaryColor),
                           counterText: '',
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -515,7 +517,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                           ),
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                         ),
-                        icon: const Icon(Icons.add_rounded, size: 20),
+                        icon: const Icon(LucideIcons.plus, size: 20),
                         label: const Text('Add'),
                       ),
                     ),
@@ -548,7 +550,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.info_outline, color: Colors.amber.shade800, size: 20),
+                        Icon(LucideIcons.info, color: Colors.amber.shade800, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -577,7 +579,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                           avatar: const CircleAvatar(
                             backgroundColor: _primaryColor,
                             radius: 10,
-                            child: Icon(Icons.location_on, size: 12, color: Colors.white),
+                            child: Icon(LucideIcons.mapPin, size: 12, color: Colors.white),
                           ),
                           label: Text(
                             pin,
@@ -587,7 +589,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                               color: _secondaryColor,
                             ),
                           ),
-                          deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                          deleteIcon: const Icon(LucideIcons.x, size: 16),
                           deleteIconColor: Colors.red.shade600,
                           onDeleted: () => _removePincode(index),
                           backgroundColor: _primaryColor.withValues(alpha: 0.08),
@@ -624,7 +626,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                               ),
                             ),
                             SizedBox(width: 8),
-                            Icon(Icons.arrow_forward_rounded, size: 20),
+                            Icon(LucideIcons.arrowRight, size: 20),
                           ],
                         ),
                 ),

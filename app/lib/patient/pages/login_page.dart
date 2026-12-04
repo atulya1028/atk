@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
@@ -19,11 +21,11 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  static const _teal = Color(0xFF4F46E5); // Brand Electric Indigo
-  static const _slate = Color(0xFF0F172A); // Dark Slate 900
-  static const _ink = Color(0xFF0F172A);
-  static const _muted = Color(0xFF64748B);
-  static const _border = Color(0xFFCBD5E1);
+  static const _teal = AtkPalette.brand; // Brand Electric Indigo
+  static const _slate = AtkPalette.ink; // Dark Slate 900
+  static const _ink = AtkPalette.ink;
+  static const _muted = AtkPalette.muted;
+  static const _border = AtkPalette.fieldOutline;
   static const _danger = Color(0xFFE11D48);
 
   final _formKey = GlobalKey<FormState>();
@@ -267,7 +269,7 @@ class _LoginPageState extends State<LoginPage> {
                   child: Container(
                     width: double.infinity,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF5F7F6),
+                      color: AtkPalette.canvas,
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(15),
                       ),
@@ -363,15 +365,15 @@ class _LoginPageState extends State<LoginPage> {
                                   state.isRegisterMode
                                       ? 'Create Password'
                                       : 'Enter Password',
-                                  icon: Icons.lock_outline,
+                                  icon: LucideIcons.lockKeyhole,
                                   suffixIcon: IconButton(
                                     onPressed: () => context
                                         .read<LoginCubit>()
                                         .togglePasswordVisibility(),
                                     icon: Icon(
                                       state.obscurePassword
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
+                                          ? LucideIcons.eyeOff
+                                          : LucideIcons.eye,
                                       color: _muted,
                                     ),
                                   ),
@@ -400,15 +402,15 @@ class _LoginPageState extends State<LoginPage> {
                                       context.read<LoginCubit>().clearError(),
                                   decoration: _fieldDecoration(
                                     'Confirm Password',
-                                    icon: Icons.lock_outline,
+                                    icon: LucideIcons.lockKeyhole,
                                     suffixIcon: IconButton(
                                       onPressed: () => context
                                           .read<LoginCubit>()
                                           .toggleConfirmPasswordVisibility(),
                                       icon: Icon(
                                         state.obscureConfirmPassword
-                                            ? Icons.visibility_off_outlined
-                                            : Icons.visibility_outlined,
+                                            ? LucideIcons.eyeOff
+                                            : LucideIcons.eye,
                                         color: _muted,
                                       ),
                                     ),
@@ -440,7 +442,7 @@ class _LoginPageState extends State<LoginPage> {
                                         ],
                                         decoration: _fieldDecoration(
                                           'Enter OTP',
-                                          icon: Icons.verified_user_outlined,
+                                          icon: LucideIcons.shieldCheck,
                                         ).copyWith(
                                           counterText: '',
                                           prefixIconConstraints:
@@ -617,7 +619,7 @@ class _LoginPageState extends State<LoginPage> {
 
   InputDecoration _fieldDecoration(
     String hint, {
-    IconData icon = Icons.email_outlined,
+    IconData icon = LucideIcons.mail,
     Widget? suffixIcon,
   }) {
     return InputDecoration(

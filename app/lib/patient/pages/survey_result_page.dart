@@ -1,3 +1,4 @@
+import 'package:atk/common/theme/atk_palette.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
@@ -22,7 +23,7 @@ class SurveyResultPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF8FAFC),
+    backgroundColor: AtkPalette.canvas,
     appBar: AppBar(
       leading: const Center(
         child: BackNavigationButton(fallbackRoute: '/home'),
@@ -39,7 +40,7 @@ class SurveyResultPage extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: AtkPalette.outline),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x0A0F172A),
@@ -61,7 +62,7 @@ class SurveyResultPage extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+                    color: AtkPalette.ink,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -77,7 +78,7 @@ class SurveyResultPage extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 14,
-                    color: Color(0xFF64748B),
+                    color: AtkPalette.muted,
                     height: 1.5,
                   ),
                 ),
@@ -86,7 +87,7 @@ class SurveyResultPage extends StatelessWidget {
                   width: double.infinity,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: AtkPalette.brand,
                       overlayColor: Colors.transparent,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       padding: const EdgeInsets.symmetric(vertical: 16),

@@ -1,3 +1,4 @@
+import 'package:atk/common/theme/atk_palette.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show BrowserContextMenu;
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -107,14 +108,20 @@ class MyApp extends StatelessWidget {
         focusColor: Colors.transparent,
         splashFactory: NoSplash.splashFactory,
         pageTransitionsTheme: noTransitions,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF4F46E5), // Electric Indigo
-          primary: const Color(0xFF4F46E5),
-          secondary: const Color(0xFF0F172A), // Slate Navy
-          tertiary: const Color(0xFF06B6D4), // Cyan Accent
-          surface: const Color(0xFFF8FAFC),
+        iconTheme: const IconThemeData(size: 22, color: AtkPalette.ink),
+        textTheme: const TextTheme(
+          headlineMedium: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.45),
+          headlineSmall: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.2),
+          titleLarge: TextStyle(fontWeight: FontWeight.w700),
         ),
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AtkPalette.brand, // Electric Indigo
+          primary: AtkPalette.brand,
+          secondary: AtkPalette.ink, // Slate Navy
+          tertiary: const Color(0xFF06B6D4), // Cyan Accent
+          surface: AtkPalette.surface,
+        ),
+        scaffoldBackgroundColor: AtkPalette.canvas,
         appBarTheme: const AppBarTheme(
           elevation: 0,
           scrolledUnderElevation: 0,
@@ -122,24 +129,25 @@ class MyApp extends StatelessWidget {
           centerTitle: true,
           titleTextStyle: TextStyle(
             fontFamily: 'Inter',
-            color: Color(0xFF0F172A),
+            color: AtkPalette.ink,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
-          iconTheme: IconThemeData(color: Color(0xFF0F172A)),
+          iconTheme: IconThemeData(color: AtkPalette.ink),
         ),
         cardTheme: CardThemeData(
           elevation: 2,
-          shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.06),
+          shadowColor: AtkPalette.ink.withValues(alpha: 0.06),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AtkPalette.outline),
           ),
-          color: Colors.white,
+          color: AtkPalette.surface,
           margin: EdgeInsets.zero,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFFF8FAFC),
+          fillColor: AtkPalette.field,
           hoverColor: Colors.transparent,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 18,
@@ -147,23 +155,23 @@ class MyApp extends StatelessWidget {
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+            borderSide: const BorderSide(color: AtkPalette.fieldOutline),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+            borderSide: const BorderSide(color: AtkPalette.fieldOutline),
           ),
           focusedBorder: const OutlineInputBorder(
             borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: Color(0xFF4F46E5), width: 2),
+            borderSide: BorderSide(color: AtkPalette.brand, width: 2),
           ),
-          labelStyle: const TextStyle(color: Color(0xFF64748B), fontFamily: 'Inter'),
-          floatingLabelStyle: const TextStyle(color: Color(0xFF4F46E5), fontFamily: 'Inter', fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(color: AtkPalette.muted, fontFamily: 'Inter'),
+          floatingLabelStyle: const TextStyle(color: AtkPalette.brand, fontFamily: 'Inter', fontWeight: FontWeight.w600),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             elevation: 0,
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: AtkPalette.brand,
             foregroundColor: Colors.white,
             minimumSize: const Size(double.infinity, 54),
             shape: RoundedRectangleBorder(
@@ -183,7 +191,7 @@ class MyApp extends StatelessWidget {
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             elevation: 0,
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: AtkPalette.brand,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -250,7 +258,7 @@ class MyApp extends StatelessWidget {
         ),
         scrollbarTheme: const ScrollbarThemeData(
           thickness: WidgetStatePropertyAll<double?>(6),
-          thumbColor: WidgetStatePropertyAll<Color?>(Color(0xFFCBD5E1)),
+          thumbColor: WidgetStatePropertyAll<Color?>(AtkPalette.fieldOutline),
           trackColor: noOverlay,
           trackBorderColor: noOverlay,
         ),

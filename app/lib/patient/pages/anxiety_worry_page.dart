@@ -1,3 +1,4 @@
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/wellbeing_check_in_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,7 +44,7 @@ class AnxietyWorryPage extends StatelessWidget {
         prompt: '2. How often does this feeling occur?',
         options: frequencies,
       ),
-      disclaimerIcon: Icons.lock_outline,
+      disclaimerIcon: LucideIcons.lockKeyhole,
       disclaimerText:
           'Your responses are intended to help you reflect on your wellbeing. This is not a medical diagnosis.',
     );

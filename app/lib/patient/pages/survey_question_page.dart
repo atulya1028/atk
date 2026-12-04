@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
@@ -27,9 +29,9 @@ class SurveyQuestionPage extends StatefulWidget {
 }
 
 class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
-  static const _teal = Color(0xFF4F46E5);
-  static const _bg = Color(0xFFF8FAFC);
-  static const _optionBorder = Color(0xFFCBD5E1);
+  static const _teal = AtkPalette.brand;
+  static const _bg = AtkPalette.canvas;
+  static const _optionBorder = AtkPalette.fieldOutline;
 
   late final _controller = PageController(
     initialPage: context.read<SurveyQuestionCubit>().state.page.clamp(
@@ -244,7 +246,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                                 child: OutlinedButton.icon(
                                   onPressed: cubit.previousPage,
                                   icon: const Icon(
-                                    Icons.arrow_back_rounded,
+                                    LucideIcons.arrowLeft,
                                     size: 18,
                                   ),
                                   label: const Text('Previous'),
@@ -265,7 +267,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                                 child: FilledButton.icon(
                                   onPressed: cubit.nextPage,
                                   icon: const Icon(
-                                    Icons.arrow_forward_rounded,
+                                    LucideIcons.arrowRight,
                                     size: 18,
                                   ),
                                   label: const Text('Next'),
@@ -330,9 +332,9 @@ class _ChoiceStep extends StatelessWidget {
                             ),
                             foregroundColor: selected == option
                                 ? _SurveyQuestionPageState._teal
-                                : const Color(0xFF0F172A),
+                                : AtkPalette.ink,
                             backgroundColor: selected == option
-                                ? const Color(0xFFEEF2FF)
+                                ? AtkPalette.brandTint
                                 : Colors.white,
                             // Fixed border width (1.5) and weight keep text layout
                             // stationary when toggling option selection.

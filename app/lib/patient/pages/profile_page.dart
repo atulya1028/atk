@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
@@ -195,7 +196,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               alpha: 0.1,
                             ),
                             child: Icon(
-                              Icons.person_rounded,
+                              LucideIcons.userRound,
                               size: 48,
                               color: primaryColor,
                             ),
@@ -278,7 +279,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const Divider(height: 32),
 
                         _ProfileListTile(
-                          icon: Icons.person_rounded,
+                          icon: LucideIcons.userRound,
                           title: 'Edit Profile',
                           subtitle: 'Update your personal information',
                           onTap: _editProfile,
@@ -300,7 +301,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         color: Colors.red.shade600,
                                         semanticsLabel: 'Signing out',
                                       )
-                                    : const Icon(Icons.logout_rounded),
+                                    : const Icon(LucideIcons.logOut),
                                 label: Text(loggingOut ? 'Logging out…' : 'Logout'),
                                 style: FilledButton.styleFrom(
                                   minimumSize: const Size(0, 56),
@@ -402,7 +403,7 @@ class _ProfileListTile extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.arrow_forward_ios_rounded,
+                LucideIcons.chevronRight,
                 color: Colors.grey[400],
                 size: 18,
               ),

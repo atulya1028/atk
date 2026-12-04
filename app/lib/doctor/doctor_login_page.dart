@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
@@ -62,9 +64,9 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   Timer? _resendTimer;
   int _secondsRemaining = 0;
 
-  static const Color _primaryColor = Color(0xFF4F46E5);
-  static const Color _inkColor = Color(0xFF0F172A);
-  static const Color _mutedColor = Color(0xFF64748B);
+  static const Color _primaryColor = AtkPalette.brand;
+  static const Color _inkColor = AtkPalette.ink;
+  static const Color _mutedColor = AtkPalette.muted;
 
   @override
   void initState() {
@@ -152,7 +154,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
           content: Row(
             children: [
               const Icon(
-                Icons.mark_email_read_outlined,
+                LucideIcons.mailCheck,
                 color: Colors.white,
                 size: 20,
               ),
@@ -290,14 +292,14 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
               children: [
                 if (viewport.maxHeight >= 150)
                   SizedBox(
-                    height: compact ? 56 : viewport.maxHeight * 0.4,
+                    height: compact ? 56 : (viewport.maxHeight * 0.25).clamp(124.0, 210.0),
                     child: _buildHeader(compact, state.isLoading),
                   ),
                 Expanded(
                   child: Container(
                     width: double.infinity,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF5F7F6),
+                      color: AtkPalette.canvas,
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(15),
                       ),
@@ -370,7 +372,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(15),
-      borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+      borderSide: const BorderSide(color: AtkPalette.fieldOutline, width: 1.5),
     );
     return InputDecoration(
       labelText: label,
@@ -439,7 +441,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
               decoration: _fieldDecoration(
                 'Doctor email address',
                 'doctor@hospital.org',
-                Icons.mail_outline_rounded,
+                LucideIcons.mail,
               ),
               validator: _validateEmail,
             ),
@@ -466,15 +468,15 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 state.isRegisterMode
                     ? 'At least 8 characters'
                     : 'Enter your password',
-                Icons.lock_outline_rounded,
+                LucideIcons.lockKeyhole,
                 suffixIcon: IconButton(
                   onPressed: () => _updateState(
                     () => _obscurePassword = !_obscurePassword,
                   ),
                   icon: Icon(
                     state.obscurePassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
+                        ? LucideIcons.eyeOff
+                        : LucideIcons.eye,
                     color: _mutedColor,
                   ),
                 ),
@@ -501,15 +503,15 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 decoration: _fieldDecoration(
                   'Confirm password',
                   'Re-enter your password',
-                  Icons.lock_outline_rounded,
+                  LucideIcons.lockKeyhole,
                   suffixIcon: IconButton(
                     onPressed: () => _updateState(
                       () => _obscureConfirmPassword = !_obscureConfirmPassword,
                     ),
                     icon: Icon(
                       state.obscureConfirmPassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+                          ? LucideIcons.eyeOff
+                          : LucideIcons.eye,
                       color: _mutedColor,
                     ),
                   ),
@@ -545,7 +547,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                       decoration: _fieldDecoration(
                         'OTP code',
                         '6 digits',
-                        Icons.verified_user_outlined,
+                        LucideIcons.shieldCheck,
                       ).copyWith(
                         prefixIconConstraints: const BoxConstraints(
                           minWidth: 40,

@@ -1,5 +1,8 @@
+import 'package:atk/common/widgets/atk_icon_badge.dart';
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'admin_service.dart';
@@ -33,10 +36,10 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     _updates.add(_currentState);
   }
 
-  static const _background = Color(0xFFF5F7F8);
-  static const _ink = Color(0xFF0F172A);
-  static const _muted = Color(0xFF90A3BD);
-  static const _purple = Color(0xFF4F35F3);
+  static const _background = AtkPalette.canvas;
+  static const _ink = AtkPalette.ink;
+  static const _muted = AtkPalette.muted;
+  static const _purple = AtkPalette.brand;
 
   final _identifier = TextEditingController();
   final _password = TextEditingController();
@@ -117,7 +120,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   Widget _buildLogin(BuildContext context, _AdminLoginState state) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFDDE5F0)),
+      borderSide: const BorderSide(color: AtkPalette.outline),
     );
 
     return Scaffold(
@@ -154,19 +157,12 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEEF1FF),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(
-                          Icons.lock_outline_rounded,
-                          color: _purple,
-                          size: 30,
-                        ),
+                    const Center(
+                      child: AtkIconBadge(
+                        icon: LucideIcons.shieldCheck,
+                        color: _purple,
+                        size: 64,
+                        backgroundColor: AtkPalette.brandTint,
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -273,8 +269,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                           ),
                           icon: Icon(
                             state.obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                                ? LucideIcons.eye
+                                : LucideIcons.eyeOff,
                             color: _muted,
                             size: 20,
                           ),
@@ -342,7 +338,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                   ),
                                 ),
                                 SizedBox(width: 4),
-                                Icon(Icons.arrow_forward_rounded, size: 16),
+                                Icon(LucideIcons.arrowRight, size: 16),
                               ],
                             ),
                     ),

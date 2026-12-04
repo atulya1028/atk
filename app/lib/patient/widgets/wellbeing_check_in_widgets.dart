@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
 import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/patient/bloc/wellbeing_cubit.dart';
@@ -15,7 +17,7 @@ class WellbeingOptionTile extends StatelessWidget {
     required this.title,
     required this.selected,
     required this.onTap,
-    this.accentColor = const Color(0xFF197278),
+    this.accentColor = AtkPalette.clinical,
   });
 
   final String title;
@@ -54,7 +56,7 @@ class WellbeingOptionTile extends StatelessWidget {
                 ),
               ),
               Icon(
-                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                selected ? LucideIcons.circleDot : LucideIcons.circle,
                 color: selected ? accentColor : Colors.grey,
               ),
             ],
@@ -94,7 +96,7 @@ class WellbeingCheckInScaffold extends StatelessWidget {
     required this.disclaimerText,
   });
 
-  static const Color teal = Color(0xFF197278);
+  static const Color teal = AtkPalette.clinical;
 
   final String topic;
   final String appBarTitle;
@@ -120,14 +122,14 @@ class WellbeingCheckInScaffold extends StatelessWidget {
         final firstValue = responses[firstQuestion.responseKey];
         final secondValue = responses[secondQuestion.responseKey];
         return Scaffold(
-          backgroundColor: const Color(0xFFF9FAFB),
+          backgroundColor: AtkPalette.canvas,
           appBar: AppBar(
             leading: const Center(
               child: BackNavigationButton(fallbackRoute: '/home'),
             ),
-            backgroundColor: const Color(0xFFF9FAFB),
+            backgroundColor: AtkPalette.canvas,
             elevation: 0,
-            foregroundColor: const Color(0xFF283D3B),
+            foregroundColor: AtkPalette.clinicalInk,
             title: Text(
               appBarTitle,
               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -185,7 +187,7 @@ class WellbeingCheckInScaffold extends StatelessWidget {
                         fontSize: 27,
                         height: 1.25,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF283D3B),
+                        color: AtkPalette.clinicalInk,
                       ),
                     ),
                     const SizedBox(height: 10),

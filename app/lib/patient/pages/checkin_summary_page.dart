@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
@@ -25,7 +27,7 @@ class CheckInSummaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const teal = Color(0xFF197278);
+    const teal = AtkPalette.clinical;
     return Scaffold(
       appBar: AppBar(
         leading: const Center(
@@ -43,7 +45,7 @@ class CheckInSummaryPage extends StatelessWidget {
               Text(
                 'Your check-in',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: const Color(0xFF283D3B),
+                  color: AtkPalette.clinicalInk,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -57,7 +59,7 @@ class CheckInSummaryPage extends StatelessWidget {
                     title: Text(_label(response.key)),
                     subtitle: Text(response.value),
                     leading: const Icon(
-                      Icons.check_circle_outline,
+                      LucideIcons.circleCheck,
                       color: teal,
                     ),
                   ),

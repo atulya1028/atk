@@ -1,3 +1,6 @@
+import 'package:atk/common/widgets/atk_icon_badge.dart';
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 
@@ -11,22 +14,22 @@ class PortalSignInPage extends StatelessWidget {
     const patient = _PortalCard(
       title: 'Patient',
       description: 'Take assessments and track your progress.',
-      icon: Icons.person_outline_rounded,
+      icon: LucideIcons.heartPulse,
       accent: Color(0xFF0F766E),
-      tint: Color(0xFFEBF8F5),
+      tint: AtkPalette.clinicalTint,
       route: '/patient/login',
     );
     const doctor = _PortalCard(
       title: 'Doctor',
       description: 'Review your patient dashboard and critical cases.',
-      icon: Icons.medical_services_outlined,
-      accent: Color(0xFF4338CA),
-      tint: Color(0xFFEFEEFF),
+      icon: LucideIcons.stethoscope,
+      accent: AtkPalette.brand,
+      tint: AtkPalette.brandTint,
       route: '/doctor/login',
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FB),
+      backgroundColor: AtkPalette.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, viewport) {
@@ -84,7 +87,7 @@ class PortalSignInPage extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE0E7F0))),
+        border: Border(bottom: BorderSide(color: AtkPalette.outline)),
       ),
       padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 16),
       child: Center(
@@ -134,7 +137,7 @@ class _PortalHeading extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF111B38),
+                    AtkPalette.ink,
                     Color(0xFF253881),
                     Color(0xFF225964),
                   ],
@@ -220,7 +223,7 @@ class _PortalCardState extends State<_PortalCard> {
     final duration = reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 160);
-    const radius = BorderRadius.all(Radius.circular(20));
+    const radius = BorderRadius.all(Radius.circular(22));
 
     return AnimatedScale(
       duration: duration,
@@ -231,7 +234,7 @@ class _PortalCardState extends State<_PortalCard> {
           borderRadius: radius,
           color: active ? widget.tint : Colors.white,
           border: Border.all(
-            color: active ? widget.accent : const Color(0xFFDCE5F0),
+            color: active ? widget.accent : AtkPalette.outline,
             width: 2,
           ),
           boxShadow: [
@@ -255,18 +258,15 @@ class _PortalCardState extends State<_PortalCard> {
                   setState(() => _pressed = pressed),
               mouseCursor: SystemMouseCursors.click,
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(22),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: active ? Colors.white : widget.tint,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(widget.icon, color: widget.accent, size: 24),
+                    AtkIconBadge(
+                      icon: widget.icon,
+                      color: widget.accent,
+                      size: 50,
+                      backgroundColor: active ? AtkPalette.surface : widget.tint,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -278,14 +278,14 @@ class _PortalCardState extends State<_PortalCard> {
                             widget.title,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
-                                  color: const Color(0xFF111B38),
+                                  color: AtkPalette.ink,
                                   fontWeight: FontWeight.w800,
                                 ),
                           ),
                           const SizedBox(height: 5),
                           Text(
                             widget.description,
-                            style: const TextStyle(color: Color(0xFF475569)),
+                            style: const TextStyle(color: AtkPalette.muted),
                           ),
                         ],
                       ),
@@ -300,7 +300,7 @@ class _PortalCardState extends State<_PortalCard> {
                         color: active ? widget.accent : widget.tint,
                       ),
                       child: Icon(
-                        Icons.arrow_forward_rounded,
+                        LucideIcons.arrowRight,
                         size: 17,
                         color: active ? Colors.white : widget.accent,
                       ),

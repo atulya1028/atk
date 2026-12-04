@@ -1,3 +1,4 @@
+import 'package:atk/common/theme/atk_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Minimalist, Simple & Attractive Novtek ATK Logo Icon
@@ -27,14 +28,14 @@ class NovtekLogoIcon extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF4F46E5), // Electric Indigo
+            AtkPalette.brand, // Electric Indigo
             Color(0xFF06B6D4), // Cyan
             Color(0xFF10B981), // Healing Mint
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? const Color(0xFF06B6D4) : const Color(0xFF4F46E5))
+            color: (isDark ? const Color(0xFF06B6D4) : AtkPalette.brand)
                 .withValues(alpha: isDark ? 0.36 : 0.28),
             blurRadius: size * 0.25,
             offset: Offset(0, size * 0.08),
@@ -118,7 +119,7 @@ class NovtekBrandLockup extends StatelessWidget {
                   style: TextStyle(
                     fontSize: iconSize * 0.44,
                     fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: isDark ? Colors.white : AtkPalette.ink,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -126,7 +127,7 @@ class NovtekBrandLockup extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
+                    color: AtkPalette.brandTint,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
@@ -134,7 +135,7 @@ class NovtekBrandLockup extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF4F46E5),
+                      color: AtkPalette.brand,
                       letterSpacing: 0.5,
                     ),
                   ),

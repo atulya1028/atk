@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
@@ -10,7 +12,7 @@ import 'package:atk/patient/widgets/submit_wellbeing_check_in.dart';
 class EmotionalWellbeingPage extends StatelessWidget {
   const EmotionalWellbeingPage({super.key});
 
-  static const Color teal = Color(0xFF197278);
+  static const Color teal = AtkPalette.clinical;
 
   static const List<Map<String, String>> feelings = [
     {'emoji': '😊', 'title': 'Happy'},
@@ -42,10 +44,10 @@ class EmotionalWellbeingPage extends StatelessWidget {
         final selectedFeeling = responses['feeling'];
         final selectedDuration = responses['duration'];
         return Scaffold(
-          backgroundColor: const Color(0xFFF9FAFB),
+          backgroundColor: AtkPalette.canvas,
 
           appBar: AppBar(
-            backgroundColor: const Color(0xFFF9FAFB),
+            backgroundColor: AtkPalette.canvas,
             elevation: 0,
             toolbarHeight: 54,
             leading: const Center(
@@ -140,7 +142,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(15),
                                   ),
                                   child: Icon(
-                                    Icons.favorite_rounded,
+                                    LucideIcons.heart,
                                     color: teal,
                                     size: 25,
                                   ),
@@ -158,7 +160,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF283D3B),
+                                          color: AtkPalette.clinicalInk,
                                         ),
                                       ),
                                       SizedBox(height: 5),
@@ -185,7 +187,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF283D3B),
+                              color: AtkPalette.clinicalInk,
                             ),
                           ),
 
@@ -291,7 +293,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                               top: 4,
                                               right: 4,
                                               child: Icon(
-                                                Icons.check_circle,
+                                                LucideIcons.circleCheck,
                                                 color: teal,
                                                 size: 13,
                                               ),
@@ -313,7 +315,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF283D3B),
+                              color: AtkPalette.clinicalInk,
                             ),
                           ),
 
@@ -362,14 +364,14 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                             fontWeight: FontWeight.w600,
                                             color: selected
                                                 ? teal
-                                                : const Color(0xFF283D3B),
+                                                : AtkPalette.clinicalInk,
                                           ),
                                         ),
                                       ),
                                       Icon(
                                         selected
-                                            ? Icons.radio_button_checked
-                                            : Icons.radio_button_off,
+                                            ? LucideIcons.circleDot
+                                            : LucideIcons.circle,
                                         size: 19,
                                         color: selected ? teal : Colors.grey,
                                       ),
@@ -425,7 +427,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                           ),
                                         ),
                                         SizedBox(width: 8),
-                                        Icon(Icons.arrow_forward_rounded, size: 18),
+                                        Icon(LucideIcons.arrowRight, size: 18),
                                       ],
                                     ),
                             ),

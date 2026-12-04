@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/pages/profile_setup_page.dart';
@@ -42,7 +44,7 @@ class PatientProfileMenu extends StatelessWidget {
           value: 'logout',
           child: Row(
             children: [
-              Icon(Icons.logout_rounded, size: 19, color: Color(0xFFE34F4F)),
+              Icon(LucideIcons.logOut, size: 19, color: Color(0xFFE34F4F)),
               SizedBox(width: 10),
               Text(
                 'Log out',
@@ -91,7 +93,7 @@ class PatientProfileMenu extends StatelessWidget {
                 firstName,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: Color(0xFF283D3B),
+                  color: AtkPalette.clinicalInk,
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
                 ),
@@ -99,7 +101,7 @@ class PatientProfileMenu extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             const Icon(
-              Icons.keyboard_arrow_down_rounded,
+              LucideIcons.chevronDown,
               size: 18,
               color: Color(0xFF5A6B69),
             ),
@@ -127,13 +129,13 @@ class PatientMobileAppBar extends StatelessWidget
   Widget build(BuildContext context) {
     return AppBar(
       backgroundColor: Colors.white,
-      foregroundColor: const Color(0xFF283D3B),
+      foregroundColor: AtkPalette.clinicalInk,
       elevation: 0,
       scrolledUnderElevation: 1,
       centerTitle: false,
       leading: Builder(
         builder: (ctx) => IconButton(
-          icon: const Icon(Icons.menu_rounded),
+          icon: const Icon(LucideIcons.menu),
           tooltip: 'Open navigation menu',
           onPressed: () => Scaffold.of(ctx).openDrawer(),
         ),
@@ -142,14 +144,14 @@ class PatientMobileAppBar extends StatelessWidget
         'Welcome, $firstName',
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          color: Color(0xFF283D3B),
+          color: AtkPalette.clinicalInk,
           fontSize: 17,
           fontWeight: FontWeight.w700,
         ),
       ),
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+        child: Divider(height: 1, thickness: 1, color: AtkPalette.outline),
       ),
     );
   }
@@ -176,9 +178,9 @@ class PatientMobileDrawer extends StatelessWidget {
   final VoidCallback? onProfileUpdated;
 
   static const _tabs = [
-    (icon: Icons.home_rounded, label: 'Home'),
-    (icon: Icons.list_alt_rounded, label: 'View Progress'),
-    (icon: Icons.account_box_rounded, label: 'Account'),
+    (icon: LucideIcons.house, label: 'Home'),
+    (icon: LucideIcons.list, label: 'View Progress'),
+    (icon: LucideIcons.contactRound, label: 'Account'),
   ];
 
   @override
@@ -286,7 +288,7 @@ class PatientMobileDrawer extends StatelessWidget {
                       selectedTileColor: color.withValues(alpha: 0.08),
                       leading: Icon(
                         _tabs[i].icon,
-                        color: tab == i ? color : const Color(0xFF475569),
+                        color: tab == i ? color : AtkPalette.muted,
                       ),
                       title: Text(
                         _tabs[i].label,
@@ -305,7 +307,7 @@ class PatientMobileDrawer extends StatelessWidget {
                   Divider(height: isShort ? 12 : 24),
                   ListTile(
                     dense: isShort,
-                    leading: Icon(Icons.swap_horiz_rounded, color: color),
+                    leading: Icon(LucideIcons.arrowLeftRight, color: color),
                     title: const Text('Switch Path'),
                     onTap: () {
                       Navigator.pop(context);
@@ -314,7 +316,7 @@ class PatientMobileDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     dense: isShort,
-                    leading: Icon(Icons.person_outline_rounded, color: color),
+                    leading: Icon(LucideIcons.userRound, color: color),
                     title: const Text('Edit Profile'),
                     onTap: () async {
                       final navigator = Navigator.of(context);
@@ -336,7 +338,7 @@ class PatientMobileDrawer extends StatelessWidget {
             ListTile(
               dense: isShort,
               leading: const Icon(
-                Icons.logout_rounded,
+                LucideIcons.logOut,
                 color: Color(0xFFE34F4F),
               ),
               title: const Text(
@@ -390,7 +392,7 @@ class PatientDashboard extends StatelessWidget {
     final isWide = MediaQuery.sizeOf(context).width >= kPatientWideBreakpoint;
     final firstName = formatPatientFirstName(name);
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: AtkPalette.canvas,
       appBar: isWide
           ? null
           : PatientMobileAppBar(
@@ -420,15 +422,15 @@ class PatientDashboard extends StatelessWidget {
                 unselectedItemColor: Colors.grey,
                 items: const [
                   BottomNavigationBarItem(
-                    icon: Icon(Icons.home_rounded),
+                    icon: Icon(LucideIcons.house),
                     label: 'Home',
                   ),
                   BottomNavigationBarItem(
-                    icon: Icon(Icons.list_alt_rounded),
+                    icon: Icon(LucideIcons.list),
                     label: 'View Progress',
                   ),
                   BottomNavigationBarItem(
-                    icon: Icon(Icons.account_box_rounded),
+                    icon: Icon(LucideIcons.contactRound),
                     label: 'Account',
                   ),
                 ],
@@ -510,7 +512,7 @@ class DashboardActionTile extends StatelessWidget {
                 ),
               ),
               const Icon(
-                Icons.arrow_forward_rounded,
+                LucideIcons.arrowRight,
                 color: Colors.white,
                 size: 20,
               ),
@@ -594,8 +596,8 @@ class PatientDashboardHome extends StatelessWidget {
     this.onProfileUpdated,
   });
 
-  static const _primary = Color(0xFF197278);
-  static const _dark = Color(0xFF283D3B);
+  static const _primary = AtkPalette.clinical;
+  static const _dark = AtkPalette.clinicalInk;
   static const _red = Color(0xFFC44536);
 
   final String? name;
@@ -635,7 +637,7 @@ class PatientDashboardHome extends StatelessWidget {
                 radius: 28,
                 backgroundColor: _primary,
                 child: Icon(
-                  Icons.self_improvement,
+                  LucideIcons.flower2,
                   color: Colors.white,
                   size: 30,
                 ),
@@ -683,19 +685,19 @@ class PatientDashboardHome extends StatelessWidget {
                   (textScale >= 1.3 && constraints.maxWidth < 440);
               final tiles = [
                 DashboardStatTile(
-                  icon: Icons.assignment_turned_in,
+                  icon: LucideIcons.clipboardCheck,
                   label: 'Surveys Completed',
                   value: '$completedSurveys',
                   color: _primary,
                 ),
                 DashboardStatTile(
-                  icon: Icons.question_answer,
+                  icon: LucideIcons.messagesSquare,
                   label: 'Total Answers',
                   value: '$totalAnswers',
                   color: _red,
                 ),
                 DashboardStatTile(
-                  icon: Icons.calendar_today,
+                  icon: LucideIcons.calendar,
                   label: daysLabel,
                   value: '$surveyDays',
                   color: _dark,
@@ -741,7 +743,7 @@ class PatientDashboardHome extends StatelessWidget {
             child: Column(
               children: [
                 const Icon(
-                  Icons.format_quote_rounded,
+                  LucideIcons.quote,
                   color: Color(0x66197278),
                   size: 40,
                 ),
@@ -806,20 +808,20 @@ class _CategoryChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: Color(0xFF197278)),
+              Icon(icon, size: 14, color: AtkPalette.clinical),
               SizedBox(width: 4),
               Flexible(
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: Color(0xFF197278),
+                    color: AtkPalette.clinical,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
                 ),
               ),
               SizedBox(width: 4),
-              Icon(Icons.swap_horiz, size: 14, color: Color(0xFF197278)),
+              Icon(LucideIcons.arrowLeftRight, size: 14, color: AtkPalette.clinical),
             ],
           ),
         ),
@@ -902,17 +904,17 @@ class AssessmentProgressSection extends StatelessWidget {
   const AssessmentProgressSection({
     super.key,
     required this.summary,
-    this.headingColor = const Color(0xFF283D3B),
+    this.headingColor = AtkPalette.clinicalInk,
   });
 
   final SurveyProgressSummary summary;
   final Color headingColor;
 
   static Color _statusColor(String status) => switch (status) {
-    'Completed' => const Color(0xFF197278),
+    'Completed' => AtkPalette.clinical,
     'In progress' => const Color(0xFFD97706),
-    'Pending' => const Color(0xFF64748B),
-    _ when status.startsWith('Locked') => const Color(0xFF64748B),
+    'Pending' => AtkPalette.muted,
+    _ when status.startsWith('Locked') => AtkPalette.muted,
     _ => const Color(0xFF0284C7),
   };
 
@@ -966,7 +968,7 @@ class AssessmentProgressSection extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        Icons.assignment_outlined,
+                        LucideIcons.clipboardList,
                         color: statusColor,
                         size: 22,
                       ),
@@ -981,7 +983,7 @@ class AssessmentProgressSection extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
+                              color: AtkPalette.ink,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -989,14 +991,14 @@ class AssessmentProgressSection extends StatelessWidget {
                             _formatTimestamp(item.completedAt ?? item.updatedAt ?? item.createdAt),
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF64748B),
+                              color: AtkPalette.muted,
                             ),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(LucideIcons.x),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -1010,7 +1012,7 @@ class AssessmentProgressSection extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEEF2FF),
+                        color: AtkPalette.brandTint,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -1018,7 +1020,7 @@ class AssessmentProgressSection extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF4F46E5),
+                          color: AtkPalette.brand,
                         ),
                       ),
                     ),
@@ -1045,7 +1047,7 @@ class AssessmentProgressSection extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+                    color: AtkPalette.ink,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1055,15 +1057,15 @@ class AssessmentProgressSection extends StatelessWidget {
                           width: double.infinity,
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: AtkPalette.canvas,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: AtkPalette.outline),
                           ),
                           child: const Text(
                             'No answers recorded yet for this assessment.',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF64748B),
+                              color: AtkPalette.muted,
                             ),
                           ),
                         )
@@ -1076,9 +1078,9 @@ class AssessmentProgressSection extends StatelessWidget {
                             return Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: AtkPalette.canvas,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(color: AtkPalette.outline),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1089,7 +1091,7 @@ class AssessmentProgressSection extends StatelessWidget {
                                       style: const TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w800,
-                                        color: Color(0xFF4F46E5),
+                                        color: AtkPalette.brand,
                                         letterSpacing: 0.4,
                                       ),
                                     ),
@@ -1100,7 +1102,7 @@ class AssessmentProgressSection extends StatelessWidget {
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0F172A),
+                                      color: AtkPalette.ink,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -1109,7 +1111,7 @@ class AssessmentProgressSection extends StatelessWidget {
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF197278),
+                                      color: AtkPalette.clinical,
                                     ),
                                   ),
                                 ],
@@ -1184,7 +1186,7 @@ class AssessmentProgressSection extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF197278).withValues(alpha: 0.12),
+                color: AtkPalette.clinical.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -1192,7 +1194,7 @@ class AssessmentProgressSection extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF197278),
+                  color: AtkPalette.clinical,
                 ),
               ),
             ),
@@ -1302,7 +1304,7 @@ class AssessmentProgressSection extends StatelessWidget {
             ),
             child: const Text(
               'No survey history yet. Start an assessment to view your status, score, and Q&A details.',
-              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 13, color: AtkPalette.muted),
             ),
           )
         else
@@ -1378,7 +1380,7 @@ class _HistoryRowCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: highlighted
-              ? const Color(0xFF197278).withValues(alpha: 0.35)
+              ? AtkPalette.clinical.withValues(alpha: 0.35)
               : Colors.grey.shade200,
         ),
         boxShadow: const [
@@ -1400,10 +1402,10 @@ class _HistoryRowCard extends StatelessWidget {
             ),
             child: Icon(
               item.status == 'Completed'
-                  ? Icons.check_circle_rounded
+                  ? LucideIcons.circleCheck
                   : (item.status == 'In progress'
-                        ? Icons.timelapse_rounded
-                        : Icons.hourglass_empty_rounded),
+                        ? LucideIcons.timer
+                        : LucideIcons.hourglass),
               color: statusColor,
               size: 18,
             ),
@@ -1424,7 +1426,7 @@ class _HistoryRowCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF4F46E5),
+                          color: AtkPalette.brand,
                         ),
                       ),
                     Text(
@@ -1432,7 +1434,7 @@ class _HistoryRowCard extends StatelessWidget {
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
-                        color: Color(0xFF0F172A),
+                        color: AtkPalette.ink,
                       ),
                     ),
                     _StatusPill(status: item.status),
@@ -1443,7 +1445,7 @@ class _HistoryRowCard extends StatelessWidget {
                   subtitle,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF64748B),
+                    color: AtkPalette.muted,
                   ),
                 ),
               ],
@@ -1458,7 +1460,7 @@ class _HistoryRowCard extends StatelessWidget {
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 14,
-                  color: Color(0xFF0F172A),
+                  color: AtkPalette.ink,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1472,22 +1474,22 @@ class _HistoryRowCard extends StatelessWidget {
                   ),
                   minimumSize: const Size(0, 32),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  side: const BorderSide(color: AtkPalette.fieldOutline),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
                 icon: const Icon(
-                  Icons.visibility_outlined,
+                  LucideIcons.eye,
                   size: 15,
-                  color: Color(0xFF197278),
+                  color: AtkPalette.clinical,
                 ),
                 label: const Text(
                   'View',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF197278),
+                    color: AtkPalette.clinical,
                   ),
                 ),
               ),
@@ -1526,10 +1528,10 @@ class _AssessmentProgressRow extends StatelessWidget {
           ),
           child: Icon(
             isCompleted
-                ? Icons.check_circle_rounded
+                ? LucideIcons.circleCheck
                 : (status.startsWith('Locked')
-                      ? Icons.lock_outline_rounded
-                      : Icons.pending_outlined),
+                      ? LucideIcons.lockKeyhole
+                      : LucideIcons.clock),
             color: color,
             size: 20,
           ),
@@ -1544,7 +1546,7 @@ class _AssessmentProgressRow extends StatelessWidget {
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
-                  color: Color(0xFF283D3B),
+                  color: AtkPalette.clinicalInk,
                 ),
               ),
               const SizedBox(height: 2),
@@ -1564,7 +1566,7 @@ class _AssessmentProgressRow extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.w900,
             fontSize: 16,
-            color: score != '—' ? const Color(0xFF283D3B) : Colors.grey,
+            color: score != '—' ? AtkPalette.clinicalInk : Colors.grey,
           ),
         ),
       ],

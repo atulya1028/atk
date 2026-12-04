@@ -1,3 +1,5 @@
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Standard clinical specializations offered for multi-choice selection.
@@ -43,7 +45,7 @@ class DoctorSpecializationPicker extends StatelessWidget {
     required this.onChanged,
     this.errorText,
     this.enabled = true,
-    this.accentColor = const Color(0xFF197278),
+    this.accentColor = AtkPalette.clinical,
   });
 
   final List<String> selected;
@@ -143,7 +145,7 @@ class DoctorSpecializationPicker extends StatelessWidget {
             const SizedBox(width: 8),
             OutlinedButton.icon(
               onPressed: enabled ? _addCustom : null,
-              icon: const Icon(Icons.add, size: 16),
+              icon: const Icon(LucideIcons.plus, size: 16),
               label: const Text('Add'),
             ),
           ],

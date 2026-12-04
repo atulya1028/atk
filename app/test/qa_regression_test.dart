@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/admin/admin_dashboard_page.dart';
 import 'package:atk/admin/admin_login_page.dart';
 import 'package:atk/admin/admin_service.dart';
@@ -1150,7 +1151,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Registered Admins (2)'), findsOneWidget);
         expect(find.text('admin2@test.invalid'), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.tap(find.byIcon(LucideIcons.x));
         await tester.pumpAndSettle();
 
         // Open View Details modal and check Name, Pincode, Stage, Score

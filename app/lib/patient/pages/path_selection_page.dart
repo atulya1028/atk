@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +16,7 @@ class PathSelectionPage extends StatefulWidget {
 }
 
 class _PathSelectionPageState extends State<PathSelectionPage> {
-  static const _slate = Color(0xFF0F172A);
+  static const _slate = AtkPalette.ink;
 
   final _updates = StreamController<SurveyProgressSummary>.broadcast();
   SurveyProgressSummary _progress = const SurveyProgressSummary();
@@ -155,7 +157,7 @@ class _PathSelectionPageState extends State<PathSelectionPage> {
                             'Your answers are strictly confidential and HIPAA/GDPR compliant.',
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              color: Color(0xFF64748B),
+                              color: AtkPalette.muted,
                               fontSize: 12,
                             ),
                           ),
@@ -187,8 +189,8 @@ class _PathCard extends StatelessWidget {
       : this(
           title: 'Addiction Assessment',
           description: 'Screening for substance dependency & treatment pathways',
-          icon: Icons.health_and_safety_rounded,
-          accentColor: const Color(0xFF4F46E5),
+          icon: LucideIcons.shieldPlus,
+          accentColor: AtkPalette.brand,
           onTap: onTap,
         );
 
@@ -196,7 +198,7 @@ class _PathCard extends StatelessWidget {
       : this(
           title: 'Mental Health Evaluation',
           description: 'Emotional balance, anxiety, stress, and wellbeing telemetry',
-          icon: Icons.psychology_rounded,
+          icon: LucideIcons.brain,
           accentColor: const Color(0xFF06B6D4),
           onTap: onTap,
           lockedHint: lockedHint,
@@ -226,7 +228,7 @@ class _PathCard extends StatelessWidget {
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: AtkPalette.outline),
           ),
           child: Row(
             children: [
@@ -235,8 +237,8 @@ class _PathCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      isLocked ? const Color(0xFF64748B) : accentColor,
-                      (isLocked ? const Color(0xFF64748B) : accentColor)
+                      isLocked ? AtkPalette.muted : accentColor,
+                      (isLocked ? AtkPalette.muted : accentColor)
                           .withValues(alpha: 0.8),
                     ],
                     begin: Alignment.topLeft,
@@ -245,7 +247,7 @@ class _PathCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: (isLocked ? const Color(0xFF64748B) : accentColor)
+                      color: (isLocked ? AtkPalette.muted : accentColor)
                           .withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
@@ -253,7 +255,7 @@ class _PathCard extends StatelessWidget {
                   ],
                 ),
                 child: Icon(
-                  isLocked ? Icons.lock_outline_rounded : icon,
+                  isLocked ? LucideIcons.lockKeyhole : icon,
                   color: Colors.white,
                   size: 30,
                 ),
@@ -270,7 +272,7 @@ class _PathCard extends StatelessWidget {
                         fontFamily: 'Inter',
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
+                        color: AtkPalette.ink,
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -280,7 +282,7 @@ class _PathCard extends StatelessWidget {
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
-                        color: Color(0xFF64748B),
+                        color: AtkPalette.muted,
                         height: 1.4,
                       ),
                     ),
@@ -301,8 +303,8 @@ class _PathCard extends StatelessWidget {
               ),
               Icon(
                 isLocked
-                    ? Icons.lock_outline_rounded
-                    : Icons.arrow_forward_ios_rounded,
+                    ? LucideIcons.lockKeyhole
+                    : LucideIcons.chevronRight,
                 size: 16,
                 color: isLocked ? const Color(0xFFB45309) : const Color(0xFF94A3B8),
               ),

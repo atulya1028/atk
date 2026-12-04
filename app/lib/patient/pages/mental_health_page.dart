@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/pages/profile_page.dart';
 import 'package:atk/patient/widgets/patient_dashboard.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,7 +60,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
     _updates.add(_currentState);
   }
 
-  static const Color teal = Color(0xFF197278);
+  static const Color teal = AtkPalette.clinical;
 
   int _tab = 0;
   int? _score;
@@ -244,7 +246,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       home: PatientDashboardHome(
         name: state.name,
         category: 'Mental Health',
-        categoryIcon: Icons.psychology,
+        categoryIcon: LucideIcons.brain,
         completedSurveys: state.completedSurveys,
         totalAnswers: state.totalAnswers,
         surveyDays: state.daysActive,
@@ -256,24 +258,24 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         actions: [
           if (state.loadingStatus)
             const DashboardActionTile(
-              icon: Icons.hourglass_top_rounded,
+              icon: LucideIcons.hourglass,
               title: 'Checking Assessment Status…',
               description: 'Verifying your Initial Assessment progress.',
-              color: Color(0xFF64748B),
+              color: AtkPalette.muted,
               onTap: null,
             )
           else if (!state.progress.mentalUnlocked)
             DashboardActionTile(
-              icon: Icons.lock_outline_rounded,
+              icon: LucideIcons.lockKeyhole,
               title: 'Complete Initial Assessment First',
               description:
                   'Score ${state.progress.unlockScore}+ in Initial Assessment to unlock Mental Assessment.',
-              color: const Color(0xFF64748B),
+              color: AtkPalette.muted,
               onTap: _openMentalAssessment,
             )
           else
             DashboardActionTile(
-              icon: Icons.psychology_outlined,
+              icon: LucideIcons.brain,
               title: state.openingAssessment
                   ? 'Opening assessment…'
                   : switch (state.assessmentStatus) {
@@ -295,24 +297,24 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         Text('View Progress', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
         DashboardStatTile(
-          icon: Icons.assignment_turned_in,
+          icon: LucideIcons.clipboardCheck,
           label: 'Surveys Completed',
           value: '${state.completedSurveys}',
           color: teal,
         ),
         const SizedBox(height: 12),
         DashboardStatTile(
-          icon: Icons.question_answer,
+          icon: LucideIcons.messagesSquare,
           label: 'Total Answers',
           value: '${state.totalAnswers}',
           color: const Color(0xFFC44536),
         ),
         const SizedBox(height: 12),
         DashboardStatTile(
-          icon: Icons.calendar_today,
+          icon: LucideIcons.calendar,
           label: 'Days Active',
           value: '${state.daysActive}',
-          color: const Color(0xFF283D3B),
+          color: AtkPalette.clinicalInk,
         ),
         const SizedBox(height: 24),
         AssessmentProgressSection(summary: state.progress),

@@ -1,6 +1,9 @@
+import 'package:atk/common/widgets/atk_icon_badge.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/selectable_routes.dart';
@@ -41,8 +44,8 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
 
   int _selectedFilterIndex = 0; // 0: Area, 1: Critical, 2: All
 
-  static const Color _primaryColor = Color(0xFF197278);
-  static const Color _secondaryColor = Color(0xFF283D3B);
+  static const Color _primaryColor = AtkPalette.clinical;
+  static const Color _secondaryColor = AtkPalette.clinicalInk;
 
   void _emitDashboard({bool isRefreshing = false, String? error}) {
     if (!mounted || _dashboard.isClosed) return;
@@ -232,7 +235,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                         decoration: const InputDecoration(
                           labelText: 'Full Name',
                           hintText: 'e.g. Jane Doe (add Dr. manually if desired)',
-                          prefixIcon: Icon(Icons.person_outline),
+                          prefixIcon: Icon(LucideIcons.userRound),
                         ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s\.\'-]")),
@@ -275,7 +278,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                         decoration: const InputDecoration(
                           labelText: 'Phone Number',
                           hintText: '+91 9876543210 or 9876543210',
-                          prefixIcon: Icon(Icons.phone_outlined),
+                          prefixIcon: Icon(LucideIcons.phone),
                         ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'[\d+\-\s]')),
@@ -330,7 +333,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                               maxLength: 8,
                               decoration: const InputDecoration(
                                 hintText: 'e.g. 302017, SW1A1AA',
-                                prefixIcon: Icon(Icons.pin_drop_outlined, size: 18),
+                                prefixIcon: Icon(LucideIcons.mapPin, size: 18),
                                 counterText: '',
                                 contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                               ),
@@ -376,7 +379,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                                 editPincodes[i],
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                               ),
-                              deleteIcon: const Icon(Icons.close, size: 14),
+                              deleteIcon: const Icon(LucideIcons.x, size: 14),
                               deleteIconColor: Colors.red.shade600,
                               onDeleted: () => removePin(i),
                               backgroundColor: _primaryColor.withValues(alpha: 0.08),
@@ -496,20 +499,20 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
 
     if (_selectedFilterIndex == 0) {
       color = _primaryColor;
-      icon = Icons.location_on_rounded;
+      icon = LucideIcons.mapPin;
       title = 'Area Patients (${matchingPatients.length})';
       subtitle = postcodes.isEmpty
           ? 'Showing patients residing in your service postcodes. None currently configured.'
           : 'Showing patients in your coverage area (${postcodes.join(', ')}). You have clinical oversight for these individuals.';
     } else if (_selectedFilterIndex == 1) {
       color = Colors.red.shade700;
-      icon = Icons.warning_amber_rounded;
+      icon = LucideIcons.triangleAlert;
       title = 'Critical Risk Patients ($criticalCount)';
       subtitle =
           'Showing patients who meet the critical risk threshold across all pincodes, including patients with no pincode on file.';
     } else {
       color = Colors.indigo;
-      icon = Icons.people_outline;
+      icon = LucideIcons.usersRound;
       title = 'All Patients (${allPatients.length})';
       subtitle =
           'Complete directory of all registered participants across all geographical zones and risk profiles.';
@@ -615,7 +618,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     final compactAppBar = screenWidth < 460;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: AtkPalette.canvas,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const FittedBox(
@@ -625,7 +628,11 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
         ),
         backgroundColor: Colors.white,
         foregroundColor: _secondaryColor,
-        elevation: 1,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AtkPalette.outline),
+        ),
         actions: [
           IconButton(
             icon: (update?.isRefreshing ?? false)
@@ -633,7 +640,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     size: 22,
                     color: _primaryColor,
                   )
-                : const Icon(Icons.refresh_rounded),
+                : const Icon(LucideIcons.refreshCw),
             tooltip: 'Refresh',
             onPressed: (update?.isRefreshing ?? false)
                 ? null
@@ -660,7 +667,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     child: Row(
                       children: [
                         Icon(
-                          Icons.logout_rounded,
+                          LucideIcons.logOut,
                           size: 19,
                           color: Color(0xFFE34F4F),
                         ),
@@ -682,9 +689,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: AtkPalette.canvas,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: AtkPalette.outline),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -722,9 +729,9 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     ],
                     const SizedBox(width: 4),
                     const Icon(
-                      Icons.keyboard_arrow_down_rounded,
+                      LucideIcons.chevronDown,
                       size: 18,
-                      color: Color(0xFF64748B),
+                      color: AtkPalette.muted,
                     ),
                   ],
                 ),
@@ -773,7 +780,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                           radius: 28,
                           backgroundColor: Colors.white.withValues(alpha: 0.2),
                           child: const Icon(
-                            Icons.medical_services_rounded,
+                            LucideIcons.briefcaseMedical,
                             color: Colors.white,
                             size: 30,
                           ),
@@ -804,7 +811,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                         ),
                         IconButton(
                           onPressed: () => _showEditProfileDialog(doctor, postcodes),
-                          icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                          icon: const Icon(LucideIcons.pencil, color: Colors.white),
                           tooltip: 'Edit Profile',
                         ),
                       ],
@@ -821,7 +828,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.email_outlined,
+                              LucideIcons.mail,
                               color: Colors.white.withValues(alpha: 0.8),
                               size: 16,
                             ),
@@ -842,7 +849,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.phone_outlined,
+                              LucideIcons.phone,
                               color: Colors.white.withValues(alpha: 0.8),
                               size: 16,
                             ),
@@ -916,7 +923,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     _MetricCard(
                       title: 'Area Patients',
                       value: '${matchingPatients.length}',
-                      icon: Icons.location_on_outlined,
+                      icon: LucideIcons.mapPin,
                       color: _primaryColor,
                       isSelected: _selectedFilterIndex == 0,
                       onTap: () => _openCardCategory(0),
@@ -924,7 +931,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     _MetricCard(
                       title: 'Critical Risk',
                       value: '$criticalCount',
-                      icon: Icons.warning_amber_rounded,
+                      icon: LucideIcons.triangleAlert,
                       color: Colors.red.shade700,
                       isSelected: _selectedFilterIndex == 1,
                       onTap: () => _openCardCategory(1),
@@ -932,7 +939,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     _MetricCard(
                       title: 'All Patients',
                       value: '${allPatients.length}',
-                      icon: Icons.people_outline,
+                      icon: LucideIcons.usersRound,
                       color: Colors.indigo,
                       isSelected: _selectedFilterIndex == 2,
                       onTap: () => _openCardCategory(2),
@@ -978,17 +985,17 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                         ButtonSegment(
                           value: 0,
                           label: Text('Area (${matchingPatients.length})'),
-                          icon: const Icon(Icons.near_me_outlined),
+                          icon: const Icon(LucideIcons.navigation),
                         ),
                         ButtonSegment(
                           value: 1,
                           label: Text('Critical ($criticalCount)'),
-                          icon: const Icon(Icons.emergency_outlined),
+                          icon: const Icon(LucideIcons.siren),
                         ),
                         ButtonSegment(
                           value: 2,
                           label: Text('All (${allPatients.length})'),
-                          icon: const Icon(Icons.list_alt_rounded),
+                          icon: const Icon(LucideIcons.list),
                         ),
                       ],
                       selected: {update?.selectedFilterIndex ?? _selectedFilterIndex},
@@ -1012,7 +1019,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 18),
+                      Icon(LucideIcons.triangleAlert, color: Colors.red.shade700, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -1046,7 +1053,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.error_outline, color: Colors.red.shade700),
+                      Icon(LucideIcons.circleAlert, color: Colors.red.shade700),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -1068,7 +1075,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     child: Column(
                       children: [
                         Icon(
-                          Icons.person_search_outlined,
+                          LucideIcons.userRoundSearch,
                           size: 64,
                           color: Colors.grey.shade400,
                         ),
@@ -1152,7 +1159,7 @@ class _MetricCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected ? color : Colors.grey.shade200,
+              color: isSelected ? color : AtkPalette.outline,
               width: 1.5,
             ),
           ),
@@ -1161,11 +1168,11 @@ class _MetricCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(icon, size: 18, color: color),
+                  AtkIconBadge(icon: icon, color: color, size: 34),
                   const Spacer(),
                   if (isSelected)
                     Icon(
-                      Icons.check_circle_rounded,
+                      LucideIcons.circleCheck,
                       size: 16,
                       color: color,
                     ),
@@ -1186,7 +1193,7 @@ class _MetricCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? color : Colors.grey.shade600,
+                  color: isSelected ? color : AtkPalette.muted,
                 ),
               ),
             ],
@@ -1254,7 +1261,7 @@ class _PatientCard extends StatelessWidget {
                     ? Colors.red.shade100
                     : primaryColor.withValues(alpha: 0.1),
                 child: Icon(
-                  isCritical ? Icons.warning_amber_rounded : Icons.person_outline,
+                  isCritical ? LucideIcons.triangleAlert : LucideIcons.userRound,
                   color: isCritical ? Colors.red.shade700 : primaryColor,
                 ),
               ),
@@ -1303,13 +1310,13 @@ class _PatientCard extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _InfoBadge(icon: Icons.pin_drop_outlined, text: 'PIN: $pin'),
+              _InfoBadge(icon: LucideIcons.mapPin, text: 'PIN: $pin'),
               if (age.isNotEmpty)
-                _InfoBadge(icon: Icons.calendar_today_outlined, text: age),
+                _InfoBadge(icon: LucideIcons.calendar, text: age),
               if (gender.isNotEmpty && gender != 'Not specified')
-                _InfoBadge(icon: Icons.wc_outlined, text: gender),
+                _InfoBadge(icon: LucideIcons.venusAndMars, text: gender),
               _InfoBadge(
-                icon: Icons.category_outlined,
+                icon: LucideIcons.shapes,
                 text: category,
                 color: Colors.indigo,
               ),
