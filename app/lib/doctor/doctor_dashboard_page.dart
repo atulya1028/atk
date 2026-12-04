@@ -560,15 +560,18 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   }
 
   List<dynamic> _displayedPatients(_DashboardData data) {
-    final matchingPatients = data.matchingPatients;
-    final allPatients = data.allPatients;
     if (_selectedFilterIndex == 0) {
-      return matchingPatients;
-    } else if (_selectedFilterIndex == 1) {
-      return allPatients.where((p) => p['isCriticalRisk'] == true).toList();
-    } else {
-      return allPatients;
+      return data.matchingPatients;
     }
+    final allPatients = data.allPatients;
+    final criticalPatients = allPatients.where((p) => p['isCriticalRisk'] == true);
+    if (_selectedFilterIndex == 1) {
+      return criticalPatients.toList();
+    }
+    return [
+      ...criticalPatients,
+      ...allPatients.where((p) => p['isCriticalRisk'] != true),
+    ];
   }
 
   @override

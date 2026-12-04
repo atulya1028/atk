@@ -83,9 +83,11 @@ void main() {
         await tester.tap(find.text('All Patients'));
         await tester.pumpAndSettle();
         expect(find.text('All (3)'), findsOneWidget);
-        expect(find.text('Area Patient'), findsOneWidget);
-        expect(find.text('Outside Critical Patient'), findsOneWidget);
-        expect(find.text('Patient Without Pincode'), findsOneWidget);
+        final criticalRow = find.text('Outside Critical Patient');
+        final areaRow = find.text('Area Patient');
+        final noPincodeRow = find.text('Patient Without Pincode');
+        expect(tester.getTopLeft(criticalRow).dy, lessThan(tester.getTopLeft(areaRow).dy));
+        expect(tester.getTopLeft(areaRow).dy, lessThan(tester.getTopLeft(noPincodeRow).dy));
       },
       () => MockClient((request) async {
         expect(request.url.path, '/doctor/patients');
