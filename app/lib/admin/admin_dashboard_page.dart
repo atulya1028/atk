@@ -2100,6 +2100,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'UNIQUE PATIENTS',
               Icons.healing_outlined,
               const Color(0xFFEA580C),
+              explanation:
+                  'Counts registered patients who completed at least one initial '
+                  'or detailed addiction assessment. Each patient counts once.\n\n'
+                  'For example, a patient who completes both assessments adds '
+                  '1 to Addiction Users and 2 to Total Submissions.',
               onTap: () => _selectTab(1),
             ),
             _buildKpiCard(
@@ -2108,6 +2113,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               'UNIQUE PATIENTS',
               Icons.psychology_outlined,
               const Color(0xFF0284C7),
+              explanation:
+                  'Counts registered patients who completed at least one mental '
+                  'health assessment. Each patient counts once, even if they '
+                  'completed multiple assessments. Each completed assessment '
+                  'counts separately in Total Submissions.',
               onTap: () => _selectTab(1),
             ),
             _buildKpiCard(
@@ -2301,6 +2311,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     IconData icon,
     Color color, {
     VoidCallback? onTap,
+    String? explanation,
   }) {
     final content = Container(
       padding: const EdgeInsets.all(14),
@@ -2320,7 +2331,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 ),
               ),
               const SizedBox(width: 6),
-              Icon(icon, size: 16, color: color),
+              if (explanation == null)
+                Icon(icon, size: 16, color: color)
+              else
+                IconButton(
+                  tooltip: 'About ${title.toLowerCase()}',
+                  icon: Icon(Icons.info_outline, size: 18, color: color),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(title),
+                      content: Text(explanation),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          child: const Text('Close'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
           FittedBox(

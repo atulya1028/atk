@@ -1837,6 +1837,18 @@ void main() {
         expect(find.text('SCORE THRESHOLD'), findsNothing);
         expect(find.text('SCORE'), findsOneWidget);
 
+        await tester.tap(find.byTooltip('About addiction users'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1 to Addiction Users and 2 to Total Submissions'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('About mental users'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Each patient counts once'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+
         final row1Card5Y = tester.getTopLeft(find.text('REGISTERED ADMINS')).dy;
         final row1Card1Y = tester.getTopLeft(find.text('REGISTERED USERS')).dy;
         final row2Card6Y = tester.getTopLeft(find.text('TOTAL SUBMISSIONS')).dy;
