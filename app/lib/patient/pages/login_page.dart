@@ -571,33 +571,6 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Center(
-                                child: TextButton(
-                                  onPressed: () {
-                                    Navigator.of(context)
-                                        .pushReplacementNamed('/doctor');
-                                  },
-                                  child: const Text.rich(
-                                    TextSpan(
-                                      text: 'Are you a doctor? ',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: _muted,
-                                      ),
-                                      children: [
-                                        TextSpan(
-                                          text: 'Doctor sign in',
-                                          style: TextStyle(
-                                            color: _teal,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ),

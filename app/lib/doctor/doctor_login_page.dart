@@ -7,8 +7,6 @@ import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_action.dart';
 import '../patient/widgets/responsive_content.dart';
-import 'doctor_dashboard_page.dart';
-import 'doctor_profile_setup_page.dart';
 import 'doctor_service.dart';
 
 class DoctorLoginPage extends StatefulWidget {
@@ -189,19 +187,19 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     };
 
     if (!isProfileComplete) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => DoctorProfileSetupPage(
-            email: email,
-            doctorId: user['id'] as String?,
-          ),
-        ),
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/doctor-setup',
+        (_) => false,
+        arguments: <String, dynamic>{
+          'email': email,
+          'doctorId': user['id']?.toString(),
+        },
       );
     } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => DoctorDashboardPage(initialDoctor: doctorData),
-        ),
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/doctor-dashboard',
+        (_) => false,
+        arguments: doctorData,
       );
     }
   }
@@ -261,15 +259,6 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     });
   }
 
-  void _goBack() {
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.maybePop();
-    } else {
-      navigator.pushReplacementNamed('/login');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<_DoctorLoginState>(
@@ -323,25 +312,14 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   Widget _buildHeader(bool compact) {
     return Padding(
       padding: EdgeInsets.fromLTRB(24, compact ? 6 : 12, 24, compact ? 6 : 20),
-      child: Column(
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SizedBox.square(
-              dimension: 44,
-              child: BackButton(color: Colors.white, onPressed: _goBack),
-            ),
-          ),
-          if (!compact) ...[
-            const Spacer(),
-            const CircleAvatar(
-              radius: 36,
-              backgroundColor: Color(0x1FFFFFFF),
-              child: NovtekLogoIcon(size: 48),
-            ),
-            const Spacer(),
-          ],
-        ],
+      child: Center(
+        child: compact
+            ? const NovtekLogoIcon(size: 36)
+            : const CircleAvatar(
+                radius: 36,
+                backgroundColor: Color(0x1FFFFFFF),
+                child: NovtekLogoIcon(size: 48),
+              ),
       ),
     );
   }
@@ -641,22 +619,6 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                     color: _primaryColor,
                     fontWeight: FontWeight.w700,
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Center(
-              child: TextButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).pushReplacementNamed('/login'),
-                icon: const Icon(Icons.person_outline_rounded, size: 18),
-                label: const Text(
-                  'Sign in as a patient',
-                  textAlign: TextAlign.center,
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: _primaryColor,
-                  overlayColor: Colors.transparent,
                 ),
               ),
             ),

@@ -2245,4 +2245,124 @@ void main() {
       }),
     );
   });
+
+  testWidgets('doctor, patient, and admin routes operate completely independently without cross-portal leaks', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(() async {
+      await ApiClient.logout();
+      await DoctorService.signOut();
+      await AdminService.signOut();
+    });
+
+    String makeJwt(String role) =>
+        'eyJhbGciOiJIUzI1NiJ9.${base64Url.encode(utf8.encode('{"sub":"$role-1","role":"$role"}'))}.sig';
+
+    // Sign in all 3 portals independently with separate tokens via AppStorage
+    // (works identically across Chrome web localStorage and mobile secure storage).
+    await AppStorage.write(key: 'atk_access_token', value: makeJwt('user'));
+    await AppStorage.write(key: 'atk_patient_email', value: 'patient@novtek.com');
+    await AppStorage.write(key: 'atk_patient_profile_complete', value: 'true');
+    await AppStorage.write(key: 'atk_doctor_token', value: makeJwt('doctor'));
+    await AppStorage.write(key: 'atk_doctor_email', value: 'doctor@novtek.com');
+    await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
+    await AppStorage.write(key: 'atk_admin_token', value: makeJwt('admin'));
+    await AppStorage.write(key: 'atk_admin_email', value: 'admin@novtek.com');
+
+    // Each portal resolves its own independent routes simultaneously.
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route,
+      '/doctor-dashboard',
+    );
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/setup')).route,
+      '/doctor-setup',
+    );
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/addiction')).route,
+      '/addiction',
+    );
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/mental_health')).route,
+      '/mental_health',
+    );
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route,
+      '/admin-dashboard',
+    );
+
+    // Signing out Doctor ONLY signs out Doctor; Patient & Admin remain active!
+    await DoctorService.signOut();
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route,
+      '/doctor',
+    );
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/dashboard')).route,
+      '/doctor',
+    );
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/addiction')).route,
+      '/addiction',
+    );
+    expect(
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route,
+      '/admin-dashboard',
+    );
+
+    // Doctor login navigates via named /doctor-dashboard route and keeps no patient cross-link.
+    await http.runWithClient(
+      () async {
+        String? pushedRouteName;
+        await tester.pumpWidget(
+          MaterialApp(
+            initialRoute: '/doctor',
+            onGenerateRoute: (settings) {
+              pushedRouteName = settings.name;
+              if (settings.name == '/doctor-dashboard') {
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (_) => const Scaffold(body: Text('Doctor Dashboard Named Route')),
+                );
+              }
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => const DoctorLoginPage(),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BackButton), findsNothing);
+        expect(find.textContaining('Sign in as a patient'), findsNothing);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('doctor_email_field')),
+          'doctor@novtek.com',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('doctor_password_field')),
+          'DoctorPass123!',
+        );
+        await tester.tap(find.byKey(const ValueKey('doctor_auth_submit_button')));
+        await tester.pumpAndSettle();
+
+        expect(pushedRouteName, '/doctor-dashboard');
+        expect(find.text('Doctor Dashboard Named Route'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/auth/login') {
+          return http.Response(
+            '{"accessToken":"doc-jwt-2","refreshToken":"doc-ref-2","isProfileComplete":true,"user":{"id":"d1","email":"doctor@novtek.com","role":"doctor"}}',
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
 }

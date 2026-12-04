@@ -3562,16 +3562,34 @@ app.post(
   }),
 );
 
+const SPA_PORTAL_SUBPATHS = new Set([
+  "/doctor/login",
+  "/doctor/setup",
+  "/doctor/dashboard",
+  "/admin/login",
+  "/admin/dashboard",
+  "/admin/register",
+  "/patient/login",
+  "/patient/home",
+  "/patient/dashboard",
+]);
+
 if (webDistPath && fs.existsSync(webDistPath)) {
   app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return next();
+    }
+    const cleanPath = req.path.toLowerCase().replace(/\/+$/, "") || "/";
+    if (SPA_PORTAL_SUBPATHS.has(cleanPath)) {
+      return sendVersionedIndexHtml(res);
+    }
     if (
-      (req.method !== "GET" && req.method !== "HEAD") ||
-      req.path.startsWith("/auth") ||
-      req.path.startsWith("/v1/") ||
-      req.path.startsWith("/admin/") ||
-      req.path.startsWith("/doctor/") ||
-      req.path.startsWith("/user/") ||
-      req.path.startsWith("/health")
+      cleanPath.startsWith("/auth") ||
+      cleanPath.startsWith("/v1/") ||
+      cleanPath.startsWith("/admin/") ||
+      cleanPath.startsWith("/doctor/") ||
+      cleanPath.startsWith("/user/") ||
+      cleanPath.startsWith("/health")
     ) {
       return next();
     }

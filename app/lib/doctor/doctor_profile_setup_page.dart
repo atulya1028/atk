@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../common/services/http_helpers.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_content.dart';
-import 'doctor_dashboard_page.dart';
 import 'doctor_service.dart';
 import 'doctor_specialization_picker.dart';
 
@@ -170,22 +170,25 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
         ),
       );
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => DoctorDashboardPage(
-            initialDoctor: {
-              'id': widget.doctorId,
-              'email': widget.email,
-              'name': name,
-              'fullName': name,
-              'specialization': specializations.join(', '),
-              'specializations': specializations,
-              'phoneNumber': phoneNumber,
-              'servicePincode': servicePincodes,
-            },
-          ),
-        ),
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/doctor-dashboard',
+        (_) => false,
+        arguments: <String, dynamic>{
+          'id': widget.doctorId,
+          'email': widget.email,
+          'name': name,
+          'fullName': name,
+          'specialization': specializations.join(', '),
+          'specializations': specializations,
+          'phoneNumber': phoneNumber,
+          'servicePincode': servicePincodes,
+        },
       );
+    } on SessionExpiredException {
+      if (!mounted) return;
+      await DoctorService.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/doctor', (_) => false);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

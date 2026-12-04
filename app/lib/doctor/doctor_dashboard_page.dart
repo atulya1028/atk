@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'doctor_profile_setup_page.dart';
 import 'doctor_service.dart';
 import 'doctor_specialization_picker.dart';
 import '../common/services/http_helpers.dart';
@@ -86,13 +85,13 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
       final isProfileComplete = (result['isProfileComplete'] as bool?) ?? true;
       if (!isProfileComplete) {
         final doc = (result['doctor'] as Map<String, dynamic>?) ?? {};
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => DoctorProfileSetupPage(
-              email: doc['email']?.toString(),
-              doctorId: doc['id']?.toString(),
-            ),
-          ),
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          '/doctor-setup',
+          (_) => false,
+          arguments: <String, dynamic>{
+            'email': doc['email']?.toString(),
+            'doctorId': doc['id']?.toString(),
+          },
         );
         return;
       }

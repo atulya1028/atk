@@ -19,23 +19,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Continue your journey to wellness'), findsOneWidget);
+    // Patient login is strictly isolated from Doctor login.
+    expect(find.textContaining('Doctor sign in'), findsNothing);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
   });
 
-  testWidgets('Doctor sign in link on login opens Doctor Login', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const MyApp());
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.pushNamed('/login');
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Doctor sign in'));
-    await tester.pumpAndSettle();
-    expect(find.text('Doctor Login'), findsOneWidget);
-  });
   testWidgets('system Back returns from login to welcome', (tester) async {
     await tester.pumpWidget(const MyApp());
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -47,26 +38,29 @@ void main() {
     expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
   });
 
-  testWidgets('doctor Back returns to the preceding screen', (tester) async {
-    await tester.pumpWidget(const MyApp());
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.pushNamed('/doctorlogin');
-    await tester.pumpAndSettle();
-    expect(find.text('Doctor Login'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
-  });
-
-  testWidgets('Doctor sign in link on login opens Doctor Login', (
+  testWidgets('doctor login is strictly isolated with no Back button or patient link', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.pushNamed('/login');
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Doctor sign in'));
+    await tester.pumpWidget(const MyApp(initialRoute: '/doctor'));
     await tester.pumpAndSettle();
     expect(find.text('Doctor Login'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    expect(find.textContaining('Sign in as a patient'), findsNothing);
+  });
+
+  testWidgets('unknown doctor and admin sub-routes remain inside their own portal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp(initialRoute: '/doctor/unknown-page'));
+    await tester.pumpAndSettle();
+    expect(find.text('Doctor Login'), findsOneWidget);
+    expect(find.text('Welcome to NovTek ATK'), findsNothing);
+
+    await tester.pumpWidget(
+      MyApp(key: UniqueKey(), initialRoute: '/admin/unknown-page'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Portal'), findsOneWidget);
+    expect(find.text('Welcome to NovTek ATK'), findsNothing);
   });
 }

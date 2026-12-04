@@ -229,7 +229,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     } catch (_) {}
     if (!mounted || request != _loadRequest) return;
     if (token == null || token.isEmpty) {
-      Navigator.of(context).pushReplacementNamed('/admin');
+      Navigator.of(context).pushNamedAndRemoveUntil('/admin', (_) => false);
       return;
     }
 
@@ -319,7 +319,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       if (!mounted || request != _loadRequest) return;
       await AdminService.signOut();
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/admin');
+      Navigator.of(context).pushNamedAndRemoveUntil('/admin', (_) => false);
     } catch (e) {
       if (!mounted || request != _loadRequest) return;
       _updateState(() {
@@ -360,7 +360,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       if (!mounted || request != _surveyEditorRequest) return;
       await AdminService.signOut();
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/admin');
+      Navigator.of(context).pushNamedAndRemoveUntil('/admin', (_) => false);
     } catch (e) {
       if (mounted && request == _surveyEditorRequest) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -387,7 +387,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
 
     if (signedOut && mounted) {
-      Navigator.of(context).pushReplacementNamed('/admin');
+      Navigator.of(context).pushNamedAndRemoveUntil('/admin', (_) => false);
     }
   }
 
