@@ -281,12 +281,12 @@ class MyApp extends StatelessWidget {
 
     Widget pageBuilder(BuildContext context) {
       switch (canonicalPath) {
-        case '/':
         case '/intro':
           return BlocProvider(
             create: (_) => IntroCubit(),
             child: const IntroSliderPage(),
           );
+        case '/':
         case '/login':
           return const PortalSignInPage();
         case '/patient/login':
@@ -360,10 +360,7 @@ class MyApp extends StatelessWidget {
               create: (_) => LoginCubit(),
               child: const LoginPage(),
             ),
-            null => BlocProvider(
-              create: (_) => IntroCubit(),
-              child: const IntroSliderPage(),
-            ),
+            null => const PortalSignInPage(),
           };
       }
     }
@@ -395,7 +392,7 @@ class MyApp extends StatelessWidget {
         PortalScope.doctor => '/doctor',
         PortalScope.admin => '/admin',
         PortalScope.patient => '/patient/login',
-        null => '/',
+        null => '/login',
       },
     };
 

@@ -379,7 +379,11 @@ void main() {
 
     await http.runWithClient(
       () async {
-        await tester.pumpWidget(const MyApp());
+        final startup = await SessionRouter.resolveStartupDestination();
+        await tester.pumpWidget(MyApp(
+          initialRoute: startup.route,
+          initialEmail: startup.email,
+        ));
         await tester.pumpAndSettle();
         expect(find.text('Welcome to NovTek ATK'), findsNothing);
         expect(find.text('View Progress'), findsOneWidget);
@@ -409,9 +413,9 @@ void main() {
     await AppStorage.write(key: 'atk_doctor_token', value: doctorJwt);
     await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
     await AppStorage.write(key: 'atk_doctor_email', value: 'doc@test.invalid');
-    // Root URL `/` stays isolated to Patient portal even when Doctor is signed in;
+    // The common login stays available when only Doctor is signed in.
     // `/doctor` restores the Doctor session.
-    expect((await SessionRouter.resolveStartupDestination()).route, '/');
+    expect((await SessionRouter.resolveStartupDestination()).route, '/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
 
     await http.runWithClient(
@@ -444,9 +448,9 @@ void main() {
     await DoctorService.signOut();
     final adminJwt = makeJwt({'sub': 'a-1', 'role': 'admin'});
     await AppStorage.write(key: 'atk_admin_token', value: adminJwt);
-    // Root URL `/` stays isolated to Patient portal even when Admin is signed in;
+    // The common login stays available when only Admin is signed in.
     // `/admin` restores the Admin session.
-    expect((await SessionRouter.resolveStartupDestination()).route, '/');
+    expect((await SessionRouter.resolveStartupDestination()).route, '/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
 
     await http.runWithClient(
@@ -465,7 +469,7 @@ void main() {
     );
 
     await AdminService.signOut();
-    expect((await SessionRouter.resolveStartupDestination()).route, '/');
+    expect((await SessionRouter.resolveStartupDestination()).route, '/login');
   });
 
   test('each portal clears its session before the logout server responds', () async {
@@ -1653,7 +1657,7 @@ void main() {
     await ApiClient.logout();
     await AppStorage.write(key: 'atk_admin_token', value: makeToken('admin'));
 
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/patient/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/patient/login');

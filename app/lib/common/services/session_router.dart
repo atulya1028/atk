@@ -168,10 +168,9 @@ class SessionRouter {
         case PortalScope.patient:
           return await _resolvePatientDestination(path);
         case null:
-          if (path != '/') {
-            return const SessionStartupDestination(route: '/');
-          }
-          return await _resolveRootDestination();
+          return path == '/'
+              ? await _resolveRootDestination()
+              : const SessionStartupDestination(route: '/login');
       }
     } catch (_) {
       final portal = portalForPath(normalizePath(requestedRoute));
@@ -179,7 +178,7 @@ class SessionRouter {
         PortalScope.admin => const SessionStartupDestination(route: '/admin'),
         PortalScope.doctor => const SessionStartupDestination(route: '/doctor'),
         PortalScope.patient => const SessionStartupDestination(route: '/patient/login'),
-        null => const SessionStartupDestination(route: '/'),
+        null => const SessionStartupDestination(route: '/login'),
       };
     }
   }
@@ -236,6 +235,6 @@ class SessionRouter {
       final email = await ApiClient.savedEmail();
       return SessionStartupDestination(route: patientRoute, email: email);
     }
-    return const SessionStartupDestination(route: '/');
+    return const SessionStartupDestination(route: '/login');
   }
 }

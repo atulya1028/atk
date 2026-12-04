@@ -8,7 +8,7 @@ void main() {
   testWidgets('welcome opens the portal picker and patient login can return', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(initialRoute: '/intro'));
 
     expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Sign in'), findsNothing);
@@ -38,6 +38,16 @@ void main() {
     expect(find.text('Get started'), findsOneWidget);
   });
 
+  testWidgets('the default app route opens the common login', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose your portal'), findsOneWidget);
+    expect(find.text('Patient'), findsOneWidget);
+    expect(find.text('Doctor'), findsOneWidget);
+    expect(find.byKey(const ValueKey('patient_email_field')), findsNothing);
+  });
+
   testWidgets('direct patient login links to the shared chooser', (tester) async {
     await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
     await tester.pumpAndSettle();
@@ -49,7 +59,7 @@ void main() {
   });
 
   testWidgets('system Back returns from login to welcome', (tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(initialRoute: '/intro'));
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.pushNamed('/login');
     await tester.pumpAndSettle();

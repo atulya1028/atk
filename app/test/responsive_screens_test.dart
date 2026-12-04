@@ -351,7 +351,7 @@ void main() {
 
       await http.runWithClient(
         () async {
-          await tester.pumpWidget(const MyApp());
+          await tester.pumpWidget(const MyApp(initialRoute: '/intro'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'Welcome');
           expect(
