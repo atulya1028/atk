@@ -33,56 +33,15 @@ class PortalSignInPage extends StatelessWidget {
             final wide = viewport.maxWidth >= 720;
             final gutter = wide ? 32.0 : 16.0;
 
-            return Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        border: Border(
-                          bottom: BorderSide(color: Color(0xFFE0E7F0)),
-                        ),
-                      ),
+            return Column(
+              children: [
+                _buildHeader(gutter),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
                       padding: EdgeInsets.symmetric(
                         horizontal: gutter,
-                        vertical: 16,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1000),
-                          child: Row(
-                            children: [
-                              const Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: NovtekBrandLockup(
-                                      iconSize: 38,
-                                      subtitle: 'SIGN IN',
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const BackNavigationButton(
-                                fallbackRoute: '/intro',
-                                labelOnWide: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        gutter,
-                        wide ? 64 : 24,
-                        gutter,
-                        32,
+                        vertical: wide ? 32 : 20,
                       ),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1000),
@@ -111,11 +70,41 @@ class PortalSignInPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(double gutter) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFE0E7F0))),
+      ),
+      padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: const Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: NovtekBrandLockup(iconSize: 38, subtitle: 'SIGN IN'),
+                  ),
+                ),
+              ),
+              SizedBox(width: 8),
+              BackNavigationButton(fallbackRoute: '/intro', labelOnWide: true),
+            ],
+          ),
         ),
       ),
     );

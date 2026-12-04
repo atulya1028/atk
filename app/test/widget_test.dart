@@ -121,7 +121,7 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 568);
+    tester.view.physicalSize = const Size(320, 420);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MyApp(initialRoute: '/login'));
     await tester.pumpAndSettle();
@@ -129,7 +129,12 @@ void main() {
     final patient = find.text('Patient');
     final doctor = find.text('Doctor');
     expect(tester.getTopLeft(patient).dy, lessThan(tester.getTopLeft(doctor).dy));
-    await tester.ensureVisible(doctor);
+    final header = find.text('SIGN IN');
+    final headerPosition = tester.getTopLeft(header);
+    final doctorCard = find.ancestor(of: doctor, matching: find.byType(InkWell));
+    await tester.ensureVisible(doctorCard.first);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(header), headerPosition);
     await tester.tap(doctor);
     await tester.pumpAndSettle();
 
@@ -151,6 +156,15 @@ void main() {
     final doctor = tester.getTopLeft(find.text('Doctor'));
     expect(patient.dy, doctor.dy);
     expect(patient.dx, lessThan(doctor.dx));
+
+    final header = find.text('SIGN IN');
+    final heading = find.text('Choose your portal');
+    final headerPosition = tester.getTopLeft(header);
+    final headingPosition = tester.getTopLeft(heading);
+    tester.view.physicalSize = const Size(1200, 900);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(header), headerPosition);
+    expect(tester.getTopLeft(heading).dy, closeTo(headingPosition.dy + 70, 1));
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
