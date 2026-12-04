@@ -1831,6 +1831,9 @@ void main() {
         expect(find.text('MENTAL HEALTH'), findsNothing);
         expect(find.text('ADDICTION USERS'), findsOneWidget);
         expect(find.text('MENTAL USERS'), findsOneWidget);
+        expect(find.text('UNIQUE PATIENTS'), findsNWidgets(2));
+        expect(find.textContaining('ADDICTION SUBMISSIONS'), findsNothing);
+        expect(find.textContaining('MENTAL SUBMISSIONS'), findsNothing);
         expect(find.text('SCORE THRESHOLD'), findsNothing);
         expect(find.text('SCORE'), findsOneWidget);
 

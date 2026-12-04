@@ -2097,7 +2097,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             _buildKpiCard(
               'ADDICTION USERS',
               '$addictionUsers',
-              '${addictionSubs.length} ADDICTION SUBMISSIONS',
+              'UNIQUE PATIENTS',
               Icons.healing_outlined,
               const Color(0xFFEA580C),
               onTap: () => _selectTab(1),
@@ -2105,7 +2105,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             _buildKpiCard(
               'MENTAL USERS',
               '$mentalHealthUsers',
-              '${mentalSubs.length} MENTAL SUBMISSIONS',
+              'UNIQUE PATIENTS',
               Icons.psychology_outlined,
               const Color(0xFF0284C7),
               onTap: () => _selectTab(1),
