@@ -31,6 +31,26 @@ void main() {
     expect(find.text('Get started'), findsOneWidget);
   });
 
+  testWidgets('welcome and the direct patient login link to the shared chooser', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your portal'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MyApp(key: UniqueKey(), initialRoute: '/patient/login'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Choose a portal'));
+    await tester.pumpAndSettle();
+    final title = find.text('Choose your portal');
+    expect(title, findsOneWidget);
+    expect(ModalRoute.of(tester.element(title))?.settings.name, '/login');
+  });
+
   testWidgets('system Back returns from login to welcome', (tester) async {
     await tester.pumpWidget(const MyApp());
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));

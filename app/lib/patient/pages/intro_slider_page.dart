@@ -137,7 +137,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
 
                 // CTA Button
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
+                  padding: EdgeInsets.fromLTRB(32, 28, 32, isLast ? 28 : 0),
                   child: ResponsiveContent(
                     maxWidth: 520,
                     child: ResponsiveAction(
@@ -165,6 +165,11 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                     ),
                   ),
                 ),
+                if (!isLast)
+                  TextButton(
+                    onPressed: _finish,
+                    child: const Text('Sign in'),
+                  ),
               ],
             ),
           ),

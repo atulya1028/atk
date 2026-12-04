@@ -228,6 +228,28 @@ class _LoginPageState extends State<LoginPage> {
                                   },
                                 ),
                               ),
+                              Flexible(
+                                child: TextButton(
+                                  onPressed: state.loading
+                                      ? null
+                                      : () => Navigator.of(context)
+                                          .pushReplacementNamed('/login'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                    minimumSize: Size.zero,
+                                    maximumSize: const Size(double.infinity, 44),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: const Text(
+                                    'Choose a portal',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                           if (!compact) const Spacer(),
