@@ -33,84 +33,86 @@ class PortalSignInPage extends StatelessWidget {
             final wide = viewport.maxWidth >= 720;
             final gutter = wide ? 32.0 : 16.0;
 
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      border: Border(
-                        bottom: BorderSide(color: Color(0xFFE0E7F0)),
+            return Center(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        border: Border(
+                          bottom: BorderSide(color: Color(0xFFE0E7F0)),
+                        ),
                       ),
-                    ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: gutter,
-                      vertical: 16,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1000),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: NovtekBrandLockup(
-                                    iconSize: 38,
-                                    subtitle: 'SIGN IN',
+                      padding: EdgeInsets.symmetric(
+                        horizontal: gutter,
+                        vertical: 16,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1000),
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: NovtekBrandLockup(
+                                      iconSize: 38,
+                                      subtitle: 'SIGN IN',
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            const BackNavigationButton(
-                              fallbackRoute: '/intro',
-                              labelOnWide: true,
-                            ),
+                              const SizedBox(width: 8),
+                              const BackNavigationButton(
+                                fallbackRoute: '/intro',
+                                labelOnWide: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        gutter,
+                        wide ? 64 : 24,
+                        gutter,
+                        32,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1000),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _PortalHeading(wide: wide),
+                            SizedBox(height: wide ? 24 : 16),
+                            if (wide)
+                              const IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(child: patient),
+                                    SizedBox(width: 20),
+                                    Expanded(child: doctor),
+                                  ],
+                                ),
+                              )
+                            else
+                              const Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [patient, SizedBox(height: 12), doctor],
+                              ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      gutter,
-                      wide ? 64 : 24,
-                      gutter,
-                      32,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1000),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _PortalHeading(wide: wide),
-                          SizedBox(height: wide ? 24 : 16),
-                          if (wide)
-                            const IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(child: patient),
-                                  SizedBox(width: 20),
-                                  Expanded(child: doctor),
-                                ],
-                              ),
-                            )
-                          else
-                            const Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [patient, SizedBox(height: 12), doctor],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
