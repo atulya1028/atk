@@ -18,16 +18,35 @@ class LottieLoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final widget = SizedBox.square(
-      dimension: size,
-      child: CircularProgressIndicator(
-        strokeWidth: size < 32 ? 2.2 : 2.8,
-        color: color,
+    final foreground = color ?? Theme.of(context).colorScheme.primary;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return Semantics(
+      label: semanticsLabel ?? 'Loading',
+      liveRegion: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: Lottie.asset(
+          'assets/lottie/loading_spinner.json',
+          fit: BoxFit.contain,
+          controller: reduceMotion
+              ? const AlwaysStoppedAnimation<double>(0.35)
+              : null,
+          repeat: !reduceMotion,
+          delegates: LottieDelegates(
+            values: [
+              ValueDelegate.strokeColor(const ['Ring', '**'], value: foreground),
+              ValueDelegate.color(const ['Pulse', '**'], value: foreground),
+            ],
+          ),
+          errorBuilder: (_, _, _) => CircularProgressIndicator(
+            value: reduceMotion ? 0.65 : null,
+            strokeWidth: size < 32 ? 2.2 : 2.8,
+            color: foreground,
+          ),
+        ),
       ),
     );
-
-    if (semanticsLabel == null) return widget;
-    return Semantics(label: semanticsLabel, child: widget);
   }
 }
 
@@ -220,11 +239,11 @@ class LottieSuccessBadge extends StatelessWidget {
   }
 }
 
-enum _SignOutPhase { starting, signingOut, completed }
+enum _SignOutPhase { signingOut, completed }
 
 bool _signOutInProgress = false;
 
-/// Signs out immediately while rendering an inline top progress bar banner
+/// Signs out while rendering an inline circular loading indicator
 /// (with no dialog or alert box) across Patient, Doctor, and Admin panels.
 Future<bool> showLottieSignOutProgress({
   required BuildContext context,
@@ -234,7 +253,7 @@ Future<bool> showLottieSignOutProgress({
   if (_signOutInProgress) return false;
   _signOutInProgress = true;
 
-  final phase = ValueNotifier<_SignOutPhase>(_SignOutPhase.starting);
+  final phase = ValueNotifier<_SignOutPhase>(_SignOutPhase.signingOut);
   final overlay = Overlay.of(context, rootOverlay: true);
   final entry = OverlayEntry(
     builder: (ctx) => Positioned(
@@ -264,10 +283,6 @@ Future<bool> showLottieSignOutProgress({
 
   overlay.insert(entry);
   try {
-    // Allow one frame at 0% before advancing to 78% so LottieLinearProgressBar
-    // animates smoothly across the panel without jumping.
-    await Future<void>.delayed(Duration.zero);
-    phase.value = _SignOutPhase.signingOut;
     await Future.wait([
       onSignOut(),
       Future<void>.delayed(const Duration(milliseconds: 450)),
@@ -298,14 +313,7 @@ class _SignOutProgressBanner extends StatelessWidget {
     return ValueListenableBuilder<_SignOutPhase>(
       valueListenable: phase,
       builder: (context, currentPhase, _) {
-        final progress = switch (currentPhase) {
-          _SignOutPhase.starting => 0.0,
-          _SignOutPhase.signingOut => 0.78,
-          _SignOutPhase.completed => 1.0,
-        };
-        final barColor = currentPhase == _SignOutPhase.completed
-            ? const Color(0xFF059669)
-            : accentColor;
+        final completed = currentPhase == _SignOutPhase.completed;
 
         return Container(
           key: const Key('signout_progress_banner'),
@@ -327,48 +335,32 @@ class _SignOutProgressBanner extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      if (currentPhase == _SignOutPhase.completed)
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          size: 16,
-                          color: Color(0xFF059669),
-                        )
-                      else
-                        Icon(
-                          Icons.logout_rounded,
-                          size: 16,
-                          color: accentColor,
-                        ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          currentPhase == _SignOutPhase.completed
-                              ? 'Logged out successfully • 100%'
-                              : 'Signing out securely…',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: currentPhase == _SignOutPhase.completed
-                                ? const Color(0xFF059669)
-                                : const Color(0xFF0F172A),
-                          ),
-                        ),
+                  if (completed)
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 25,
+                      color: Color(0xFF059669),
+                    )
+                  else
+                    LottieLoadingIndicator(
+                      size: 30,
+                      color: accentColor,
+                      semanticsLabel: 'Signing out',
+                    ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      completed ? 'Logged out successfully' : 'Signing out securely…',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: completed
+                            ? const Color(0xFF059669)
+                            : const Color(0xFF0F172A),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  LottieLinearProgressBar(
-                    value: progress,
-                    color: barColor,
-                    backgroundColor: barColor.withValues(alpha: 0.14),
-                    height: 7,
+                    ),
                   ),
                 ],
               ),

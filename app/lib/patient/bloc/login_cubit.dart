@@ -10,6 +10,7 @@ class LoginState {
     this.obscureConfirmPassword = true,
     this.otpSent = false,
     this.loading = false,
+    this.sendingOtp = false,
     this.error,
     this.seconds = 0,
     this.profileComplete,
@@ -20,6 +21,7 @@ class LoginState {
   final bool obscureConfirmPassword;
   final bool otpSent;
   final bool loading;
+  final bool sendingOtp;
   final String? error;
   final int seconds;
   final bool? profileComplete;
@@ -30,6 +32,7 @@ class LoginState {
     bool? obscureConfirmPassword,
     bool? otpSent,
     bool? loading,
+    bool? sendingOtp,
     String? error,
     bool clearError = false,
     int? seconds,
@@ -42,6 +45,7 @@ class LoginState {
         obscureConfirmPassword ?? this.obscureConfirmPassword,
     otpSent: otpSent ?? this.otpSent,
     loading: loading ?? this.loading,
+    sendingOtp: sendingOtp ?? this.sendingOtp,
     error: clearError ? null : error ?? this.error,
     seconds: seconds ?? this.seconds,
     profileComplete: clearProfileComplete
@@ -92,20 +96,20 @@ class LoginCubit extends Cubit<LoginState> {
     String? purpose,
   }) async {
     if (state.loading) return;
-    emit(state.copyWith(loading: true, clearError: true));
+    emit(state.copyWith(loading: true, sendingOtp: true, clearError: true));
     try {
       await ApiClient.sendOtp(email, role: role, purpose: purpose);
       if (isClosed) return;
-      emit(state.copyWith(loading: false, otpSent: true, seconds: 60));
+      emit(state.copyWith(loading: false, sendingOtp: false, otpSent: true, seconds: 60));
       _startCountdown();
     } on ApiException catch (error) {
       if (isClosed) return;
-      emit(state.copyWith(loading: false, error: error.message));
+      emit(state.copyWith(loading: false, sendingOtp: false, error: error.message));
     } catch (e) {
       if (isClosed) return;
       emit(
         state.copyWith(
-          loading: false,
+          loading: false, sendingOtp: false,
           error: e is ApiException
               ? e.message
               : 'Could not reach ${ApiClient.baseUrl}. Start the API and check the device address.',

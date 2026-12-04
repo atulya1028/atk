@@ -291,35 +291,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             initialData: _currentState,
                             builder: (context, snapshot) {
                               final loggingOut = snapshot.requireData.isLoggingOut;
-                              return Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  FilledButton.tonalIcon(
-                                    onPressed: loggingOut ? null : _handleLogout,
-                                    icon: const Icon(Icons.logout_rounded),
-                                    label: Text(loggingOut ? 'Logging out…' : 'Logout'),
-                                    style: FilledButton.styleFrom(
-                                      minimumSize: const Size(0, 56),
-                                      backgroundColor: Colors.red.shade50,
-                                      foregroundColor: Colors.red,
-                                      overlayColor: Colors.transparent,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(15),
-                                      ),
-                                    ),
+                              return FilledButton.tonalIcon(
+                                onPressed: loggingOut ? null : _handleLogout,
+                                icon: loggingOut
+                                    ? LottieLoadingIndicator(
+                                        size: 22,
+                                        color: Colors.red.shade600,
+                                        semanticsLabel: 'Signing out',
+                                      )
+                                    : const Icon(Icons.logout_rounded),
+                                label: Text(loggingOut ? 'Logging out…' : 'Logout'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 56),
+                                  backgroundColor: Colors.red.shade50,
+                                  foregroundColor: Colors.red,
+                                  overlayColor: Colors.transparent,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(15),
                                   ),
-                                  if (loggingOut) ...[
-                                    const SizedBox(height: 10),
-                                    LottieLinearProgressBar(
-                                      value: 1.0,
-                                      color: Colors.red.shade600,
-                                      backgroundColor: Colors.red.shade50,
-                                      height: 6,
-                                    ),
-                                  ],
-                                ],
+                                ),
                               );
                             },
                           ),

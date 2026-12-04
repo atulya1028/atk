@@ -31,6 +31,7 @@ import 'admin/admin_login_page.dart';
 import 'admin/admin_dashboard_page.dart';
 import 'common/pages/portal_sign_in_page.dart';
 import 'common/services/session_router.dart';
+import 'common/widgets/lottie_progress_widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -448,7 +449,7 @@ class _PortalSessionGateState extends State<_PortalSessionGate> {
         });
       }
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: Center(child: LottieLoadingIndicator(semanticsLabel: 'Checking sign-in')),
       );
     },
   );

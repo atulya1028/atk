@@ -253,13 +253,19 @@ class WellbeingCheckInScaffold extends StatelessWidget {
                             borderRadius: BorderRadius.circular(15),
                           ),
                         ),
-                        child: Text(
-                          state.saving ? 'Saving…' : 'Continue',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: state.saving
+                            ? const LottieLoadingIndicator(
+                                size: 22,
+                                color: teal,
+                                semanticsLabel: 'Saving check-in',
+                              )
+                            : const Text(
+                                'Continue',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                       ),
                     ),
                     const SizedBox(height: 20),

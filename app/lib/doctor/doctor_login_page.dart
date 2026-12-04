@@ -21,6 +21,7 @@ typedef _DoctorLoginState = ({
   bool isRegisterMode,
   bool isOtpSent,
   bool isLoading,
+  bool isSendingOtp,
   bool obscurePassword,
   bool obscureConfirmPassword,
   int secondsRemaining,
@@ -33,6 +34,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     isRegisterMode: _isRegisterMode,
     isOtpSent: _isOtpSent,
     isLoading: _isLoading,
+    isSendingOtp: _isSendingOtp,
     obscurePassword: _obscurePassword,
     obscureConfirmPassword: _obscureConfirmPassword,
     secondsRemaining: _secondsRemaining,
@@ -54,6 +56,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   bool _isRegisterMode = false;
   bool _isOtpSent = false;
   bool _isLoading = false;
+  bool _isSendingOtp = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   Timer? _resendTimer;
@@ -131,7 +134,10 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
       _showErrorSnack(emailError);
       return;
     }
-    _updateState(() => _isLoading = true);
+    _updateState(() {
+      _isLoading = true;
+      _isSendingOtp = true;
+    });
 
     try {
       final email = _emailController.text.trim().toLowerCase();
@@ -174,7 +180,10 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     } catch (e) {
       _showErrorSnack(e.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) _updateState(() => _isLoading = false);
+      _updateState(() {
+        _isLoading = false;
+        _isSendingOtp = false;
+      });
     }
   }
 
@@ -577,15 +586,21 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                           ),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            state.secondsRemaining > 0
-                                ? 'Resend (${state.secondsRemaining}s)'
-                                : 'Send OTP',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
+                        child: state.isSendingOtp
+                            ? const LottieLoadingIndicator(
+                                size: 22,
+                                color: _primaryColor,
+                                semanticsLabel: 'Sending OTP',
+                              )
+                            : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                state.secondsRemaining > 0
+                                    ? 'Resend (${state.secondsRemaining}s)'
+                                    : 'Send OTP',
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
                       ),
                     ),
                   ),
@@ -619,7 +634,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                     borderRadius: BorderRadius.circular(15),
                   ),
                 ),
-                child: state.isLoading
+                child: state.isLoading && !state.isSendingOtp
                     ? const LottieLoadingIndicator(
                         size: 24,
                         color: Colors.white,

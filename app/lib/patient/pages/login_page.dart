@@ -483,17 +483,23 @@ class _LoginPageState extends State<LoginPage> {
                                               horizontal: 12,
                                             ),
                                           ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              state.seconds > 0
-                                                  ? 'Resend (${state.seconds}s)'
-                                                  : 'Send OTP',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w700,
+                                          child: state.sendingOtp
+                                              ? const LottieLoadingIndicator(
+                                                  size: 22,
+                                                  color: _teal,
+                                                  semanticsLabel: 'Sending OTP',
+                                                )
+                                              : FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  state.seconds > 0
+                                                      ? 'Resend (${state.seconds}s)'
+                                                      : 'Send OTP',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ),
                                         ),
                                       ),
                                     ),
@@ -544,7 +550,7 @@ class _LoginPageState extends State<LoginPage> {
                                       borderRadius: BorderRadius.circular(15),
                                     ),
                                   ),
-                                  child: state.loading
+                                  child: state.loading && !state.sendingOtp
                                       ? const LottieLoadingIndicator(
                                           size: 24,
                                           color: Colors.white,

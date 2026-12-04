@@ -408,20 +408,26 @@ class EmotionalWellbeingPage extends StatelessWidget {
                               ).copyWith(
                                 elevation: const WidgetStatePropertyAll<double?>(0),
                               ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    state.saving ? 'Saving…' : 'Continue',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
+                              child: state.saving
+                                  ? const LottieLoadingIndicator(
+                                      size: 22,
+                                      color: teal,
+                                      semanticsLabel: 'Saving check-in',
+                                    )
+                                  : const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          'Continue',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        SizedBox(width: 8),
+                                        Icon(Icons.arrow_forward_rounded, size: 18),
+                                      ],
                                     ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Icon(Icons.arrow_forward_rounded, size: 18),
-                                ],
-                              ),
                             ),
                           ),
 

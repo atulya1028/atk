@@ -32,6 +32,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -84,14 +85,15 @@ void main() {
         expect(
           find.descendant(
             of: find.byKey(const Key('signout_progress_banner')),
-            matching: find.byType(LottieLinearProgressBar),
+            matching: find.byType(LottieLoadingIndicator),
           ),
           findsOneWidget,
         );
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Signing out securely…'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 450));
-        expect(find.text('Logged out successfully • 100%'), findsOneWidget);
+        expect(find.text('Logged out successfully'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 450));
         await tester.pumpAndSettle();
 
         expect(find.text('Doctor Sign In Route'), findsOneWidget);
@@ -946,7 +948,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Welcome, Rahul'), findsOneWidget);
 
-        // Verify Account Logout shows no idle bar beforehand and displays inline LottieLinearProgressBar without any Dialog when tapped
+        // Account logout shows circular loading feedback without a dialog.
         await tester.tap(find.text('Account'));
         await tester.pumpAndSettle();
         expect(find.byType(LottieLinearProgressBar), findsNothing);
@@ -955,11 +957,20 @@ void main() {
         await tester.pump();
         expect(find.byType(AlertDialog), findsNothing);
         expect(find.byType(Dialog), findsNothing);
-        expect(find.byType(LottieLinearProgressBar), findsNWidgets(2));
+        expect(find.byType(LottieLinearProgressBar), findsNothing);
+        expect(find.text('Logging out…'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('signout_progress_banner')),
+            matching: find.byType(LottieBuilder),
+          ),
+          findsOneWidget,
+        );
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Signing out securely…'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 450));
-        expect(find.text('Logged out successfully • 100%'), findsOneWidget);
+        expect(find.text('Logged out successfully'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 450));
         await tester.pumpAndSettle();
         expect(find.text('Patient Login Route'), findsOneWidget);
       },
@@ -1216,7 +1227,7 @@ void main() {
         expect(find.text('Threshold setting updated successfully.'), findsOneWidget);
         expect(find.text('SCORE >= 55 • TAP TO SET THRESHOLD'), findsOneWidget);
 
-        // Admin logout shows LottieLinearProgressBar completion to 100% before routing to /admin
+        // Admin logout shows circular feedback before routing to its sign-in page.
         await tester.tap(find.byTooltip('Profile menu'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Log out'));
@@ -1226,14 +1237,15 @@ void main() {
         expect(
           find.descendant(
             of: find.byKey(const Key('signout_progress_banner')),
-            matching: find.byType(LottieLinearProgressBar),
+            matching: find.byType(LottieLoadingIndicator),
           ),
           findsOneWidget,
         );
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Signing out securely…'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 450));
-        expect(find.text('Logged out successfully • 100%'), findsOneWidget);
+        expect(find.text('Logged out successfully'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 450));
         await tester.pumpAndSettle();
         expect(find.text('Admin Sign In Route'), findsOneWidget);
       },
@@ -2209,6 +2221,7 @@ void main() {
     ];
     Map<String, dynamic>? createdPayload;
     String? otpEmail;
+    final otpResponse = Completer<http.Response>();
 
     await http.runWithClient(
       () async {
@@ -2264,6 +2277,15 @@ void main() {
         final sendOtp = find.text('Send OTP');
         await tester.ensureVisible(sendOtp);
         await tester.tap(sendOtp);
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: find.byWidgetPredicate((widget) => widget is OutlinedButton && widget.onPressed == null),
+            matching: find.byType(LottieLoadingIndicator),
+          ),
+          findsOneWidget,
+        );
+        otpResponse.complete(http.Response('{"message":"Email code sent."}', 200));
         await tester.pumpAndSettle();
         expect(otpEmail, 'priya@novtek.com');
         expect(find.text('Code sent. It expires in 10 minutes.'), findsOneWidget);
@@ -2312,7 +2334,7 @@ void main() {
         }
         if (request.url.path == '/admin/admins/send-otp' && request.method == 'POST') {
           otpEmail = (jsonDecode(request.body) as Map<String, dynamic>)['email'] as String?;
-          return http.Response('{"message":"Email code sent."}', 200);
+          return otpResponse.future;
         }
         if (request.url.path == '/admin/admins' && request.method == 'POST') {
           final payload = jsonDecode(request.body) as Map<String, dynamic>;

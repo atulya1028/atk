@@ -5939,9 +5939,13 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                         onPressed: state.isSendingOtp || state.isSubmitting
                             ? null
                             : _sendOtp,
-                        child: Text(state.isSendingOtp
-                            ? 'Sending…'
-                            : state.otpEmail == null ? 'Send OTP' : 'Resend OTP'),
+                        child: state.isSendingOtp
+                            ? const LottieLoadingIndicator(
+                                size: 20,
+                                color: _indigo600,
+                                semanticsLabel: 'Sending OTP',
+                              )
+                            : Text(state.otpEmail == null ? 'Send OTP' : 'Resend OTP'),
                       ),
                     ],
                   ),
