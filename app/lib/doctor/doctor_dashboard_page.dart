@@ -1221,6 +1221,17 @@ class _PatientCard extends StatelessWidget {
         (patient['submissions'] as List?)?.length ??
         0;
 
+    final completedAt = DateTime.tryParse(
+      patient['latestAssessmentCompletedAt']?.toString() ?? '',
+    );
+    final registeredAt = DateTime.tryParse(
+      patient['registeredAt']?.toString() ?? '',
+    );
+    final timestamp = (completedAt ?? registeredAt)?.toLocal();
+    final timestampLabel =
+        completedAt != null ? 'Latest assessment' : 'Registered';
+    final localizations = MaterialLocalizations.of(context);
+
     return Container(
       decoration: BoxDecoration(
         color: isCritical ? const Color(0xFFFEF2F2) : Colors.white,
@@ -1303,6 +1314,17 @@ class _PatientCard extends StatelessWidget {
               ),
             ],
           ),
+          if (timestamp != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              '$timestampLabel • ${localizations.formatFullDate(timestamp)}'
+              ' • ${localizations.formatTimeOfDay(
+                TimeOfDay.fromDateTime(timestamp),
+                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+              )}',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            ),
+          ],
           if (assessmentCount > 0) ...[
             const SizedBox(height: 10),
             Text(

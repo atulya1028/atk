@@ -2021,7 +2021,12 @@ app.get(
       const subs = u.surveys || [];
       let isCriticalRisk = false;
       let maxScore = 0;
+      let latestAssessmentCompletedAt = null;
       for (const sub of subs) {
+        const completedAt = sub.completedAt;
+        if (completedAt && (!latestAssessmentCompletedAt || completedAt > latestAssessmentCompletedAt)) {
+          latestAssessmentCompletedAt = completedAt;
+        }
         const score = sub.score ?? 0;
         if (score > maxScore) maxScore = score;
         if (score >= riskThreshold) {
@@ -2045,6 +2050,8 @@ app.get(
         maxScore,
         surveyCategory: category,
         assessmentCount: subs.length,
+        latestAssessmentCompletedAt,
+        registeredAt: u.createdAt,
       };
       allPatients.push(summary);
       if (pinCode && normalizedDoctorPins.has(normalizePin(pinCode))) {

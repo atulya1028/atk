@@ -62,8 +62,12 @@ void main() {
       'isCriticalRisk': true,
       'assessmentCount': 1,
       'maxScore': 42,
+      'latestAssessmentCompletedAt': '2026-12-02T14:30:00',
     };
-    const noPincodePatient = {'name': 'Patient Without Pincode'};
+    const noPincodePatient = {
+      'name': 'Patient Without Pincode',
+      'registeredAt': '2026-12-01T09:15:00',
+    };
 
     await http.runWithClient(
       () async {
@@ -79,10 +83,18 @@ void main() {
         expect(find.text('Outside Critical Patient'), findsOneWidget);
         expect(find.text('Area Patient'), findsNothing);
         expect(find.textContaining('1 submission(s)'), findsOneWidget);
+        expect(
+          find.text('Latest assessment • Wednesday, December 2, 2026 • 2:30 PM'),
+          findsOneWidget,
+        );
 
         await tester.tap(find.text('All Patients'));
         await tester.pumpAndSettle();
         expect(find.text('All (3)'), findsOneWidget);
+        expect(
+          find.text('Registered • Tuesday, December 1, 2026 • 9:15 AM'),
+          findsOneWidget,
+        );
         final criticalRow = find.text('Outside Critical Patient');
         final areaRow = find.text('Area Patient');
         final noPincodeRow = find.text('Patient Without Pincode');
