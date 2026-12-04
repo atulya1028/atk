@@ -1,4 +1,5 @@
 import 'package:atk/main.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,6 +73,27 @@ void main() {
     final doctorLogin = find.text('Doctor Login');
     expect(doctorLogin, findsOneWidget);
     expect(ModalRoute.of(tester.element(doctorLogin))?.settings.name, '/doctor/login');
+  });
+
+  testWidgets('desktop cards align and can be selected with the keyboard', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MyApp(initialRoute: '/login'));
+    await tester.pumpAndSettle();
+
+    final patient = tester.getTopLeft(find.text('Patient'));
+    final doctor = tester.getTopLeft(find.text('Doctor'));
+    expect(patient.dy, doctor.dy);
+    expect(patient.dx, lessThan(doctor.dx));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Continue your journey to wellness'), findsOneWidget);
   });
 
   testWidgets('Doctor button opens the dedicated doctor login', (tester) async {
