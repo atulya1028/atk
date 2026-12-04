@@ -1,5 +1,6 @@
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/intro_cubit.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
@@ -99,6 +100,21 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
           body: SafeArea(
             child: Column(
               children: [
+                if (page > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: BackNavigationButton(
+                        tooltip: 'Previous slide',
+                        labelOnWide: true,
+                        onPressed: () => _controller.previousPage(
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOutCubic,
+                        ),
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: PageView.builder(
                     controller: _controller,

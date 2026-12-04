@@ -1,5 +1,6 @@
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 
 class CheckInSummaryPage extends StatelessWidget {
@@ -26,7 +27,12 @@ class CheckInSummaryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     const teal = Color(0xFF197278);
     return Scaffold(
-      appBar: AppBar(title: Text(category)),
+      appBar: AppBar(
+        leading: const Center(
+          child: BackNavigationButton(fallbackRoute: '/home'),
+        ),
+        title: Text(category),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ResponsiveContent(

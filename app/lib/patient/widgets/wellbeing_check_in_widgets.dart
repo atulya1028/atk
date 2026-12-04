@@ -6,6 +6,7 @@ import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:atk/patient/widgets/submit_wellbeing_check_in.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 
 /// Selectable radio-style card used across wellbeing check-in screens.
 class WellbeingOptionTile extends StatelessWidget {
@@ -121,6 +122,9 @@ class WellbeingCheckInScaffold extends StatelessWidget {
         return Scaffold(
           backgroundColor: const Color(0xFFF9FAFB),
           appBar: AppBar(
+            leading: const Center(
+              child: BackNavigationButton(fallbackRoute: '/home'),
+            ),
             backgroundColor: const Color(0xFFF9FAFB),
             elevation: 0,
             foregroundColor: const Color(0xFF283D3B),

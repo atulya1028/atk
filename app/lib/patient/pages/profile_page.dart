@@ -4,6 +4,7 @@ import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 
 import '../../common/widgets/live_sync_observer.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
@@ -157,7 +158,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              const SizedBox(height: 48),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: BackNavigationButton(
+                    fallbackRoute: '/home',
+                    labelOnWide: true,
+                  ),
+                ),
+              ),
               Expanded(
                 child: ResponsiveContent(
                   maxWidth: 760,

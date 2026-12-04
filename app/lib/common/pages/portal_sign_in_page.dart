@@ -1,18 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 
 import '../widgets/novtek_brand_widgets.dart';
 
 class PortalSignInPage extends StatelessWidget {
   const PortalSignInPage({super.key});
-
-  void _goBack(BuildContext context) {
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
-    } else {
-      navigator.pushReplacementNamed('/intro');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,23 +65,9 @@ class PortalSignInPage extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Tooltip(
-                              message: 'Back',
-                              child: TextButton.icon(
-                                onPressed: () => _goBack(context),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF334155),
-                                  minimumSize: const Size(0, 44),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                ),
-                                icon: const Icon(
-                                  Icons.arrow_back_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Back'),
-                              ),
+                            const BackNavigationButton(
+                              fallbackRoute: '/intro',
+                              labelOnWide: true,
                             ),
                           ],
                         ),

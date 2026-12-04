@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 
 class PathSelectionPage extends StatefulWidget {
@@ -97,8 +98,12 @@ class _PathSelectionPageState extends State<PathSelectionPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (ModalRoute.of(context)?.canPop ?? false)
-                          const BackButton(color: Colors.white),
+                        const BackNavigationButton(
+                          fallbackRoute: '/home',
+                          onDark: true,
+                          labelOnWide: true,
+                        ),
+                        const SizedBox(height: 12),
                         const NovtekBrandLockup(
                           iconSize: 32,
                           subtitle: 'CLINICAL ASSESSMENT',

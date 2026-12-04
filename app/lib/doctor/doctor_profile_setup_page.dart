@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import '../common/services/http_helpers.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_content.dart';
@@ -216,6 +217,12 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(
+        leading: Center(
+          child: BackNavigationButton(
+            fallbackRoute: '/login',
+            enabled: !state.isSaving,
+          ),
+        ),
         title: const Text('Doctor Registration'),
         backgroundColor: Colors.white,
         foregroundColor: _secondaryColor,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 
@@ -22,7 +23,12 @@ class SurveyResultPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF8FAFC),
-    appBar: AppBar(title: const Text('Assessment Result', style: TextStyle(fontWeight: FontWeight.w700))),
+    appBar: AppBar(
+      leading: const Center(
+        child: BackNavigationButton(fallbackRoute: '/home'),
+      ),
+      title: const Text('Assessment Result', style: TextStyle(fontWeight: FontWeight.w700)),
+    ),
     body: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

@@ -1,5 +1,6 @@
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/wellbeing_cubit.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
@@ -47,7 +48,9 @@ class EmotionalWellbeingPage extends StatelessWidget {
             backgroundColor: const Color(0xFFF9FAFB),
             elevation: 0,
             toolbarHeight: 54,
-            leading: BackButton(onPressed: () => Navigator.pop(context)),
+            leading: const Center(
+              child: BackNavigationButton(fallbackRoute: '/home'),
+            ),
             title: Text(
               'Emotional Wellbeing',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),

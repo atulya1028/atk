@@ -16,6 +16,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Take Surveys'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Previous slide'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Get started'));
@@ -111,14 +116,27 @@ void main() {
         '/doctor/login');
   });
 
-  testWidgets('doctor login is strictly isolated with no Back button or patient link', (
+  testWidgets('Doctor Login offers a responsive Back button to the chooser', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp(initialRoute: '/doctor'));
-    await tester.pumpAndSettle();
-    expect(find.text('Doctor Login'), findsOneWidget);
-    expect(find.byType(BackButton), findsNothing);
-    expect(find.textContaining('Sign in as a patient'), findsNothing);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final size in const [Size(320, 568), Size(568, 320), Size(1280, 800)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(
+        MyApp(key: UniqueKey(), initialRoute: '/doctor/login'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Doctor Login'), findsOneWidget);
+      expect(find.text('Back'), size.width >= 640 ? findsOneWidget : findsNothing);
+      final back = find.byTooltip('Back');
+      expect(back, findsOneWidget);
+      expect(back.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.text('Choose your portal'), findsOneWidget);
+    }
   });
 
   testWidgets('protected navigation requires the owning portal session', (

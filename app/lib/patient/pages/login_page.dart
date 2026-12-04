@@ -1,5 +1,6 @@
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:atk/patient/bloc/login_cubit.dart';
@@ -214,18 +215,10 @@ class _LoginPageState extends State<LoginPage> {
                               SizedBox(
                                 width: 44,
                                 height: 44,
-                                child: BackButton(
-                                  color: Colors.white,
-                                  onPressed: () {
-                                    if (Navigator.canPop(context)) {
-                                      Navigator.pop(context);
-                                    } else {
-                                      Navigator.pushReplacementNamed(
-                                        context,
-                                        '/login',
-                                      );
-                                    }
-                                  },
+                                child: BackNavigationButton(
+                                  fallbackRoute: '/login',
+                                  onDark: true,
+                                  enabled: !state.loading,
                                 ),
                               ),
                               Flexible(
@@ -289,6 +282,14 @@ class _LoginPageState extends State<LoginPage> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
+                              if (constraints.maxHeight < 150)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: BackNavigationButton(
+                                    fallbackRoute: '/login',
+                                    enabled: !state.loading,
+                                  ),
+                                ),
                               const Text(
                                 'Hello',
                                 style: TextStyle(

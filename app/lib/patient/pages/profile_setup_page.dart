@@ -6,6 +6,7 @@ import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:flutter/services.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 
 class ProfileSetupPage extends StatefulWidget {
   final bool isEditing;
@@ -173,6 +174,10 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
     }
   }
 
+  void _goBackToChooser() {
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+  }
+
   void _goToLogin() {
     Navigator.of(context).pushNamedAndRemoveUntil('/patient/login', (_) => false);
   }
@@ -190,18 +195,21 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   Widget _buildProfile(BuildContext context, _ProfileFormState state) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: widget.isEditing
-              ? () => Navigator.maybePop(context)
-              : _goToLogin,
+        leading: Center(
+          child: BackNavigationButton(
+            fallbackRoute: widget.isEditing ? '/home' : '/login',
+            onPressed: widget.isEditing ? null : _goBackToChooser,
+            enabled: !state.isSaving,
+          ),
         ),
         title: Text(widget.isEditing ? 'Edit Profile' : 'Complete Profile'),
       ),
       body: PopScope<Object?>(
         canPop: widget.isEditing,
         onPopInvokedWithResult: (didPop, result) {
-          if (!didPop && !widget.isEditing) _goToLogin();
+          if (!didPop && !widget.isEditing && !state.isSaving) {
+            _goBackToChooser();
+          }
         },
         child: state.isLoading
             ? const LottieLoadingView(message: 'Loading your profile…')

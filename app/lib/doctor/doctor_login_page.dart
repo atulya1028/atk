@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 
 import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
@@ -281,7 +282,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 if (viewport.maxHeight >= 150)
                   SizedBox(
                     height: compact ? 56 : viewport.maxHeight * 0.4,
-                    child: _buildHeader(compact),
+                    child: _buildHeader(compact, state.isLoading),
                   ),
                 Expanded(
                   child: Container(
@@ -296,7 +297,20 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                       padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
                       child: ResponsiveContent(
                         maxWidth: 600,
-                        child: _buildForm(state),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (viewport.maxHeight < 150)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: BackNavigationButton(
+                                  fallbackRoute: '/login',
+                                  enabled: !state.isLoading,
+                                ),
+                              ),
+                            _buildForm(state),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -309,17 +323,32 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     );
   }
 
-  Widget _buildHeader(bool compact) {
+  Widget _buildHeader(bool compact, bool isLoading) {
     return Padding(
       padding: EdgeInsets.fromLTRB(24, compact ? 6 : 12, 24, compact ? 6 : 20),
-      child: Center(
-        child: compact
-            ? const NovtekLogoIcon(size: 36)
-            : const CircleAvatar(
-                radius: 36,
-                backgroundColor: Color(0x1FFFFFFF),
-                child: NovtekLogoIcon(size: 48),
-              ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Center(
+            child: compact
+                ? const NovtekLogoIcon(size: 36)
+                : const CircleAvatar(
+                    radius: 36,
+                    backgroundColor: Color(0x1FFFFFFF),
+                    child: NovtekLogoIcon(size: 48),
+                  ),
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            child: BackNavigationButton(
+              fallbackRoute: '/login',
+              onDark: true,
+              labelOnWide: !compact,
+              enabled: !isLoading,
+            ),
+          ),
+        ],
       ),
     );
   }

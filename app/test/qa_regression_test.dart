@@ -2446,7 +2446,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(BackButton), findsNothing);
+        expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.textContaining('Sign in as a patient'), findsNothing);
 
         await tester.enterText(

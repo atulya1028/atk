@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 
 import 'admin_service.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
@@ -154,6 +155,14 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: BackNavigationButton(
+                        fallbackRoute: '/login',
+                        labelOnWide: true,
+                        enabled: !state.loading,
+                      ),
+                    ),
                     Center(
                       child: Container(
                         width: 64,

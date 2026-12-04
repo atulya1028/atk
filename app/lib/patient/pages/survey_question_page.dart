@@ -1,5 +1,6 @@
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 
@@ -101,18 +102,18 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.home_rounded),
-            tooltip: 'Back to dashboard',
-            onPressed: state.busy
-                ? null
-                : () {
-                    if (Navigator.canPop(context)) {
-                      Navigator.pop(context);
-                    } else {
-                      Navigator.pushReplacementNamed(context, '/home');
-                    }
-                  },
+          leading: Center(
+            child: BackNavigationButton(
+              enabled: !state.busy,
+              tooltip: 'Back to dashboard',
+              onPressed: () {
+                if (Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                } else {
+                  Navigator.pushReplacementNamed(context, '/home');
+                }
+              },
+            ),
           ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(60),
