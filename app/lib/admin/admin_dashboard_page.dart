@@ -5567,6 +5567,8 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
 
 typedef _AddAdminDialogState = ({
   bool isSubmitting,
+  bool isSendingOtp,
+  String? otpEmail,
   bool obscurePassword,
   bool obscureConfirmPassword,
   String? error,
@@ -5587,17 +5589,22 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
 
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
   final _updates = StreamController<_AddAdminDialogState>();
 
   bool _isSubmitting = false;
+  bool _isSendingOtp = false;
+  String? _otpEmail;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   String? _error;
 
   _AddAdminDialogState get _current => (
     isSubmitting: _isSubmitting,
+    isSendingOtp: _isSendingOtp,
+    otpEmail: _otpEmail,
     obscurePassword: _obscurePassword,
     obscureConfirmPassword: _obscureConfirmPassword,
     error: _error,
@@ -5614,13 +5621,40 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
     _updates.close();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
+    _otpCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
     super.dispose();
   }
 
+  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  Future<void> _sendOtp() async {
+    if (_isSendingOtp || _isSubmitting) return;
+    final email = _emailCtrl.text.trim().toLowerCase();
+    if (!_emailPattern.hasMatch(email)) {
+      _emit(() => _error = 'Enter a valid email address.');
+      return;
+    }
+    _emit(() {
+      _isSendingOtp = true;
+      _error = null;
+    });
+    try {
+      await AdminService.sendNewAdminOtp(email);
+      _emit(() {
+        _otpEmail = email;
+        _otpCtrl.clear();
+      });
+    } catch (error) {
+      _emit(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      _emit(() => _isSendingOtp = false);
+    }
+  }
+
   Future<void> _submit() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || _isSendingOtp) return;
     final name = _nameCtrl.text.trim();
     final email = _emailCtrl.text.trim().toLowerCase();
     final password = _passwordCtrl.text;
@@ -5630,7 +5664,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
       _emit(() => _error = 'Enter full name (at least 2 characters).');
       return;
     }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+    if (!_emailPattern.hasMatch(email)) {
       _emit(() => _error = 'Enter a valid email address.');
       return;
     }
@@ -5640,6 +5674,16 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
     }
     if (password != confirm) {
       _emit(() => _error = 'Passwords do not match.');
+      return;
+    }
+
+    if (_otpEmail != email) {
+      _emit(() => _error = 'Send an OTP to this email first.');
+      return;
+    }
+    final otp = _otpCtrl.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
+      _emit(() => _error = 'Enter the six-digit email code.');
       return;
     }
 
@@ -5653,6 +5697,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
         fullName: name,
         email: email,
         password: password,
+        otp: otp,
       );
       if (mounted) Navigator.of(context).pop(email);
     } catch (e) {
@@ -5837,13 +5882,17 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                   TextField(
                     key: const ValueKey('new_admin_email_field'),
                     controller: _emailCtrl,
-                    readOnly: state.isSubmitting,
+                    readOnly: state.isSubmitting || state.isSendingOtp,
                     keyboardType: TextInputType.emailAddress,
                     autocorrect: false,
                     enableSuggestions: false,
                     textInputAction: TextInputAction.next,
                     onChanged: (_) {
-                      if (_error != null) _emit(() => _error = null);
+                      _emit(() {
+                        _otpEmail = null;
+                        _otpCtrl.clear();
+                        _error = null;
+                      });
                     },
                     decoration: _inputDecoration(
                       hint: 'e.g. priya@novtek.com',
@@ -5851,6 +5900,50 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                       helper:
                           'Can sign in on /admin using this email or the username before @',
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Email OTP',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('new_admin_otp_field'),
+                          controller: _otpCtrl,
+                          readOnly: state.isSubmitting || state.isSendingOtp,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(6),
+                          ],
+                          textInputAction: TextInputAction.next,
+                          decoration: _inputDecoration(
+                            hint: 'Six-digit code',
+                            icon: Icons.pin_outlined,
+                            helper: state.otpEmail == null
+                                ? null
+                                : 'Code sent. It expires in 10 minutes.',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: state.isSendingOtp || state.isSubmitting
+                            ? null
+                            : _sendOtp,
+                        child: Text(state.isSendingOtp
+                            ? 'Sending…'
+                            : state.otpEmail == null ? 'Send OTP' : 'Resend OTP'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   const Text(
@@ -5971,7 +6064,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                               vertical: 12,
                             ),
                           ),
-                          onPressed: state.isSubmitting ? null : _submit,
+                          onPressed: state.isSubmitting || state.isSendingOtp ? null : _submit,
                           child: state.isSubmitting
                               ? const LottieLoadingIndicator(
                                   size: 18,

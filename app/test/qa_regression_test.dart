@@ -2204,6 +2204,7 @@ void main() {
       },
     ];
     Map<String, dynamic>? createdPayload;
+    String? otpEmail;
 
     await http.runWithClient(
       () async {
@@ -2238,19 +2239,49 @@ void main() {
           find.byKey(const ValueKey('new_admin_confirm_password_field')),
           'Different123',
         );
-        await tester.tap(find.byKey(const ValueKey('new_admin_submit_button')));
+        final submit = find.byKey(const ValueKey('new_admin_submit_button'));
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
         await tester.pumpAndSettle();
         expect(find.text('Passwords do not match.'), findsOneWidget);
         expect(createdPayload, isNull);
 
-        // Matching passwords submit POST /admin/admins and update Registered Admins.
+        // An emailed OTP is required even when the passwords match.
         await tester.enterText(
           find.byKey(const ValueKey('new_admin_confirm_password_field')),
           'StrongAdmin123',
         );
-        await tester.tap(find.byKey(const ValueKey('new_admin_submit_button')));
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(find.text('Send an OTP to this email first.'), findsOneWidget);
+        expect(createdPayload, isNull);
+
+        final sendOtp = find.text('Send OTP');
+        await tester.ensureVisible(sendOtp);
+        await tester.tap(sendOtp);
+        await tester.pumpAndSettle();
+        expect(otpEmail, 'priya@novtek.com');
+        expect(find.text('Code sent. It expires in 10 minutes.'), findsOneWidget);
+
+        final otpField = find.byKey(const ValueKey('new_admin_otp_field'));
+        await tester.enterText(otpField, '123456');
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(find.text('That code is invalid or expired.'), findsOneWidget);
+        expect(createdPayload, isNull);
+
+        await tester.ensureVisible(otpField);
+        await tester.enterText(otpField, '654321');
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(otpField).controller?.text, '654321');
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
         await tester.pumpAndSettle();
 
+        expect(createdPayload?['otp'], '654321');
         expect(createdPayload?['fullName'], 'Priya Sharma');
         expect(createdPayload?['email'], 'priya@novtek.com');
         expect(createdPayload?['password'], 'StrongAdmin123');
@@ -2275,8 +2306,16 @@ void main() {
             200,
           );
         }
+        if (request.url.path == '/admin/admins/send-otp' && request.method == 'POST') {
+          otpEmail = (jsonDecode(request.body) as Map<String, dynamic>)['email'] as String?;
+          return http.Response('{"message":"Email code sent."}', 200);
+        }
         if (request.url.path == '/admin/admins' && request.method == 'POST') {
-          createdPayload = jsonDecode(request.body) as Map<String, dynamic>;
+          final payload = jsonDecode(request.body) as Map<String, dynamic>;
+          if (payload['otp'] != '654321' || payload['email'] != otpEmail) {
+            return http.Response('{"error":"That code is invalid or expired."}', 400);
+          }
+          createdPayload = payload;
           admins.add({
             'id': 'adm-2',
             'fullName': createdPayload!['fullName'],

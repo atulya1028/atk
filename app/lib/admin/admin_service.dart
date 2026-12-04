@@ -215,10 +215,26 @@ class AdminService {
     return (decoded['admins'] as List?) ?? [];
   }
 
+  static Future<void> sendNewAdminOtp(String email) async {
+    final uri = Uri.parse('$baseUrl/admin/admins/send-otp');
+    final response = await _sendAuthed(
+      (headers) => http.post(
+        uri,
+        headers: headers,
+        body: jsonEncode({'email': email.trim().toLowerCase()}),
+      ).timeout(const Duration(seconds: 30)),
+    );
+    AtkHttpHelpers.decodeOrThrow(
+      response,
+      fallbackError: 'Could not send the administrator verification code.',
+    );
+  }
+
   static Future<Map<String, dynamic>> createAdmin({
     required String fullName,
     required String email,
     required String password,
+    required String otp,
     String? phoneNumber,
   }) async {
     final uri = Uri.parse('$baseUrl/admin/admins');
@@ -232,6 +248,7 @@ class AdminService {
               'fullName': fullName.trim(),
               'email': email.trim().toLowerCase(),
               'password': password,
+              'otp': otp.trim(),
               if (cleanPhone.isNotEmpty) 'phoneNumber': cleanPhone,
             }),
           )

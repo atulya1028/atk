@@ -578,6 +578,7 @@ const createAdminSchema = z.object({
     .max(100, "Full name must be at most 100 characters."),
   email: emailSchema,
   password: passwordSchema,
+  otp: z.string().trim().regex(/^\d{6}$/, "Enter the six-digit email code."),
   phoneNumber: z.string().trim().max(20).optional().nullable(),
 });
 const profileSchema = z.object({
@@ -674,119 +675,125 @@ app.post(
       });
     }
 
-    const isRegistered = Boolean(existingUser);
-    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-    const codeHash = hashOtpCode(email, role, code);
-    const outcome = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
-      const now = Date.now();
-      const sinceHour = new Date(now - 60 * 60 * 1000);
-      const sinceMinute = new Date(now - 60 * 1000);
-      const [hourly, recent, oldestChallenge] = await Promise.all([
-        tx.otpChallenge.count({
-          where: { email, role, createdAt: { gt: sinceHour } },
-        }),
-        tx.otpChallenge.count({
-          where: { email, role, createdAt: { gt: sinceMinute } },
-        }),
-        tx.otpChallenge.findFirst({
-          where: { email, role, createdAt: { gt: sinceHour } },
-          orderBy: { createdAt: "asc" },
-          select: { createdAt: true },
-        }),
-      ]);
-      if (hourly >= 5) {
-        const resetTime = oldestChallenge
-          ? oldestChallenge.createdAt.getTime() + 60 * 60 * 1000
-          : now + 60 * 60 * 1000;
-        const minutesRemaining = Math.max(
-          1,
-          Math.ceil((resetTime - now) / (60 * 1000)),
-        );
-        return { limited: "hour", minutesRemaining };
-      }
-      if (recent > 0) return { limited: "minute" };
-      await tx.otpChallenge.updateMany({
-        where: { email, role, consumedAt: null },
-        data: { consumedAt: new Date(), expiresAt: new Date(0) },
-      });
-      const createdChallenge = await tx.otpChallenge.create({
-        data: {
-          email,
-          role,
-          codeHash,
-          expiresAt: new Date(now + 10 * 60 * 1000),
-        },
-        select: { id: true },
-      });
-      return { sent: true, challengeId: createdChallenge.id };
-    }, TX_OPTS);
-    if (outcome.limited) {
-      if (outcome.limited === "hour") {
-        return res.status(429).json({
-          error: `Maximum OTP limit (5 per hour) reached for this email. Limit resets in ${outcome.minutesRemaining} minute${outcome.minutesRemaining > 1 ? "s" : ""}.`,
-          resetInMinutes: outcome.minutesRemaining,
-        });
-      }
-      return res
-        .status(429)
-        .json({
-          error: "Please wait a minute before requesting another code.",
-        });
-    }
-    try {
-      await mailer.sendMail({
-        from: process.env.OTP_FROM_EMAIL,
-        to: email,
-        subject: "Your ATK sign-in code",
-        text: `Your ATK verification code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
-        html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#12302f"><h1>Sign in to ATK</h1><p>Your verification code is:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
-      });
-    } catch (error) {
-      const smtpResponse = String(error.response || "")
-        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
-        .replace(/[\r\n]+/g, " ")
-        .slice(0, 240);
-      console.error(
-        JSON.stringify({
-          event: "email_send_failed",
-          code: error.code,
-          responseCode: error.responseCode,
-          command: error.command,
-          response: smtpResponse || undefined,
-        }),
-      );
-      if (outcome.challengeId) {
-        await prisma.otpChallenge.updateMany({
-          where: { id: outcome.challengeId, consumedAt: null },
-          data: { consumedAt: new Date(), expiresAt: new Date(0) },
-        });
-      }
-      return res
-        .status(502)
-        .json({
-          error:
-            "Could not send an email code right now. Check the address and try again later.",
-        });
-    }
-    console.info(
-      JSON.stringify({
-        event: "email_send_succeeded",
-        role,
-        isRegistered,
-      }),
-    );
-    if (process.env.NODE_ENV !== "production") {
-      console.info(
-        `\x1b[36m[DEV OTP PREVIEW]\x1b[0m Verification code for ${email} (${role}): \x1b[1m\x1b[32m${code}\x1b[0m`,
-      );
-    }
-    const message = isRegistered
-      ? "User is already registered. Verification code sent."
-      : "New email address. Verification code sent.";
-    res.status(200).json({ message, isRegistered });
+    return sendEmailOtp(res, { email, role, isRegistered: Boolean(existingUser) });
   }),
 );
+
+async function sendEmailOtp(res, { email, role, isRegistered = false, adminCreation = false }) {
+  const subject = adminCreation ? "Your ATK administrator verification code" : "Your ATK sign-in code";
+  const codePurpose = adminCreation ? "administrator verification" : "verification";
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  const codeHash = hashOtpCode(email, role, code);
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
+    const now = Date.now();
+    const sinceHour = new Date(now - 60 * 60 * 1000);
+    const sinceMinute = new Date(now - 60 * 1000);
+    const [hourly, recent, oldestChallenge] = await Promise.all([
+      tx.otpChallenge.count({
+        where: { email, role, createdAt: { gt: sinceHour } },
+      }),
+      tx.otpChallenge.count({
+        where: { email, role, createdAt: { gt: sinceMinute } },
+      }),
+      tx.otpChallenge.findFirst({
+        where: { email, role, createdAt: { gt: sinceHour } },
+        orderBy: { createdAt: "asc" },
+        select: { createdAt: true },
+      }),
+    ]);
+    if (hourly >= 5) {
+      const resetTime = oldestChallenge
+        ? oldestChallenge.createdAt.getTime() + 60 * 60 * 1000
+        : now + 60 * 60 * 1000;
+      const minutesRemaining = Math.max(
+        1,
+        Math.ceil((resetTime - now) / (60 * 1000)),
+      );
+      return { limited: "hour", minutesRemaining };
+    }
+    if (recent > 0) return { limited: "minute" };
+    await tx.otpChallenge.updateMany({
+      where: { email, role, consumedAt: null },
+      data: { consumedAt: new Date(), expiresAt: new Date(0) },
+    });
+    const createdChallenge = await tx.otpChallenge.create({
+      data: {
+        email,
+        role,
+        codeHash,
+        expiresAt: new Date(now + 10 * 60 * 1000),
+      },
+      select: { id: true },
+    });
+    return { sent: true, challengeId: createdChallenge.id };
+  }, TX_OPTS);
+  if (outcome.limited) {
+    if (outcome.limited === "hour") {
+      return res.status(429).json({
+        error: `Maximum OTP limit (5 per hour) reached for this email. Limit resets in ${outcome.minutesRemaining} minute${outcome.minutesRemaining > 1 ? "s" : ""}.`,
+        resetInMinutes: outcome.minutesRemaining,
+      });
+    }
+    return res
+      .status(429)
+      .json({
+        error: "Please wait a minute before requesting another code.",
+      });
+  }
+  try {
+    await mailer.sendMail({
+      from: process.env.OTP_FROM_EMAIL,
+      to: email,
+      subject,
+      text: `Your ATK ${codePurpose} code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#12302f"><h1>${subject}</h1><p>Your verification code is:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
+    });
+  } catch (error) {
+    const smtpResponse = String(error.response || "")
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+      .replace(/[\r\n]+/g, " ")
+      .slice(0, 240);
+    console.error(
+      JSON.stringify({
+        event: "email_send_failed",
+        code: error.code,
+        responseCode: error.responseCode,
+        command: error.command,
+        response: smtpResponse || undefined,
+      }),
+    );
+    if (outcome.challengeId) {
+      await prisma.otpChallenge.updateMany({
+        where: { id: outcome.challengeId, consumedAt: null },
+        data: { consumedAt: new Date(), expiresAt: new Date(0) },
+      });
+    }
+    return res
+      .status(502)
+      .json({
+        error:
+          "Could not send an email code right now. Check the address and try again later.",
+      });
+  }
+  console.info(
+    JSON.stringify({
+      event: "email_send_succeeded",
+      role,
+      isRegistered,
+    }),
+  );
+  if (!adminCreation && process.env.NODE_ENV !== "production") {
+    console.info(
+      `\x1b[36m[DEV OTP PREVIEW]\x1b[0m Verification code for ${email} (${role}): \x1b[1m\x1b[32m${code}\x1b[0m`,
+    );
+  }
+  if (adminCreation) return res.status(200).json({ message: "Email code sent." });
+  const message = isRegistered
+    ? "User is already registered. Verification code sent."
+    : "New email address. Verification code sent.";
+  res.status(200).json({ message, isRegistered });
+}
 
 /** Verifies an active OTP challenge using advisory-locked attempt tracking. */
 async function verifyOtpChallenge(
@@ -2136,6 +2143,33 @@ app.get(
   }),
 );
 
+function adminCreationOtpScope(adminId) {
+  return `admin-create:${adminId}`;
+}
+
+app.post(
+  "/admin/admins/send-otp",
+  authenticateAdmin,
+  asyncRoute(async (req, res) => {
+    const parsed = emailSchema.safeParse(req.body?.email);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Enter a valid email address." });
+    }
+    if (!mailer) {
+      return res.status(503).json({ error: "Email verification is currently unavailable." });
+    }
+    const email = parsed.data;
+    if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {
+      return res.status(409).json({ error: "This email already has an account." });
+    }
+    return sendEmailOtp(res, {
+      email,
+      role: adminCreationOtpScope(req.user.sub),
+      adminCreation: true,
+    });
+  }),
+);
+
 app.post(
   "/admin/admins",
   authenticateAdmin,
@@ -2149,26 +2183,35 @@ app.post(
           "Enter a valid full name, email address, and password (8+ characters).",
       });
     }
-    const { fullName, email, password, phoneNumber } = parsed.data;
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
-      return res.status(409).json({
-        error: `User is already registered with email "${email}" (role: ${existingUser.role}).`,
-      });
-    }
-
+    const { fullName, email, password, otp, phoneNumber } = parsed.data;
     const passwordHash = await hashPassword(password);
     const cleanPhone = typeof phoneNumber === "string" && phoneNumber.trim()
       ? phoneNumber.trim()
       : null;
 
     const created = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
+      if (await tx.user.findUnique({ where: { email }, select: { id: true } })) {
+        return { error: "already_registered" };
+      }
+      const now = new Date();
+      const check = await verifyOtpChallenge(tx, {
+        email,
+        role: adminCreationOtpScope(req.user.sub),
+        otp,
+        now,
+      });
+      if (check.error) return check;
+      await tx.otpChallenge.update({
+        where: { id: check.challenge.id },
+        data: { consumedAt: now },
+      });
       const user = await tx.user.create({
         data: {
           email,
           role: "admin",
           passwordHash,
-          emailVerifiedAt: new Date(),
+          emailVerifiedAt: now,
         },
       });
       const adminRow = await tx.admin.create({
@@ -2181,6 +2224,11 @@ app.post(
       });
       return { user, adminRow };
     }, TX_OPTS);
+
+    if (created.error === "already_registered") {
+      return res.status(409).json({ error: "This email already has an account." });
+    }
+    if (created.error) return respondOtpError(res, created);
 
     res.status(201).json({
       success: true,
