@@ -16,7 +16,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Take Surveys'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Previous slide'));
+    expect(find.byTooltip('Previous slide'), findsNothing);
+    await tester.drag(find.byType(PageView), const Offset(600, 0));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
     await tester.tap(find.text('Next'));
