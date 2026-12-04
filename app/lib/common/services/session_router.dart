@@ -117,7 +117,7 @@ class SessionRouter {
       final portal = portalForPath(path);
       switch (portal) {
         case PortalScope.admin:
-          return await _resolveAdminDestination();
+          return await _resolveAdminDestination(path);
         case PortalScope.doctor:
           return await _resolveDoctorDestination(path);
         case PortalScope.patient:
@@ -139,9 +139,14 @@ class SessionRouter {
     }
   }
 
-  static Future<SessionStartupDestination> _resolveAdminDestination() async {
+  static Future<SessionStartupDestination> _resolveAdminDestination(
+    String path,
+  ) async {
     if (await AdminService.isLoggedIn()) {
       return const SessionStartupDestination(route: '/admin-dashboard');
+    }
+    if (path == '/admin-register' || path == '/admin/register') {
+      return const SessionStartupDestination(route: '/admin-register');
     }
     return const SessionStartupDestination(route: '/admin');
   }

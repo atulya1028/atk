@@ -539,7 +539,7 @@ const passwordSchema = z
 const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Enter your password.").max(128),
-  role: z.enum(["user", "doctor"]).default("user"),
+  role: z.enum(["user", "doctor", "admin"]).default("user"),
 });
 const registerSchema = z.object({
   email: emailSchema,
@@ -548,7 +548,7 @@ const registerSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4,10}$/, "Enter the verification code sent to your email."),
-  role: z.enum(["user", "doctor"]).default("user"),
+  role: z.enum(["user", "doctor", "admin"]).default("user"),
 });
 const profileSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
@@ -632,9 +632,13 @@ app.post(
         error: `User is already registered as a ${existingUser.role}. Please use the ${existingUser.role} sign-in.`,
       });
     }
-    if (role === "admin" && (!existingUser || existingUser.role !== "admin")) {
+    if (
+      role === "admin" &&
+      purpose !== "register" &&
+      (!existingUser || existingUser.role !== "admin")
+    ) {
       return res.status(403).json({
-        error: "Administrator accounts cannot self-register via OTP.",
+        error: "Administrator accounts must register with email OTP verification.",
       });
     }
     if (purpose === "register" && existingUser?.passwordHash) {
@@ -820,10 +824,18 @@ async function issueSessionPayload(tx, user, refreshToken) {
       where: { userId: user.id },
     });
     if (!adminRecord) {
+      const configuredAdminEmail = (process.env.ADMIN_EMAIL || "")
+        .trim()
+        .toLowerCase();
+      const rawPrefix = (user.email || "").split("@")[0].replace(/[._-]+/g, " ").trim();
+      const derivedName =
+        user.email === configuredAdminEmail || rawPrefix.length < 2
+          ? "Administrator"
+          : rawPrefix.replace(/\b\w/g, (ch) => ch.toUpperCase());
       adminRecord = await tx.admin.create({
         data: {
           userId: user.id,
-          fullName: "Administrator",
+          fullName: derivedName,
           email: user.email,
         },
       });
@@ -940,13 +952,34 @@ app.post(
         error: `This email is registered as a ${user.role}. Please use the ${user.role} sign-in.`,
       });
     }
-    if (!user.passwordHash) {
+    let valid = false;
+    if (user.passwordHash) {
+      valid = await verifyPassword(password, user.passwordHash);
+    } else if (role === "admin") {
+      const configuredEmail = (process.env.ADMIN_EMAIL || "")
+        .trim()
+        .toLowerCase();
+      const configuredPassword = process.env.ADMIN_PASSWORD || "";
+      const digest = (value) => crypto.createHash("sha256").update(value).digest();
+      if (
+        configuredEmail &&
+        configuredPassword &&
+        email === configuredEmail &&
+        crypto.timingSafeEqual(digest(password), digest(configuredPassword))
+      ) {
+        valid = true;
+        const backfilledHash = await hashPassword(password);
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash: backfilledHash },
+        });
+      }
+    } else {
       return res.status(401).json({
         error:
           "No password is set for this account yet. Please register to set your password.",
       });
     }
-    const valid = await verifyPassword(password, user.passwordHash);
     if (!valid) {
       return res.status(401).json({ error: "Invalid email or password." });
     }
@@ -3378,15 +3411,23 @@ async function ensureConfiguredAdminUser() {
   try {
     let user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
+      const initialPasswordHash = await hashPassword(password);
       user = await prisma.user.create({
         data: {
           email,
           role: "admin",
+          passwordHash: initialPasswordHash,
           emailVerifiedAt: new Date(),
         },
       });
     } else if (user.role !== "admin") {
       return;
+    } else if (!user.passwordHash) {
+      const initialPasswordHash = await hashPassword(password);
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: initialPasswordHash },
+      });
     }
     await prisma.admin.upsert({
       where: { userId: user.id },

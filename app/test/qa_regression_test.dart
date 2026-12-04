@@ -2044,4 +2044,148 @@ void main() {
       }),
     );
   });
+
+  testWidgets('admin login has email+password only and toggles cleanly to OTP registration', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AdminService.signOut);
+    FlutterSecureStorage.setMockInitialValues({});
+    await AdminService.signOut();
+
+    Map<String, dynamic>? lastLoginBody;
+    Map<String, dynamic>? lastSendOtpBody;
+    Map<String, dynamic>? lastRegisterBody;
+
+    await http.runWithClient(
+      () async {
+        // 1. Login mode shows only Email and Password fields.
+        await tester.pumpWidget(
+          MaterialApp(
+            routes: {
+              '/admin-dashboard': (_) =>
+                  const Scaffold(body: Text('Admin Dashboard Home')),
+            },
+            home: const AdminLoginPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('admin_email_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_password_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_confirm_password_field')), findsNothing);
+        expect(find.byKey(const ValueKey('admin_otp_field')), findsNothing);
+        expect(find.byKey(const ValueKey('admin_send_otp_button')), findsNothing);
+        expect(find.text('MASTER PASSWORD'), findsNothing);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('admin_email_field')),
+          'admin@novtek.com',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('admin_password_field')),
+          'AdminPass123!',
+        );
+        await tester.tap(find.byKey(const ValueKey('admin_auth_submit_button')));
+        await tester.pumpAndSettle();
+
+        expect(lastLoginBody?['email'], 'admin@novtek.com');
+        expect(lastLoginBody?['password'], 'AdminPass123!');
+        expect(lastLoginBody?['role'], 'admin');
+        expect(find.text('Admin Dashboard Home'), findsOneWidget);
+
+        // 2. Toggle to Registration mode: Email, Password, Confirm Password, OTP + Send OTP.
+        await AdminService.signOut();
+        expect(
+          (await SessionRouter.resolveStartupDestination(
+            requestedRoute: '/admin-register',
+          )).route,
+          '/admin-register',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            routes: {
+              '/admin-dashboard': (_) =>
+                  const Scaffold(body: Text('Admin Registered Dashboard')),
+            },
+            home: const AdminLoginPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('admin_toggle_auth_mode_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Admin Registration'), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_email_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_password_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_confirm_password_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_otp_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_send_otp_button')), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('admin_email_field')),
+          'newadmin@novtek.com',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('admin_password_field')),
+          'StrongAdmin123',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('admin_confirm_password_field')),
+          'StrongAdmin123',
+        );
+        await tester.tap(find.byKey(const ValueKey('admin_send_otp_button')));
+        await tester.pumpAndSettle();
+
+        expect(lastSendOtpBody?['email'], 'newadmin@novtek.com');
+        expect(lastSendOtpBody?['role'], 'admin');
+        expect(lastSendOtpBody?['purpose'], 'register');
+        expect(find.textContaining('Resend ('), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('admin_otp_field')),
+          '654321',
+        );
+        await tester.tap(find.byKey(const ValueKey('admin_auth_submit_button')));
+        await tester.pumpAndSettle();
+
+        expect(lastRegisterBody?['email'], 'newadmin@novtek.com');
+        expect(lastRegisterBody?['password'], 'StrongAdmin123');
+        expect(lastRegisterBody?['otp'], '654321');
+        expect(lastRegisterBody?['role'], 'admin');
+        expect(find.text('Admin Registered Dashboard'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/auth/login') {
+          lastLoginBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            '{"accessToken":"admin-jwt-1","refreshToken":"admin-ref-1","user":{"id":"adm-1","email":"admin@novtek.com","role":"admin"}}',
+            200,
+          );
+        }
+        if (request.url.path == '/auth/send-otp') {
+          lastSendOtpBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            '{"message":"Verification code sent. Valid for 10 minutes."}',
+            200,
+          );
+        }
+        if (request.url.path == '/auth/register') {
+          lastRegisterBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            '{"accessToken":"admin-jwt-2","refreshToken":"admin-ref-2","user":{"id":"adm-2","email":"newadmin@novtek.com","role":"admin"}}',
+            201,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+  });
 }

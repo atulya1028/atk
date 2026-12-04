@@ -109,6 +109,37 @@ class AdminService {
   static Map<String, dynamic> _safeJsonDecode(String body) =>
       AtkHttpHelpers.safeJsonDecode(body);
 
+  static Future<Map<String, dynamic>> _saveAdminSession(
+    Map<String, dynamic> decoded,
+    String fallbackEmail,
+  ) async {
+    final accessToken = decoded['accessToken'] as String?;
+    final refreshToken = decoded['refreshToken'] as String?;
+    final user = decoded['user'];
+    if (accessToken == null ||
+        accessToken.isEmpty ||
+        user is! Map ||
+        user['role'] != 'admin') {
+      throw Exception(
+        decoded['error'] as String? ?? 'Unable to sign in. Please try again.',
+      );
+    }
+    final resolvedEmail =
+        (user['email'] as String?)?.trim().toLowerCase() ??
+        fallbackEmail.trim().toLowerCase();
+    _cachedToken = accessToken;
+    await AppStorage.write(key: _tokenKey, value: accessToken);
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await AppStorage.write(key: _refreshKey, value: refreshToken);
+    } else {
+      await AppStorage.delete(key: _refreshKey);
+    }
+    if (resolvedEmail.isNotEmpty) {
+      await AppStorage.write(key: 'atk_admin_email', value: resolvedEmail);
+    }
+    return decoded;
+  }
+
   static Future<void> signInWithPassword(String password) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/admin/password');
@@ -120,30 +151,59 @@ class AdminService {
       ).timeout(const Duration(seconds: 30)),
     );
     final result = _safeJsonDecode(response.body);
-    final token = result['accessToken'];
-    final user = result['user'];
-    if (response.statusCode != 200 ||
-        token is! String || token.isEmpty ||
-        user is! Map || user['role'] != 'admin' || user['email'] is! String) {
+    if (response.statusCode != 200) {
       throw Exception(result['error'] ?? 'Unable to sign in. Please try again.');
     }
-
-    await AppStorage.delete(key: _refreshKey);
-    await AppStorage.write(key: 'atk_admin_email', value: user['email'] as String);
-    await AppStorage.write(key: _tokenKey, value: token);
-    _cachedToken = token;
+    await _saveAdminSession(result, '');
   }
 
-  static Future<Map<String, dynamic>> sendOtp(String email) async {
+  static Future<Map<String, dynamic>> loginWithPassword(
+    String email,
+    String password,
+  ) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
+    final normalizedEmail = email.trim().toLowerCase();
+    final uri = Uri.parse('$baseUrl/auth/login');
+    final response = await _sendSafe(
+      () => http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'email': normalizedEmail,
+              'password': password,
+              'role': 'admin',
+            }),
+          )
+          .timeout(const Duration(seconds: 60)),
+    );
+    final decoded = _safeJsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        decoded['error'] as String? ??
+            'Invalid email or password (${response.statusCode}).',
+      );
+    }
+    return _saveAdminSession(decoded, normalizedEmail);
+  }
+
+  static Future<Map<String, dynamic>> sendOtp(
+    String email, {
+    String? purpose,
+  }) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
     final uri = Uri.parse('$baseUrl/auth/send-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
           headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({'email': email.trim().toLowerCase(), 'role': 'admin'}),
+          body: jsonEncode({
+            'email': email.trim().toLowerCase(),
+            'role': 'admin',
+            'purpose': ?purpose,
+          }),
         )
-        .timeout(const Duration(seconds: 30)));
+        .timeout(const Duration(seconds: 60)));
 
     final decoded = _safeJsonDecode(response.body);
 
@@ -154,6 +214,38 @@ class AdminService {
     }
 
     return decoded;
+  }
+
+  static Future<Map<String, dynamic>> registerWithOtp({
+    required String email,
+    required String password,
+    required String otp,
+  }) async {
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
+    final normalizedEmail = email.trim().toLowerCase();
+    final uri = Uri.parse('$baseUrl/auth/register');
+    final response = await _sendSafe(
+      () => http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'email': normalizedEmail,
+              'password': password,
+              'otp': otp.trim(),
+              'role': 'admin',
+            }),
+          )
+          .timeout(const Duration(seconds: 60)),
+    );
+    final decoded = _safeJsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        decoded['error'] as String? ??
+            'Admin registration failed (${response.statusCode}).',
+      );
+    }
+    return _saveAdminSession(decoded, normalizedEmail);
   }
 
   static Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
