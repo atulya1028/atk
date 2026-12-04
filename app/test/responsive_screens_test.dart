@@ -7,12 +7,16 @@ import 'package:atk/patient/models/survey_args.dart';
 import 'package:atk/patient/pages/survey_question_page.dart';
 import 'package:atk/patient/pages/survey_questions.dart';
 import 'package:atk/patient/pages/survey_result_page.dart';
+import 'package:atk/patient/services/app_storage.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+
+const _patientToken = 'header.eyJyb2xlIjoidXNlciJ9.signature';
+const _doctorToken = 'header.eyJyb2xlIjoiZG9jdG9yIn0.signature';
 
 void main() {
   testWidgets('doctor dashboard renders data updates after refresh', (
@@ -130,12 +134,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 900);
     addTearDown(tester.view.reset);
-    FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+    addTearDown(AppStorage.deleteAll);
+    FlutterSecureStorage.setMockInitialValues({});
 
     await http.runWithClient(
       () async {
         await tester.pumpWidget(const MyApp());
         await tester.pumpAndSettle();
+        await AppStorage.write(key: 'atk_access_token', value: _patientToken);
         final navigator = tester.state<NavigatorState>(find.byType(Navigator));
         navigator.pushNamed('/path_selection');
         await tester.pumpAndSettle();
@@ -272,7 +278,8 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      FlutterSecureStorage.setMockInitialValues({'atk_access_token': 'test'});
+      addTearDown(AppStorage.deleteAll);
+      FlutterSecureStorage.setMockInitialValues({});
 
       await http.runWithClient(
         () async {
@@ -315,6 +322,12 @@ void main() {
             '/home',
             '/addiction',
           ]) {
+            if (route == '/doctor-setup') {
+              await AppStorage.write(key: 'atk_doctor_token', value: _doctorToken);
+            }
+            if (route == '/profile-setup') {
+              await AppStorage.write(key: 'atk_access_token', value: _patientToken);
+            }
             navigator.pushNamed(
               route,
               arguments: route.endsWith('_next')
