@@ -22,9 +22,11 @@ void main() {
     expect(find.byTooltip('Previous slide'), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(600, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Take Surveys'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Slide 3 of 3'));
     await tester.pumpAndSettle();
+    expect(find.text('Get support when you need it'), findsOneWidget);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your portal'), findsOneWidget);

@@ -73,7 +73,16 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
     if (page == _slides.length - 1) {
       _finish();
     } else {
-      _controller.nextPage(
+      _showSlide(page + 1);
+    }
+  }
+
+  void _showSlide(int index) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpToPage(index);
+    } else {
+      _controller.animateToPage(
+        index,
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
       );
@@ -104,7 +113,6 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                 Expanded(
                   child: PageView.builder(
                     controller: _controller,
-                    physics: const NeverScrollableScrollPhysics(),
                     itemCount: _slides.length,
                     onPageChanged: context.read<IntroCubit>().showPage,
                     itemBuilder: (context, i) => ResponsiveContent(
@@ -114,25 +122,41 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                   ),
                 ),
 
-                // Active Indicator Pills
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(_slides.length, (i) {
-                    final active = i == page;
-                    return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      width: active ? 32 : 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        gradient: active
-                            ? const LinearGradient(
-                                colors: [_indigo, _cyan],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                              )
-                            : null,
-                        color: active ? null : AtkPalette.fieldOutline,
-                        borderRadius: BorderRadius.circular(10),
+                  children: List.generate(_slides.length, (index) {
+                    final selected = index == page;
+                    return Semantics(
+                      button: true,
+                      selected: selected,
+                      child: Tooltip(
+                        message: 'Slide ${index + 1} of ${_slides.length}',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(22),
+                          overlayColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.focused)
+                                ? AtkPalette.brandTint
+                                : null,
+                          ),
+                          onTap: () => _showSlide(index),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Center(
+                              child: Container(
+                                width: selected ? 30 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  gradient: selected
+                                      ? const LinearGradient(colors: [_indigo, _cyan])
+                                      : null,
+                                  color: selected ? null : AtkPalette.fieldOutline,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     );
                   }),
@@ -140,7 +164,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
 
                 // CTA Button
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
+                  padding: const EdgeInsets.fromLTRB(32, 8, 32, 28),
                   child: ResponsiveContent(
                     maxWidth: 520,
                     child: ResponsiveAction(
