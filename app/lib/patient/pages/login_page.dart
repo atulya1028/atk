@@ -175,7 +175,7 @@ class _LoginPageState extends State<LoginPage> {
             canPop: !isFirst,
             onPopInvokedWithResult: (didPop, result) {
               if (!didPop && isFirst) {
-                Navigator.of(context).pushReplacementNamed('/intro');
+                Navigator.of(context).pushReplacementNamed('/login');
               }
             },
             child: _buildLogin(context, state),
@@ -222,7 +222,7 @@ class _LoginPageState extends State<LoginPage> {
                                     } else {
                                       Navigator.pushReplacementNamed(
                                         context,
-                                        '/intro',
+                                        '/login',
                                       );
                                     }
                                   },

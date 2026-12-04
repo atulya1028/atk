@@ -52,7 +52,7 @@ void main() {
             routes: {
               '/': (_) => const DoctorDashboardPage(),
               '/doctor': (_) => const Scaffold(body: Text('Doctor Sign In Route')),
-              '/login': (_) => const Scaffold(body: Text('Patient Sign In Route')),
+              '/patient/login': (_) => const Scaffold(body: Text('Patient Sign In Route')),
             },
           ),
         );
@@ -498,7 +498,7 @@ void main() {
             final result = await SessionRouter.resolveStartupDestination(
               requestedRoute: '/${session.portal}/dashboard',
             );
-            expect(result.route, session.portal == 'patient' ? '/login' : '/${session.portal}');
+            expect(result.route, session.portal == 'patient' ? '/patient/login' : '/${session.portal}');
           }
           expect(requests, [
             '/auth/patient/logout',
@@ -894,7 +894,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             routes: {
-              '/login': (_) => const Scaffold(body: Text('Patient Login Route')),
+              '/patient/login': (_) => const Scaffold(body: Text('Patient Login Route')),
             },
             home: BlocProvider(
               create: (_) => HomeCubit()..loadSurveyStats(),
@@ -1654,9 +1654,9 @@ void main() {
     await AppStorage.write(key: 'atk_admin_token', value: makeToken('admin'));
 
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/patient/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/patient/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/intro')).route, '/intro');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
@@ -1682,7 +1682,7 @@ void main() {
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/home');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/home');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
 
     // 4. Web URI path / fragment helper normalization.
     expect(
@@ -2064,7 +2064,7 @@ void main() {
           MaterialApp(
             key: UniqueKey(),
             routes: {
-              '/login': (_) => const Scaffold(body: Text('Deleted Patient Login')),
+              '/patient/login': (_) => const Scaffold(body: Text('Deleted Patient Login')),
             },
             home: BlocProvider(
               create: (_) => HomeCubit()..loadSurveyStats(),

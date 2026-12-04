@@ -174,7 +174,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   }
 
   void _goToLogin() {
-    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+    Navigator.of(context).pushNamedAndRemoveUntil('/patient/login', (_) => false);
   }
 
   @override

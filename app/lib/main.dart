@@ -29,6 +29,7 @@ import 'doctor/doctor_profile_setup_page.dart';
 import 'doctor/doctor_dashboard_page.dart';
 import 'admin/admin_login_page.dart';
 import 'admin/admin_dashboard_page.dart';
+import 'common/pages/portal_sign_in_page.dart';
 import 'common/services/session_router.dart';
 
 Future<void> main() async {
@@ -287,6 +288,8 @@ class MyApp extends StatelessWidget {
             child: const IntroSliderPage(),
           );
         case '/login':
+          return const PortalSignInPage();
+        case '/patient/login':
           return BlocProvider(
             create: (_) => LoginCubit(),
             child: const LoginPage(),
@@ -369,6 +372,7 @@ class MyApp extends StatelessWidget {
       '/' ||
       '/intro' ||
       '/login' ||
+      '/patient/login' ||
       '/profile-setup' ||
       '/path_selection' ||
       '/mental_health' ||
@@ -390,7 +394,7 @@ class MyApp extends StatelessWidget {
       _ => switch (portal) {
         PortalScope.doctor => '/doctor',
         PortalScope.admin => '/admin',
-        PortalScope.patient => '/login',
+        PortalScope.patient => '/patient/login',
         null => '/',
       },
     };

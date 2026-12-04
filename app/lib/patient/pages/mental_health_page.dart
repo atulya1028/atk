@@ -122,7 +122,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       if (error.statusCode == 401) {
         await ApiClient.logout();
         if (mounted) {
-          Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+          Navigator.of(context).pushNamedAndRemoveUntil('/patient/login', (_) => false);
         }
       }
       // The assessment action can still be used if status is unavailable.
@@ -205,7 +205,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       },
     );
     if (signedOut && mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+      Navigator.of(context).pushNamedAndRemoveUntil('/patient/login', (_) => false);
     }
   }
 

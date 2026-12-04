@@ -19,14 +19,12 @@ class SessionRouter {
 
   static const Set<String> _patientEntryPaths = <String>{
     '/intro',
-    '/login',
     '/patient',
     '/patient/login',
   };
 
   static const Set<String> _patientPaths = <String>{
     '/intro',
-    '/login',
     '/patient',
     '/patient/login',
     '/home',
@@ -95,13 +93,14 @@ class SessionRouter {
 
   /// Maps namespaced URLs to the route names used by existing callers.
   static String internalPath(String path) {
+    if (path == '/patient/login') return path;
     if (path.startsWith('/patient/')) {
       final legacy = path.substring('/patient'.length);
       if (legacy == '/dashboard') return '/home';
       if (_patientPaths.contains(legacy)) return legacy;
     }
     return switch (path) {
-      '/patient' => '/login',
+      '/patient' => '/patient/login',
       '/doctor/login' || '/doctor-login' || '/doctorlogin' => '/doctor',
       '/doctor/setup' => '/doctor-setup',
       '/doctor/dashboard' => '/doctor-dashboard',
@@ -112,7 +111,7 @@ class SessionRouter {
   }
 
   static String browserPath(String route) => switch (route) {
-    '/' => '/',
+    '/' || '/login' || '/patient/login' => route,
     '/doctor' => '/doctor/login',
     '/doctor-setup' => '/doctor/setup',
     '/doctor-dashboard' => '/doctor/dashboard',
@@ -127,7 +126,7 @@ class SessionRouter {
       return '/doctor';
     }
     if (_patientPaths.contains(route) && !_patientEntryPaths.contains(route)) {
-      return '/login';
+      return '/patient/login';
     }
     return null;
   }
@@ -159,6 +158,7 @@ class SessionRouter {
   }) async {
     try {
       final path = internalPath(normalizePath(requestedRoute));
+      if (path == '/login') return const SessionStartupDestination(route: '/login');
       final portal = portalForPath(path);
       switch (portal) {
         case PortalScope.admin:
@@ -178,7 +178,7 @@ class SessionRouter {
       return switch (portal) {
         PortalScope.admin => const SessionStartupDestination(route: '/admin'),
         PortalScope.doctor => const SessionStartupDestination(route: '/doctor'),
-        PortalScope.patient => const SessionStartupDestination(route: '/login'),
+        PortalScope.patient => const SessionStartupDestination(route: '/patient/login'),
         null => const SessionStartupDestination(route: '/'),
       };
     }
@@ -211,7 +211,7 @@ class SessionRouter {
     final patientRoute = await ApiClient.resolveAuthenticatedRoute();
     if (patientRoute == null) {
       return SessionStartupDestination(
-        route: path == '/intro' ? '/intro' : '/login',
+        route: path == '/intro' ? '/intro' : '/patient/login',
       );
     }
     final email = await ApiClient.savedEmail();

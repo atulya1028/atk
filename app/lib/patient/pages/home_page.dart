@@ -30,7 +30,7 @@ class HomePage extends StatelessWidget {
       },
     );
     if (signedOut && context.mounted) {
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+      Navigator.pushNamedAndRemoveUntil(context, '/patient/login', (_) => false);
     }
   }
 
@@ -57,7 +57,7 @@ class HomePage extends StatelessWidget {
           context.read<HomeCubit>().clearError();
         }
         if (state.signedOut) {
-          Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+          Navigator.pushNamedAndRemoveUntil(context, '/patient/login', (_) => false);
         }
       },
       child: StreamBuilder<HomeState>(

@@ -372,7 +372,7 @@ void main() {
             find.byType(Navigator),
           );
           for (final route in [
-            '/login',
+            '/patient/login',
             '/doctor',
             '/doctor-setup',
             '/admin',
@@ -404,7 +404,7 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: route);
-            if (route == '/login') {
+            if (route == '/patient/login') {
               await tester.enterText(
                 find.byKey(const ValueKey('patient_email_field')),
                 'test@example.invalid',

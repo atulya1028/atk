@@ -118,7 +118,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
       },
     );
     if (signedOut && mounted) {
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+      Navigator.pushNamedAndRemoveUntil(context, '/patient/login', (_) => false);
     }
   }
 
@@ -138,7 +138,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
           context.read<AddictionDashboardCubit>().clearError();
         }
         if (state.signedOut) {
-          Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+          Navigator.pushNamedAndRemoveUntil(context, '/patient/login', (_) => false);
         }
       },
       child: StreamBuilder<AddictionDashboardState>(
