@@ -580,7 +580,7 @@ class _LoginPageState extends State<LoginPage> {
                                   style: TextButton.styleFrom(
                                     foregroundColor: _teal,
                                   ),
-                                  child: const Text('Doctor'),
+                                  child: const Text('Sign in as a doctor'),
                                 ),
                               ),
                             ],

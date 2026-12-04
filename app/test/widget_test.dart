@@ -40,7 +40,7 @@ void main() {
     await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
     await tester.pumpAndSettle();
 
-    final doctorButton = find.widgetWithText(TextButton, 'Doctor');
+    final doctorButton = find.widgetWithText(TextButton, 'Sign in as a doctor');
     await tester.ensureVisible(doctorButton);
     await tester.tap(doctorButton);
     await tester.pumpAndSettle();
