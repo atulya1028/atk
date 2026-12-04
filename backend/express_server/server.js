@@ -410,7 +410,58 @@ const webDistPath =
   webDistCandidates.find((candidate) =>
     fs.existsSync(path.join(candidate, "index.html")),
   ) || "";
+function getWebBuildVersion() {
+  if (!webDistPath) return "0";
+  try {
+    const stat = fs.statSync(path.join(webDistPath, "main.dart.js"));
+    return `${Math.floor(stat.mtimeMs)}-${stat.size}`;
+  } catch {
+    return String(Date.now());
+  }
+}
+
+function sendVersionedIndexHtml(res) {
+  const version = getWebBuildVersion();
+  const raw = fs.readFileSync(path.join(webDistPath, "index.html"), "utf8");
+  const patched = raw.replace(
+    /src="flutter_bootstrap\.js(?:\?[^"]*)?"/g,
+    `src="flutter_bootstrap.js?v=${version}"`,
+  );
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader(
+    "Cache-Control",
+    "no-store, no-cache, must-revalidate, proxy-revalidate",
+  );
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  res.send(patched);
+}
+
 if (webDistPath) {
+  // Always serve index.html and flutter_bootstrap.js with a versioned query
+  // string derived from main.dart.js mtime+size so browsers that previously
+  // cached unversioned JS files with max-age=86400 immediately fetch the new
+  // deployed bundle on normal reload.
+  app.get(["/", "/index.html"], (_req, res) => sendVersionedIndexHtml(res));
+  app.get("/flutter_bootstrap.js", (_req, res) => {
+    const version = getWebBuildVersion();
+    const raw = fs.readFileSync(
+      path.join(webDistPath, "flutter_bootstrap.js"),
+      "utf8",
+    );
+    const patched = raw.replace(
+      /"mainJsPath"\s*:\s*"main\.dart\.js"/g,
+      `"mainJsPath":"main.dart.js?v=${version}"`,
+    );
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader(
+      "Cache-Control",
+      "no-store, no-cache, must-revalidate, proxy-revalidate",
+    );
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.send(patched);
+  });
   // Replace legacy Flutter service worker with a self-unregistering killer
   // script so browsers that previously cached an older build purge Cache
   // Storage and immediately load the latest deployed bundle.
@@ -3301,8 +3352,7 @@ if (webDistPath && fs.existsSync(webDistPath)) {
     ) {
       return next();
     }
-    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-    res.sendFile(path.join(webDistPath, "index.html"));
+    sendVersionedIndexHtml(res);
   });
 }
 
