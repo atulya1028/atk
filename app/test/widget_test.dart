@@ -51,6 +51,7 @@ void main() {
   testWidgets('direct patient login links to the shared chooser', (tester) async {
     await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Sign in as a doctor'), findsNothing);
     await tester.tap(find.widgetWithText(TextButton, 'Choose a portal'));
     await tester.pumpAndSettle();
     final title = find.text('Choose your portal');
@@ -109,21 +110,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('Continue your journey to wellness'), findsOneWidget);
-  });
-
-  testWidgets('Doctor button opens the dedicated doctor login', (tester) async {
-    await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
-    await tester.pumpAndSettle();
-
-    final doctorButton = find.widgetWithText(TextButton, 'Sign in as a doctor');
-    await tester.ensureVisible(doctorButton);
-    await tester.tap(doctorButton);
-    await tester.pumpAndSettle();
-
-    final doctorLogin = find.text('Doctor Login');
-    expect(doctorLogin, findsOneWidget);
-    expect(ModalRoute.of(tester.element(doctorLogin))?.settings.name,
-        '/doctor/login');
   });
 
   testWidgets('Doctor Login offers a responsive Back button to the chooser', (
