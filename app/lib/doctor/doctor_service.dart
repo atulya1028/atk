@@ -28,7 +28,9 @@ class DoctorService {
 
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
-    if (token != null && token.isNotEmpty && !AtkHttpHelpers.isJwtExpired(token)) {
+    if (token != null &&
+        token.isNotEmpty &&
+        AtkHttpHelpers.isJwtValidForRole(token, 'doctor')) {
       return true;
     }
     return false;
@@ -60,6 +62,7 @@ class DoctorService {
   static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
     baseUrl: baseUrl,
     lockKey: _refreshKey,
+    expectedRole: 'doctor',
     readRefreshToken: () => AppStorage.read(key: _refreshKey),
     writeTokens: (accessToken, refreshToken) async {
       await AppStorage.write(key: _tokenKey, value: accessToken);
@@ -250,6 +253,15 @@ class DoctorService {
   ) async {
     final accessToken = decoded['accessToken'] as String?;
     final refreshToken = decoded['refreshToken'] as String?;
+    final user = decoded['user'];
+    final returnedRole = user is Map ? user['role'] as String? : null;
+    if (returnedRole != null &&
+        returnedRole.isNotEmpty &&
+        returnedRole != 'doctor') {
+      throw Exception(
+        'This account belongs to the $returnedRole portal. Please use the $returnedRole sign-in.',
+      );
+    }
     if (accessToken == null || accessToken.isEmpty) {
       throw Exception('Sign-in did not return an active session. Please try again.');
     }

@@ -1176,6 +1176,8 @@ app.post(
   "/auth/refresh",
   asyncRoute(async (req, res) => {
     const oldToken = req.body?.refreshToken;
+    const expectedRole =
+      typeof req.body?.role === "string" ? req.body.role.trim().toLowerCase() : null;
     if (typeof oldToken !== "string" || oldToken.length < 32)
       return res.status(400).json({ error: "Please sign in again." });
     const oldTokenHash = hashToken(oldToken);
@@ -1188,6 +1190,8 @@ app.post(
       });
       if (!session || session.revokedAt)
         return { error: true };
+      if (expectedRole && session.user.role !== expectedRole)
+        return { forbidden: true };
       await tx.refreshToken.update({
         where: { id: session.id },
         data: { revokedAt: new Date() },
@@ -1206,6 +1210,10 @@ app.post(
       );
       return { accessToken };
     }, TX_OPTS);
+    if (outcome.forbidden)
+      return res
+        .status(403)
+        .json({ error: "Refresh token does not belong to this portal." });
     if (outcome.error)
       return res
         .status(401)
@@ -1731,7 +1739,7 @@ app.put(
 
 app.get(
   "/doctor/profile",
-  authenticate,
+  requireRole("doctor"),
   asyncRoute(async (req, res) => {
     const doctor = await prisma.user.findUnique({
       where: { id: req.user.sub },

@@ -25,7 +25,9 @@ class AdminService {
 
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
-    if (token != null && token.isNotEmpty && !AtkHttpHelpers.isJwtExpired(token)) {
+    if (token != null &&
+        token.isNotEmpty &&
+        AtkHttpHelpers.isJwtValidForRole(token, 'admin')) {
       return true;
     }
     final refreshed = await _refreshSession();
@@ -39,6 +41,7 @@ class AdminService {
   static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
     baseUrl: baseUrl,
     lockKey: _refreshKey,
+    expectedRole: 'admin',
     readRefreshToken: () => AppStorage.read(key: _refreshKey),
     writeTokens: (accessToken, refreshToken) async {
       _cachedToken = accessToken;

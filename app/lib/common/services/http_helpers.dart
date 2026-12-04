@@ -60,6 +60,25 @@ class AtkHttpHelpers {
     }
   }
 
+  /// Returns `true` when [token] is a well-formed JWT whose `role` claim (when
+  /// present) strictly matches [expectedRole] (`user`, `doctor`, or `admin`).
+  static bool isJwtValidForRole(String token, String expectedRole) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return false;
+      final normalized = base64Url.normalize(parts[1]);
+      final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (payload is! Map) return false;
+      final role = payload['role'] as String?;
+      if (role != null && role.isNotEmpty && role != expectedRole) {
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Deduplicates concurrent token refresh attempts per refresh token key.
   static Future<bool> refreshSession({
     required String baseUrl,
@@ -67,6 +86,7 @@ class AtkHttpHelpers {
     required Future<void> Function(String accessToken, String? refreshToken) writeTokens,
     required Future<void> Function() clearTokens,
     String lockKey = 'default',
+    String? expectedRole,
   }) {
     final existing = _refreshInFlight[lockKey];
     if (existing != null) return existing;
@@ -81,7 +101,11 @@ class AtkHttpHelpers {
             .post(
               uri,
               headers: const {'Content-Type': 'application/json'},
-              body: jsonEncode({'refreshToken': refreshToken}),
+              body: jsonEncode({
+                'refreshToken': refreshToken,
+                if (expectedRole != null && expectedRole.isNotEmpty)
+                  'role': expectedRole,
+              }),
             )
             .timeout(const Duration(seconds: 30)));
         if (response.statusCode == 401 || response.statusCode == 403) {

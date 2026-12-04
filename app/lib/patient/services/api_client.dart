@@ -171,7 +171,7 @@ class ApiClient {
     final token = await AppStorage.read(key: 'atk_access_token');
     if (token != null &&
         token.isNotEmpty &&
-        !AtkHttpHelpers.isJwtExpired(token)) {
+        AtkHttpHelpers.isJwtValidForRole(token, 'user')) {
       return true;
     }
     return false;
@@ -224,6 +224,12 @@ class ApiClient {
     }
     final normalizedEmail = email.trim().toLowerCase();
     final user = result['user'] as Map<String, dynamic>?;
+    final returnedRole = user?['role'] as String?;
+    if (returnedRole != null && returnedRole.isNotEmpty && returnedRole != 'user') {
+      throw ApiException(
+        'This account belongs to the $returnedRole portal. Please use the $returnedRole sign-in.',
+      );
+    }
     final fullName = user?['fullName'] as String?;
     final resolvedName = (fullName != null && fullName.trim().isNotEmpty)
         ? fullName.trim()
@@ -245,6 +251,7 @@ class ApiClient {
   static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
     baseUrl: _baseUrl,
     lockKey: 'atk_refresh_token',
+    expectedRole: 'user',
     readRefreshToken: () => AppStorage.read(key: 'atk_refresh_token'),
     writeTokens: (accessToken, refreshToken) async {
       await AppStorage.write(key: 'atk_access_token', value: accessToken);

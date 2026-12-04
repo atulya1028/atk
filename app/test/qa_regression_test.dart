@@ -2261,6 +2261,12 @@ void main() {
     String makeJwt(String role) =>
         'eyJhbGciOiJIUzI1NiJ9.${base64Url.encode(utf8.encode('{"sub":"$role-1","role":"$role"}'))}.sig';
 
+    // Wrong-role JWTs are rejected by each portal's role validator.
+    expect(AtkHttpHelpers.isJwtValidForRole(makeJwt('user'), 'user'), isTrue);
+    expect(AtkHttpHelpers.isJwtValidForRole(makeJwt('doctor'), 'user'), isFalse);
+    expect(AtkHttpHelpers.isJwtValidForRole(makeJwt('admin'), 'doctor'), isFalse);
+    expect(AtkHttpHelpers.isJwtValidForRole(makeJwt('user'), 'admin'), isFalse);
+
     // Sign in all 3 portals independently with separate tokens via AppStorage
     // (works identically across Chrome web localStorage and mobile secure storage).
     await AppStorage.write(key: 'atk_access_token', value: makeJwt('user'));
