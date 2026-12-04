@@ -571,6 +571,18 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
                               ),
+                              Center(
+                                child: TextButton(
+                                  onPressed: state.loading
+                                      ? null
+                                      : () => Navigator.of(context)
+                                          .pushNamed('/doctor/login'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: _teal,
+                                  ),
+                                  child: const Text('Doctor'),
+                                ),
+                              ),
                             ],
                           ),
                         ),

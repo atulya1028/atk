@@ -20,9 +20,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Continue your journey to wellness'), findsOneWidget);
-    // Patient login is strictly isolated from Doctor login.
-    expect(find.textContaining('Doctor sign in'), findsNothing);
-
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
@@ -37,6 +34,21 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
+  });
+
+  testWidgets('Doctor button opens the dedicated doctor login', (tester) async {
+    await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
+    await tester.pumpAndSettle();
+
+    final doctorButton = find.widgetWithText(TextButton, 'Doctor');
+    await tester.ensureVisible(doctorButton);
+    await tester.tap(doctorButton);
+    await tester.pumpAndSettle();
+
+    final doctorLogin = find.text('Doctor Login');
+    expect(doctorLogin, findsOneWidget);
+    expect(ModalRoute.of(tester.element(doctorLogin))?.settings.name,
+        '/doctor/login');
   });
 
   testWidgets('doctor login is strictly isolated with no Back button or patient link', (
