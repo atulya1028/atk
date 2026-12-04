@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/selectable_routes.dart';
 import 'doctor_service.dart';
 import 'doctor_specialization_picker.dart';
 import '../common/services/http_helpers.dart';
@@ -160,7 +161,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
     String? pinError;
     final formKey = GlobalKey<FormState>();
 
-    final updated = await showDialog<bool>(
+    final updated = await showSelectableDialog<bool>(
       context: context,
       builder: (ctx) {
         bool isSaving = false;

@@ -4,6 +4,7 @@ import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/selectable_routes.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 
 import '../../common/widgets/live_sync_observer.dart';
@@ -123,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _openingEdit = true;
     try {
       final saved = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
+        SelectablePageRoute(
           builder: (_) => const ProfileSetupPage(isEditing: true),
         ),
       );

@@ -1,6 +1,7 @@
 import 'package:atk/patient/widgets/patient_dashboard.dart';
 import 'package:atk/patient/pages/profile_page.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/selectable_routes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/addiction_dashboard_cubit.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
@@ -98,7 +99,7 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
     final args = SurveyArgs.fromJson(submission);
     return Navigator.push<int>(
       context,
-      MaterialPageRoute(
+      SelectablePageRoute(
         builder: (_) => BlocProvider(
           create: (_) => SurveyQuestionCubit(args),
           child: SurveyQuestionPage(args: args),

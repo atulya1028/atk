@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:atk/patient/pages/profile_page.dart';
 import 'package:atk/patient/widgets/patient_dashboard.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/selectable_routes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/survey_question_cubit.dart';
 import 'package:atk/patient/models/survey_args.dart';
@@ -156,7 +157,7 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
       if (!mounted) return;
       final args = SurveyArgs.fromJson(response);
       final completed = await Navigator.of(context).push<int>(
-        MaterialPageRoute(
+        SelectablePageRoute(
           builder: (_) => BlocProvider(
             create: (_) => SurveyQuestionCubit(args),
             child: SurveyQuestionPage(args: args),

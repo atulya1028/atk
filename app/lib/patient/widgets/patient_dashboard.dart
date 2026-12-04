@@ -3,6 +3,7 @@ import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/pages/profile_setup_page.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/selectable_routes.dart';
 
 const double kPatientWideBreakpoint = 760;
 
@@ -319,7 +320,7 @@ class PatientMobileDrawer extends StatelessWidget {
                       final navigator = Navigator.of(context);
                       navigator.pop();
                       final saved = await navigator.push<bool>(
-                        MaterialPageRoute(
+                        SelectablePageRoute(
                           builder: (_) => const ProfileSetupPage(isEditing: true),
                         ),
                       );
@@ -943,7 +944,7 @@ class AssessmentProgressSection extends StatelessWidget {
     PatientHistoryItem item,
   ) {
     final statusColor = _statusColor(item.status);
-    showDialog<void>(
+    showSelectableDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.white,

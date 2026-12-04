@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:atk/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -48,6 +50,52 @@ void main() {
     expect(find.text('Doctor'), findsOneWidget);
     expect(find.byKey(const ValueKey('patient_email_field')), findsNothing);
   });
+
+  testWidgets('select all and copy work for page text and focused form fields', (
+    tester,
+  ) async {
+    String? copied;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    Future<void> selectAllAndCopy() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    final title = tester.getCenter(find.text('Choose your portal'));
+    await mouse.down(title);
+    await mouse.up();
+    await tester.pump();
+    await selectAllAndCopy();
+    expect(copied, contains('Choose your portal'));
+    expect(copied, contains('Patient'));
+    expect(copied, contains('Doctor'));
+
+    await tester.tap(find.text('Patient'));
+    await tester.pumpAndSettle();
+    final email = find.byKey(const ValueKey('patient_email_field'));
+    await tester.enterText(email, 'patient@example.com');
+    final editor = tester.state<EditableTextState>(
+      find.descendant(of: email, matching: find.byType(EditableText)),
+    );
+    editor.selectAll(SelectionChangedCause.toolbar);
+    editor.copySelection(SelectionChangedCause.toolbar);
+    await tester.pump();
+    expect(copied, 'patient@example.com');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('direct patient login links to the shared chooser', (tester) async {
     await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));

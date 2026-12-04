@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/selectable_routes.dart';
 import 'admin_service.dart';
 import 'csv_exporter.dart';
 import '../common/services/http_helpers.dart';
@@ -410,7 +411,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
     if (!mounted) return;
 
-    await showDialog(
+    await showSelectableDialog(
       context: context,
       builder: (ctx) {
         bool isSendingTestEmail = false;
@@ -818,7 +819,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   Future<void> _purgeLogs() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showSelectableDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Purge Audit Logs', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -1697,7 +1698,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   Future<void> _openAddAdminDialog() async {
-    final createdEmail = await showDialog<String>(
+    final createdEmail = await showSelectableDialog<String>(
       context: context,
       builder: (_) => const _AddAdminDialog(),
     );
@@ -1720,7 +1721,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     final name = (admin['fullName'] ?? 'Administrator').toString();
     if (id.isEmpty) return;
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showSelectableDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1786,7 +1787,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               },
           ];
 
-    showDialog<void>(
+    showSelectableDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -2339,7 +2340,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   icon: Icon(Icons.info_outline, size: 18, color: color),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  onPressed: () => showDialog<void>(
+                  onPressed: () => showSelectableDialog<void>(
                     context: context,
                     builder: (dialogContext) => AlertDialog(
                       title: Text(title),
@@ -2633,7 +2634,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           onPressed: (id.isEmpty || isBusy)
                               ? null
                               : () async {
-                                  final ok = await showDialog<bool>(
+                                  final ok = await showSelectableDialog<bool>(
                                     context: context,
                                     builder: (c) => AlertDialog(
                                       title: const Text('Delete Submission'),
@@ -2797,7 +2798,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     final score = sub['score'] ?? 0;
     final isCritical = (score is num && score >= _riskThreshold);
 
-    showDialog(
+    showSelectableDialog(
       context: context,
       builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -3265,7 +3266,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 : () async {
                               final id = (doc['id'] ?? '').toString();
                               if (id.isNotEmpty) {
-                                final confirmed = await showDialog<bool>(
+                                final confirmed = await showSelectableDialog<bool>(
                                   context: context,
                                   builder: (c) => AlertDialog(
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -3397,7 +3398,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     final pinCtrl = TextEditingController(text: (doctor?['servicePincode'] ?? '').toString());
     final phoneCtrl = TextEditingController(text: (doctor?['phoneNumber'] ?? '').toString());
 
-    await showDialog<void>(
+    await showSelectableDialog<void>(
       context: context,
       builder: (ctx) {
         bool isSubmitting = false;
@@ -4023,7 +4024,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             .toList() ??
         const <String>[];
 
-    showDialog<void>(
+    showSelectableDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -4809,7 +4810,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }) async {
     final initialUnlock = editBoth ? _riskThreshold : currentVal;
     final initialCritical = _criticalThreshold;
-    await showDialog<void>(
+    await showSelectableDialog<void>(
       context: context,
       builder: (_) => _ThresholdEditDialog(
         settingKey: key,
@@ -4843,7 +4844,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       text: (emailTmpl['body'] ?? emailTmpl['bodyHtml'] ?? 'Please reach out to our clinical care coordinator.').toString(),
     );
 
-    await showDialog<void>(
+    await showSelectableDialog<void>(
       context: context,
       builder: (ctx) {
         bool isSubmitting = false;
@@ -5003,7 +5004,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   Future<void> _openAddQuestionDialog(String? sectionName) async {
     final textCtrl = TextEditingController();
-    await showDialog<void>(
+    await showSelectableDialog<void>(
       context: context,
       builder: (ctx) {
         bool isSubmitting = false;
