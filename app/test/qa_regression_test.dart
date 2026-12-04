@@ -1796,7 +1796,10 @@ void main() {
         case '/admin/logs':
           return http.Response('{"logs":[]}', 200);
         case '/admin/analytics':
-          return http.Response('{"funnel":[],"completionByCategory":[]}', 200);
+          return http.Response(
+            '{"funnel":[{"stage":"1. Registered Users","count":3,"pct":100},{"stage":"2. Profile Completed","count":2,"pct":67}],"completionByCategory":[]}',
+            200,
+          );
         case '/admin/survey-editor':
           return http.Response('{"sections":[],"questions":[]}', 200);
         case '/doctor/patients':
@@ -1847,6 +1850,14 @@ void main() {
         ).width;
         expect(desktopAddictionWidth, desktopScoreWidth);
         expect(desktopAddictionWidth, greaterThanOrEqualTo(200.0));
+
+        // Analytics & Trends funnel stages should not duplicate leading numbering.
+        await tester.tap(find.text('Analytics & Trends'));
+        await tester.pumpAndSettle();
+        expect(find.text('1. Registered Users'), findsOneWidget);
+        expect(find.text('1. 1. Registered Users'), findsNothing);
+        await tester.tap(find.text('Dashboard'));
+        await tester.pumpAndSettle();
 
         // Tablet screen: 3 uniform cards per row.
         tester.view.physicalSize = const Size(768, 1024);

@@ -4014,7 +4014,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     ...funnel.asMap().entries.map((entry) {
                       final idx = entry.key + 1;
                       final step = entry.value as Map<String, dynamic>;
-                      final stage = step['stage'] ?? '';
+                      final rawStage = (step['stage'] ?? '').toString().trim();
+                      final stage = rawStage.replaceFirst(RegExp(r'^\d+\.\s*'), '');
                       final count = step['count'] ?? 0;
                       final pct = (step['pct'] as num?)?.toInt() ?? 0;
                       final isLast = idx == funnel.length;
