@@ -19,6 +19,7 @@ import {
   asyncRoute,
   authenticate,
   authenticateAdmin,
+  findMatchingAdminUser,
   hashOtpCode,
   hashPassword,
   hashToken,
@@ -537,7 +538,9 @@ const passwordSchema = z
   .min(8, "Password must be at least 8 characters.")
   .max(128, "Password must be at most 128 characters.");
 const loginSchema = z.object({
-  email: emailSchema,
+  email: z.string().trim().min(1).max(254).optional(),
+  username: z.string().trim().min(1).max(254).optional(),
+  identifier: z.string().trim().min(1).max(254).optional(),
   password: z.string().min(1, "Enter your password.").max(128),
   role: z.enum(["user", "doctor", "admin"]).default("user"),
 });
@@ -548,7 +551,17 @@ const registerSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4,10}$/, "Enter the verification code sent to your email."),
-  role: z.enum(["user", "doctor", "admin"]).default("user"),
+  role: z.enum(["user", "doctor"]).default("user"),
+});
+const createAdminSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Full name must be at least 2 characters.")
+    .max(100, "Full name must be at most 100 characters."),
+  email: emailSchema,
+  password: passwordSchema,
+  phoneNumber: z.string().trim().max(20).optional().nullable(),
 });
 const profileSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
@@ -632,13 +645,9 @@ app.post(
         error: `User is already registered as a ${existingUser.role}. Please use the ${existingUser.role} sign-in.`,
       });
     }
-    if (
-      role === "admin" &&
-      purpose !== "register" &&
-      (!existingUser || existingUser.role !== "admin")
-    ) {
+    if (role === "admin" && (!existingUser || existingUser.role !== "admin")) {
       return res.status(403).json({
-        error: "Administrator accounts must register with email OTP verification.",
+        error: "Administrator accounts cannot self-register. Ask an existing administrator to add your account.",
       });
     }
     if (purpose === "register" && existingUser?.passwordHash) {
@@ -938,14 +947,64 @@ app.post(
   asyncRoute(async (req, res) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res
-        .status(400)
-        .json({ error: "Enter a valid email address and password." });
+      return res.status(400).json({
+        error:
+          req.body?.role === "admin"
+            ? "Enter a valid email or username and password."
+            : "Enter a valid email address and password.",
+      });
     }
-    const { email, password, role } = parsed.data;
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      return res.status(401).json({ error: "Invalid email or password." });
+    const { password, role } = parsed.data;
+    const rawIdentifier = (
+      parsed.data.email ??
+      parsed.data.username ??
+      parsed.data.identifier ??
+      ""
+    )
+      .trim()
+      .toLowerCase();
+
+    let user = null;
+    if (role === "admin") {
+      if (rawIdentifier.length < 2) {
+        return res
+          .status(400)
+          .json({ error: "Enter a valid email or username and password." });
+      }
+      if (rawIdentifier.includes("@")) {
+        user = await prisma.user.findUnique({ where: { email: rawIdentifier } });
+      } else {
+        const adminUsers = await prisma.user.findMany({
+          where: { role: "admin" },
+          include: { admin: { select: { fullName: true } } },
+        });
+        const match = findMatchingAdminUser(adminUsers, rawIdentifier);
+        if (match.ambiguous) {
+          return res.status(401).json({
+            error:
+              "Multiple admin accounts match that username. Please sign in with your full email address.",
+          });
+        }
+        user = match.user;
+      }
+      if (!user) {
+        return res
+          .status(401)
+          .json({ error: "Invalid email/username or password." });
+      }
+    } else {
+      const checkedEmail = emailSchema.safeParse(rawIdentifier);
+      if (!checkedEmail.success) {
+        return res
+          .status(400)
+          .json({ error: "Enter a valid email address and password." });
+      }
+      user = await prisma.user.findUnique({
+        where: { email: checkedEmail.data },
+      });
+      if (!user) {
+        return res.status(401).json({ error: "Invalid email or password." });
+      }
     }
     if (user.role !== role) {
       return res.status(403).json({
@@ -964,7 +1023,7 @@ app.post(
       if (
         configuredEmail &&
         configuredPassword &&
-        email === configuredEmail &&
+        (user.email || "").toLowerCase() === configuredEmail &&
         crypto.timingSafeEqual(digest(password), digest(configuredPassword))
       ) {
         valid = true;
@@ -981,7 +1040,12 @@ app.post(
       });
     }
     if (!valid) {
-      return res.status(401).json({ error: "Invalid email or password." });
+      return res.status(401).json({
+        error:
+          role === "admin"
+            ? "Invalid email/username or password."
+            : "Invalid email or password.",
+      });
     }
     const refreshToken = crypto.randomBytes(48).toString("base64url");
     const outcome = await prisma.$transaction(
@@ -2001,6 +2065,130 @@ app.get(
 );
 
 app.get(
+  "/admin/admins",
+  authenticateAdmin,
+  asyncRoute(async (req, res) => {
+    const adminUsers = await prisma.user.findMany({
+      where: { role: "admin" },
+      include: { admin: true },
+      orderBy: { createdAt: "desc" },
+    });
+    const admins = adminUsers.map((u) => {
+      const email = u.email || u.admin?.email || "";
+      return {
+        id: u.id,
+        adminId: u.admin?.id || null,
+        fullName: u.admin?.fullName || "Administrator",
+        email,
+        username: email.includes("@") ? email.split("@")[0] : email,
+        phoneNumber: u.admin?.phoneNumber || "",
+        createdAt: u.createdAt,
+        isCurrentUser: u.id === req.user.sub,
+      };
+    });
+    res.json({ success: true, admins });
+  }),
+);
+
+app.post(
+  "/admin/admins",
+  authenticateAdmin,
+  asyncRoute(async (req, res) => {
+    const parsed = createAdminSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return res.status(400).json({
+        error:
+          issue?.message ||
+          "Enter a valid full name, email address, and password (8+ characters).",
+      });
+    }
+    const { fullName, email, password, phoneNumber } = parsed.data;
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) {
+      return res.status(409).json({
+        error: `User is already registered with email "${email}" (role: ${existingUser.role}).`,
+      });
+    }
+
+    const passwordHash = await hashPassword(password);
+    const cleanPhone = typeof phoneNumber === "string" && phoneNumber.trim()
+      ? phoneNumber.trim()
+      : null;
+
+    const created = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          role: "admin",
+          passwordHash,
+          emailVerifiedAt: new Date(),
+        },
+      });
+      const adminRow = await tx.admin.create({
+        data: {
+          userId: user.id,
+          fullName,
+          email,
+          phoneNumber: cleanPhone,
+        },
+      });
+      return { user, adminRow };
+    }, TX_OPTS);
+
+    res.status(201).json({
+      success: true,
+      message: "Administrator created successfully.",
+      admin: {
+        id: created.user.id,
+        adminId: created.adminRow.id,
+        fullName: created.adminRow.fullName,
+        email: created.adminRow.email,
+        username: created.adminRow.email.includes("@")
+          ? created.adminRow.email.split("@")[0]
+          : created.adminRow.email,
+        phoneNumber: created.adminRow.phoneNumber || "",
+        createdAt: created.user.createdAt,
+        isCurrentUser: false,
+      },
+    });
+  }),
+);
+
+app.delete(
+  "/admin/admins/:id",
+  authenticateAdmin,
+  asyncRoute(async (req, res) => {
+    const { id } = req.params;
+    const targetAdmin = await prisma.admin.findFirst({
+      where: { OR: [{ userId: id }, { id }] },
+      select: { id: true, userId: true, email: true },
+    });
+    const targetUserId = targetAdmin?.userId || id;
+    const targetUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, role: true },
+    });
+    if (!targetUser || targetUser.role !== "admin") {
+      return res.status(404).json({ error: "Administrator not found." });
+    }
+    if (targetUser.id === req.user.sub) {
+      return res
+        .status(400)
+        .json({ error: "You cannot delete your own active admin account." });
+    }
+    const adminCount = await prisma.user.count({ where: { role: "admin" } });
+    if (adminCount <= 1) {
+      return res
+        .status(400)
+        .json({ error: "Cannot delete the last remaining administrator." });
+    }
+    await prisma.user.delete({ where: { id: targetUser.id } });
+    res.json({ success: true, message: "Administrator removed successfully." });
+  }),
+);
+
+app.get(
   "/admin/stats",
   authenticateAdmin,
   asyncRoute(async (req, res) => {
@@ -2234,8 +2422,10 @@ app.get(
         admins: adminUsersList.map((a) => ({
           id: a.id,
           email: a.email,
+          username: (a.email || "").includes("@") ? a.email.split("@")[0] : (a.email || ""),
           fullName: a.admin?.fullName || "Administrator",
           createdAt: a.createdAt,
+          isCurrentUser: a.id === req.user.sub,
         })),
         coverageAreasCount: uniquePostcodes.size,
         addictionSurveysCount: initialSubmissions + detailedSubmissions,

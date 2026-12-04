@@ -934,6 +934,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 ),
               onSelected: (value) {
                 switch (value) {
+                  case 'add_admin':
+                    _openAddAdminDialog();
                   case 'diagnostics':
                     _openAwsDiagnosticsModal();
                   case 'refresh':
@@ -943,6 +945,25 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 }
               },
               itemBuilder: (context) => [
+                const PopupMenuItem<String>(
+                  value: 'add_admin',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.person_add_alt_1_rounded,
+                        size: 19,
+                        color: _indigo600,
+                      ),
+                      SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'Add New Admin',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const PopupMenuItem<String>(
                   value: 'diagnostics',
                   child: Row(
@@ -1473,35 +1494,38 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     required String subtitle,
     required Widget trailing,
   }) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 10,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: _adminPrimary,
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: _adminPrimary,
+                ),
               ),
-            ),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey,
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                ),
               ),
-            ),
-          ],
-        ),
-        trailing,
-      ],
+            ],
+          ),
+          trailing,
+        ],
+      ),
     );
   }
 
@@ -1672,7 +1696,84 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     return completed.toList();
   }
 
+  Future<void> _openAddAdminDialog() async {
+    final createdEmail = await showDialog<String>(
+      context: context,
+      builder: (_) => const _AddAdminDialog(),
+    );
+    if (createdEmail == null || !mounted) return;
+    await _loadAllData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Admin account created for $createdEmail. They can sign in now to view progress.',
+        ),
+        backgroundColor: _emerald600,
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteAdmin(Map<String, dynamic> admin) async {
+    final id = (admin['id'] ?? '').toString();
+    final email = (admin['email'] ?? '').toString();
+    final name = (admin['fullName'] ?? 'Administrator').toString();
+    if (id.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Remove Administrator',
+          style: TextStyle(fontWeight: FontWeight.w800, color: _adminPrimary),
+        ),
+        content: Text(
+          'Remove admin access for $name ($email)? They will no longer be able to sign in to the Admin Portal.',
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(overlayColor: Colors.transparent),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _rose600,
+              overlayColor: Colors.transparent,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await AdminService.deleteAdmin(id);
+      if (!mounted) return;
+      await _loadAllData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Removed administrator $email.'),
+          backgroundColor: _adminPrimary,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: _rose600,
+        ),
+      );
+    }
+  }
+
   void _showRegisteredAdminsDialog(int registeredAdminsCount) {
+    final currentEmail = (_adminProfile['email'] ?? '').toString().trim().toLowerCase();
     final adminsRaw = (_stats['admins'] as List<dynamic>?) ?? const [];
     final admins = adminsRaw.isNotEmpty
         ? adminsRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
@@ -1681,6 +1782,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               {
                 'fullName': _adminProfile['fullName'] ?? 'Administrator',
                 'email': _adminProfile['email'],
+                'isCurrentUser': true,
               },
           ];
 
@@ -1689,7 +1791,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
+          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 560),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -1712,45 +1814,155 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
+                const Text(
+                  'All listed administrators can sign in on /admin using their email or username to monitor progress.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 14),
                 if (admins.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text('No admin directory details available.'),
                   )
                 else
-                  ...admins.map(
-                    (admin) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.verified_user_outlined, size: 18, color: _indigo600),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: admins.map((admin) {
+                          final email = (admin['email'] ?? '').toString();
+                          final username = (admin['username'] ??
+                                  (email.contains('@') ? email.split('@').first : email))
+                              .toString();
+                          final isCurrent = admin['isCurrentUser'] == true ||
+                              (currentEmail.isNotEmpty &&
+                                  email.trim().toLowerCase() == currentEmail);
+                          final canDelete = !isCurrent &&
+                              admins.length > 1 &&
+                              (admin['id'] ?? '').toString().isNotEmpty;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  (admin['fullName'] ?? 'Administrator').toString(),
-                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _adminPrimary),
+                                const Icon(Icons.verified_user_outlined, size: 18, color: _indigo600),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            (admin['fullName'] ?? 'Administrator').toString(),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13,
+                                              color: _adminPrimary,
+                                            ),
+                                          ),
+                                          if (isCurrent)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: _emerald50,
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: const Text(
+                                                'You',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: _emerald600,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      Text(
+                                        email,
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                      ),
+                                      if (username.isNotEmpty)
+                                        Text(
+                                          'Username: $username',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                                Text(
-                                  (admin['email'] ?? '').toString(),
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                ),
+                                if (canDelete)
+                                  IconButton(
+                                    tooltip: 'Remove administrator',
+                                    style: IconButton.styleFrom(
+                                      overlayColor: Colors.transparent,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                      color: _rose600,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(ctx).pop();
+                                      _confirmDeleteAdmin(admin);
+                                    },
+                                  ),
                               ],
                             ),
-                          ),
-                        ],
+                          );
+                        }).toList(),
                       ),
                     ),
                   ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      TextButton(
+                        style: TextButton.styleFrom(overlayColor: Colors.transparent),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Close'),
+                      ),
+                      FilledButton.icon(
+                        key: const ValueKey('admin_dialog_add_new_admin_button'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _indigo600,
+                          foregroundColor: Colors.white,
+                          overlayColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          _openAddAdminDialog();
+                        },
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                        label: const Text('Add New Admin'),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -1808,7 +2020,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         _responsiveSectionHeader(
           title: 'DASHBOARD',
           subtitle: 'SYSTEM ANALYTICS OVERVIEW',
-          trailing: const SizedBox.shrink(),
+          trailing: FilledButton.icon(
+            key: const ValueKey('admin_add_new_admin_button'),
+            onPressed: _openAddAdminDialog,
+            icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+            label: const Text('Add New Admin'),
+            style: FilledButton.styleFrom(
+              backgroundColor: _indigo600,
+              foregroundColor: Colors.white,
+              overlayColor: Colors.transparent,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -1849,7 +2075,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             _buildKpiCard(
               'REGISTERED ADMINS',
               '$registeredAdmins',
-              'PLATFORM ADMINISTRATORS',
+              'PLATFORM ADMINISTRATORS • + ADD',
               Icons.admin_panel_settings_outlined,
               const Color(0xFF0F766E),
               onTap: () => _showRegisteredAdminsDialog(registeredAdmins),
@@ -5291,6 +5517,436 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                                 )
                               : const Text(
                                   'Save Changes',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+typedef _AddAdminDialogState = ({
+  bool isSubmitting,
+  bool obscurePassword,
+  bool obscureConfirmPassword,
+  String? error,
+});
+
+class _AddAdminDialog extends StatefulWidget {
+  const _AddAdminDialog();
+
+  @override
+  State<_AddAdminDialog> createState() => _AddAdminDialogStateImpl();
+}
+
+class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
+  static const _adminPrimary = Color(0xFF0F172A);
+  static const _indigo600 = Color(0xFF4F46E5);
+  static const _rose600 = Color(0xFFE11D48);
+  static const _rose50 = Color(0xFFFFF1F2);
+
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  final _confirmPasswordCtrl = TextEditingController();
+  final _updates = StreamController<_AddAdminDialogState>();
+
+  bool _isSubmitting = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
+  String? _error;
+
+  _AddAdminDialogState get _current => (
+    isSubmitting: _isSubmitting,
+    obscurePassword: _obscurePassword,
+    obscureConfirmPassword: _obscureConfirmPassword,
+    error: _error,
+  );
+
+  void _emit(VoidCallback update) {
+    if (!mounted) return;
+    update();
+    _updates.add(_current);
+  }
+
+  @override
+  void dispose() {
+    _updates.close();
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    _confirmPasswordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+    final name = _nameCtrl.text.trim();
+    final email = _emailCtrl.text.trim().toLowerCase();
+    final password = _passwordCtrl.text;
+    final confirm = _confirmPasswordCtrl.text;
+
+    if (name.length < 2) {
+      _emit(() => _error = 'Enter full name (at least 2 characters).');
+      return;
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      _emit(() => _error = 'Enter a valid email address.');
+      return;
+    }
+    if (password.length < 8) {
+      _emit(() => _error = 'Password must be at least 8 characters.');
+      return;
+    }
+    if (password != confirm) {
+      _emit(() => _error = 'Passwords do not match.');
+      return;
+    }
+
+    _emit(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+
+    try {
+      await AdminService.createAdmin(
+        fullName: name,
+        email: email,
+        password: password,
+      );
+      if (mounted) Navigator.of(context).pop(email);
+    } catch (e) {
+      if (mounted) {
+        _emit(() {
+          _isSubmitting = false;
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  InputDecoration _inputDecoration({
+    required String hint,
+    required IconData icon,
+    String? helper,
+    Widget? suffixIcon,
+  }) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+    );
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+      helperText: helper,
+      helperStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+      helperMaxLines: 2,
+      prefixIcon: Icon(icon, color: _indigo600, size: 19),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: const BorderSide(color: _indigo600, width: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<_AddAdminDialogState>(
+      stream: _updates.stream,
+      initialData: _current,
+      builder: (context, snapshot) {
+        final state = snapshot.requireData;
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          backgroundColor: Colors.white,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [_indigo600, Color(0xFF6366F1)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Add New Admin',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 17,
+                                color: _adminPrimary,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Grant another administrator access to view platform progress',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        onPressed: state.isSubmitting
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                  const SizedBox(height: 18),
+                  if (state.error != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: _rose50,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0x4DE11D48)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 16,
+                            color: _rose600,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              state.error!,
+                              style: const TextStyle(
+                                color: _rose600,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const Text(
+                    'Full Name',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const ValueKey('new_admin_name_field'),
+                    controller: _nameCtrl,
+                    readOnly: state.isSubmitting,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      if (_error != null) _emit(() => _error = null);
+                    },
+                    decoration: _inputDecoration(
+                      hint: 'e.g. Priya Sharma',
+                      icon: Icons.badge_outlined,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Email Address',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const ValueKey('new_admin_email_field'),
+                    controller: _emailCtrl,
+                    readOnly: state.isSubmitting,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      if (_error != null) _emit(() => _error = null);
+                    },
+                    decoration: _inputDecoration(
+                      hint: 'e.g. priya@novtek.com',
+                      icon: Icons.alternate_email_rounded,
+                      helper:
+                          'Can sign in on /admin using this email or the username before @',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Password',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const ValueKey('new_admin_password_field'),
+                    controller: _passwordCtrl,
+                    readOnly: state.isSubmitting,
+                    obscureText: state.obscurePassword,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      if (_error != null) _emit(() => _error = null);
+                    },
+                    decoration: _inputDecoration(
+                      hint: 'Minimum 8 characters',
+                      icon: Icons.lock_outline_rounded,
+                      suffixIcon: IconButton(
+                        style: IconButton.styleFrom(
+                          overlayColor: Colors.transparent,
+                        ),
+                        icon: Icon(
+                          state.obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                          color: const Color(0xFF94A3B8),
+                        ),
+                        onPressed: () => _emit(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Confirm Password',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const ValueKey('new_admin_confirm_password_field'),
+                    controller: _confirmPasswordCtrl,
+                    readOnly: state.isSubmitting,
+                    obscureText: state.obscureConfirmPassword,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_error != null) _emit(() => _error = null);
+                    },
+                    onSubmitted: (_) => _submit(),
+                    decoration: _inputDecoration(
+                      hint: 'Re-enter password',
+                      icon: Icons.verified_user_outlined,
+                      suffixIcon: IconButton(
+                        style: IconButton.styleFrom(
+                          overlayColor: Colors.transparent,
+                        ),
+                        icon: Icon(
+                          state.obscureConfirmPassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                          color: const Color(0xFF94A3B8),
+                        ),
+                        onPressed: () => _emit(
+                          () => _obscureConfirmPassword =
+                              !_obscureConfirmPassword,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF64748B),
+                            overlayColor: Colors.transparent,
+                          ),
+                          onPressed: state.isSubmitting
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        FilledButton(
+                          key: const ValueKey('new_admin_submit_button'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _indigo600,
+                            foregroundColor: Colors.white,
+                            overlayColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                          ),
+                          onPressed: state.isSubmitting ? null : _submit,
+                          child: state.isSubmitting
+                              ? const LottieLoadingIndicator(
+                                  size: 18,
+                                  color: Colors.white,
+                                )
+                              : const Text(
+                                  'Create Admin',
                                   style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                         ),

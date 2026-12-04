@@ -74,6 +74,44 @@ export async function verifyPassword(password, storedHash) {
   return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
 }
 
+/**
+ * Matches an admin user by email address or username (email local-part or
+ * fullName, case-insensitive). Returns { user } on an unambiguous match,
+ * { user: null, ambiguous: true } when multiple accounts share the username,
+ * or { user: null } when no account matches.
+ */
+export function findMatchingAdminUser(adminUsers, rawIdentifier) {
+  const clean = String(rawIdentifier || "").trim().toLowerCase();
+  if (!clean) return { user: null };
+
+  const exactEmail = adminUsers.find(
+    (u) => String(u.email || "").trim().toLowerCase() === clean,
+  );
+  if (exactEmail) return { user: exactEmail };
+
+  if (clean.includes("@")) return { user: null };
+
+  const compact = clean.replace(/\s+/g, "");
+  const matches = adminUsers.filter((u) => {
+    const email = String(u.email || "").trim().toLowerCase();
+    const localPart = email.includes("@") ? email.split("@")[0] : email;
+    const fullName = String(u.admin?.fullName || "").trim().toLowerCase();
+    const fullNameCompact = fullName.replace(/\s+/g, "");
+    const fullNameUnderscore = fullName.replace(/\s+/g, "_");
+    return (
+      localPart === clean ||
+      (fullName.length > 0 &&
+        (fullName === clean ||
+          fullNameCompact === compact ||
+          fullNameUnderscore === clean))
+    );
+  });
+
+  if (matches.length === 1) return { user: matches[0] };
+  if (matches.length > 1) return { user: null, ambiguous: true };
+  return { user: null };
+}
+
 export const asyncRoute = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res, next)).catch(next);
 

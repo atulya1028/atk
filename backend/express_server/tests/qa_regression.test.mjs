@@ -331,3 +331,25 @@ test("derivePatientSubmissionStatus and buildPatientHistoryItem format Completed
   assert.equal(draftItem.score, 12);
   assert.equal(draftItem.title, "Mental Health Assessment");
 });
+
+test("findMatchingAdminUser resolves exact email, username prefix, and fullName while rejecting ambiguity", async () => {
+  const { findMatchingAdminUser } = await import("../middleware/auth.js");
+  const admins = [
+    { id: "a1", email: "admin@novtek.com", admin: { fullName: "Administrator" } },
+    { id: "a2", email: "priya@novtek.com", admin: { fullName: "Priya Sharma" } },
+    { id: "a3", email: "alex@novtek.com", admin: { fullName: "Alex One" } },
+    { id: "a4", email: "alex@clinic.org", admin: { fullName: "Alex Two" } },
+  ];
+
+  assert.equal(findMatchingAdminUser(admins, "admin@novtek.com").user?.id, "a1");
+  assert.equal(findMatchingAdminUser(admins, "ADMIN").user?.id, "a1");
+  assert.equal(findMatchingAdminUser(admins, "administrator").user?.id, "a1");
+  assert.equal(findMatchingAdminUser(admins, "priya").user?.id, "a2");
+  assert.equal(findMatchingAdminUser(admins, "Priya Sharma").user?.id, "a2");
+  assert.equal(findMatchingAdminUser(admins, "priya_sharma").user?.id, "a2");
+  assert.equal(findMatchingAdminUser(admins, "alex").user, null);
+  assert.equal(findMatchingAdminUser(admins, "alex").ambiguous, true);
+  assert.equal(findMatchingAdminUser(admins, "alex@clinic.org").user?.id, "a4");
+  assert.equal(findMatchingAdminUser(admins, "unknown@novtek.com").user, null);
+  assert.equal(findMatchingAdminUser(admins, "nobody").user, null);
+});

@@ -2045,7 +2045,7 @@ void main() {
     );
   });
 
-  testWidgets('admin login has email+password only and toggles cleanly to OTP registration', (
+  testWidgets('admin login restores original UI with email/username, password, Authenticate Securely and no public registration', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -2056,12 +2056,17 @@ void main() {
     await AdminService.signOut();
 
     Map<String, dynamic>? lastLoginBody;
-    Map<String, dynamic>? lastSendOtpBody;
-    Map<String, dynamic>? lastRegisterBody;
 
     await http.runWithClient(
       () async {
-        // 1. Login mode shows only Email and Password fields.
+        // /admin-register redirects cleanly to /admin login (no public admin registration).
+        expect(
+          (await SessionRouter.resolveStartupDestination(
+            requestedRoute: '/admin-register',
+          )).route,
+          '/admin',
+        );
+
         await tester.pumpWidget(
           MaterialApp(
             routes: {
@@ -2073,16 +2078,22 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Admin Portal'), findsOneWidget);
+        expect(find.text('EMAIL OR USERNAME'), findsOneWidget);
+        expect(find.text('PASSWORD'), findsOneWidget);
+        expect(find.text('Authenticate Securely'), findsOneWidget);
         expect(find.byKey(const ValueKey('admin_email_field')), findsOneWidget);
         expect(find.byKey(const ValueKey('admin_password_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_toggle_auth_mode_button')), findsNothing);
         expect(find.byKey(const ValueKey('admin_confirm_password_field')), findsNothing);
         expect(find.byKey(const ValueKey('admin_otp_field')), findsNothing);
         expect(find.byKey(const ValueKey('admin_send_otp_button')), findsNothing);
-        expect(find.text('MASTER PASSWORD'), findsNothing);
+        expect(find.text('Admin Registration'), findsNothing);
 
+        // Sign in using username (without @).
         await tester.enterText(
           find.byKey(const ValueKey('admin_email_field')),
-          'admin@novtek.com',
+          'admin',
         );
         await tester.enterText(
           find.byKey(const ValueKey('admin_password_field')),
@@ -2091,76 +2102,11 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('admin_auth_submit_button')));
         await tester.pumpAndSettle();
 
-        expect(lastLoginBody?['email'], 'admin@novtek.com');
+        expect(lastLoginBody?['email'], 'admin');
+        expect(lastLoginBody?['username'], 'admin');
         expect(lastLoginBody?['password'], 'AdminPass123!');
         expect(lastLoginBody?['role'], 'admin');
         expect(find.text('Admin Dashboard Home'), findsOneWidget);
-
-        // 2. Toggle to Registration mode: Email, Password, Confirm Password, OTP + Send OTP.
-        await AdminService.signOut();
-        expect(
-          (await SessionRouter.resolveStartupDestination(
-            requestedRoute: '/admin-register',
-          )).route,
-          '/admin-register',
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            key: UniqueKey(),
-            routes: {
-              '/admin-dashboard': (_) =>
-                  const Scaffold(body: Text('Admin Registered Dashboard')),
-            },
-            home: const AdminLoginPage(),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.tap(
-          find.byKey(const ValueKey('admin_toggle_auth_mode_button')),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Admin Registration'), findsOneWidget);
-        expect(find.byKey(const ValueKey('admin_email_field')), findsOneWidget);
-        expect(find.byKey(const ValueKey('admin_password_field')), findsOneWidget);
-        expect(find.byKey(const ValueKey('admin_confirm_password_field')), findsOneWidget);
-        expect(find.byKey(const ValueKey('admin_otp_field')), findsOneWidget);
-        expect(find.byKey(const ValueKey('admin_send_otp_button')), findsOneWidget);
-
-        await tester.enterText(
-          find.byKey(const ValueKey('admin_email_field')),
-          'newadmin@novtek.com',
-        );
-        await tester.enterText(
-          find.byKey(const ValueKey('admin_password_field')),
-          'StrongAdmin123',
-        );
-        await tester.enterText(
-          find.byKey(const ValueKey('admin_confirm_password_field')),
-          'StrongAdmin123',
-        );
-        await tester.tap(find.byKey(const ValueKey('admin_send_otp_button')));
-        await tester.pumpAndSettle();
-
-        expect(lastSendOtpBody?['email'], 'newadmin@novtek.com');
-        expect(lastSendOtpBody?['role'], 'admin');
-        expect(lastSendOtpBody?['purpose'], 'register');
-        expect(find.textContaining('Resend ('), findsOneWidget);
-
-        await tester.enterText(
-          find.byKey(const ValueKey('admin_otp_field')),
-          '654321',
-        );
-        await tester.tap(find.byKey(const ValueKey('admin_auth_submit_button')));
-        await tester.pumpAndSettle();
-
-        expect(lastRegisterBody?['email'], 'newadmin@novtek.com');
-        expect(lastRegisterBody?['password'], 'StrongAdmin123');
-        expect(lastRegisterBody?['otp'], '654321');
-        expect(lastRegisterBody?['role'], 'admin');
-        expect(find.text('Admin Registered Dashboard'), findsOneWidget);
       },
       () => MockClient((request) async {
         if (request.url.path == '/auth/login') {
@@ -2170,18 +2116,129 @@ void main() {
             200,
           );
         }
-        if (request.url.path == '/auth/send-otp') {
-          lastSendOtpBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response('{}', 200);
+      }),
+    );
+  });
+
+  testWidgets('admin dashboard Add New Admin creates a new administrator and refreshes counts and directory', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AdminService.signOut);
+    FlutterSecureStorage.setMockInitialValues({'atk_admin_token': 'test'});
+
+    final admins = <Map<String, dynamic>>[
+      {
+        'id': 'adm-1',
+        'fullName': 'Administrator',
+        'email': 'admin@novtek.com',
+        'username': 'admin',
+        'isCurrentUser': true,
+      },
+    ];
+    Map<String, dynamic>? createdPayload;
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MaterialApp(home: AdminDashboardPage()));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('admin_add_new_admin_button')), findsOneWidget);
+        expect(find.text('Add New Admin'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('admin_add_new_admin_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('new_admin_name_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('new_admin_email_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('new_admin_password_field')), findsOneWidget);
+        expect(find.byKey(const ValueKey('new_admin_confirm_password_field')), findsOneWidget);
+
+        // Mismatched passwords show inline error without submitting.
+        await tester.enterText(
+          find.byKey(const ValueKey('new_admin_name_field')),
+          'Priya Sharma',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('new_admin_email_field')),
+          'priya@novtek.com',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('new_admin_password_field')),
+          'StrongAdmin123',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('new_admin_confirm_password_field')),
+          'Different123',
+        );
+        await tester.tap(find.byKey(const ValueKey('new_admin_submit_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Passwords do not match.'), findsOneWidget);
+        expect(createdPayload, isNull);
+
+        // Matching passwords submit POST /admin/admins and update Registered Admins.
+        await tester.enterText(
+          find.byKey(const ValueKey('new_admin_confirm_password_field')),
+          'StrongAdmin123',
+        );
+        await tester.tap(find.byKey(const ValueKey('new_admin_submit_button')));
+        await tester.pumpAndSettle();
+
+        expect(createdPayload?['fullName'], 'Priya Sharma');
+        expect(createdPayload?['email'], 'priya@novtek.com');
+        expect(createdPayload?['password'], 'StrongAdmin123');
+        expect(
+          find.textContaining('Admin account created for priya@novtek.com'),
+          findsOneWidget,
+        );
+
+        // Open Registered Admins card dialog -> both admins listed with username hints.
+        await tester.tap(find.text('REGISTERED ADMINS'));
+        await tester.pumpAndSettle();
+        expect(find.text('Registered Admins (2)'), findsOneWidget);
+        expect(find.text('Priya Sharma'), findsOneWidget);
+        expect(find.text('priya@novtek.com'), findsOneWidget);
+        expect(find.text('Username: priya'), findsOneWidget);
+        expect(find.byKey(const ValueKey('admin_dialog_add_new_admin_button')), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (request.url.path == '/admin/profile') {
           return http.Response(
-            '{"message":"Verification code sent. Valid for 10 minutes."}',
+            '{"admin":{"fullName":"Administrator","email":"admin@novtek.com"}}',
             200,
           );
         }
-        if (request.url.path == '/auth/register') {
-          lastRegisterBody = jsonDecode(request.body) as Map<String, dynamic>;
+        if (request.url.path == '/admin/admins' && request.method == 'POST') {
+          createdPayload = jsonDecode(request.body) as Map<String, dynamic>;
+          admins.add({
+            'id': 'adm-2',
+            'fullName': createdPayload!['fullName'],
+            'email': createdPayload!['email'],
+            'username': (createdPayload!['email'] as String).split('@').first,
+            'isCurrentUser': false,
+          });
           return http.Response(
-            '{"accessToken":"admin-jwt-2","refreshToken":"admin-ref-2","user":{"id":"adm-2","email":"newadmin@novtek.com","role":"admin"}}',
+            jsonEncode({'success': true, 'admin': admins.last}),
             201,
+          );
+        }
+        if (request.url.path == '/admin/stats') {
+          return http.Response(
+            jsonEncode({
+              'stats': {
+                'registeredPatientsCount': 5,
+                'registeredDoctorsCount': 2,
+                'registeredAdminsCount': admins.length,
+                'totalAdmins': admins.length,
+                'admins': admins,
+                'threshold': 31,
+                'criticalValue': 50,
+              },
+            }),
+            200,
           );
         }
         return http.Response('{}', 200);

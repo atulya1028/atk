@@ -320,9 +320,6 @@ class MyApp extends StatelessWidget {
       '/doctor-setup' || '/doctor/setup' => const DoctorProfileSetupPage(),
       '/doctor-dashboard' || '/doctor/dashboard' => const DoctorDashboardPage(),
       '/admin' || '/admin/login' || '/admin-login' => const AdminLoginPage(),
-      '/admin-register' || '/admin/register' => const AdminLoginPage(
-        initialRegisterMode: true,
-      ),
       '/admin-dashboard' || '/admin/dashboard' => const AdminDashboardPage(),
       _ => BlocProvider(
         create: (_) => IntroCubit(),

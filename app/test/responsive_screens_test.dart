@@ -412,30 +412,24 @@ void main() {
             if (route == '/admin') {
               await tester.pump(const Duration(seconds: 4));
               await tester.pumpAndSettle();
+              expect(find.text('EMAIL OR USERNAME'), findsOneWidget);
+              expect(find.text('Authenticate Securely'), findsOneWidget);
+              expect(find.byKey(const ValueKey('admin_toggle_auth_mode_button')), findsNothing);
               await tester.enterText(
                 find.byKey(const ValueKey('admin_email_field')),
-                'admin@example.invalid',
+                'admin',
               );
               await tester.enterText(
                 find.byKey(const ValueKey('admin_password_field')),
                 'StrongPass123',
               );
-              final toggleToRegister = find.byKey(
-                const ValueKey('admin_toggle_auth_mode_button'),
-              );
-              await tester.ensureVisible(toggleToRegister);
-              await tester.tap(toggleToRegister);
-              await tester.pumpAndSettle();
-
-              final sendOtpBtn = find.byKey(
-                const ValueKey('admin_send_otp_button'),
-              );
-              await tester.ensureVisible(sendOtpBtn);
-              await tester.tap(sendOtpBtn);
-              await tester.pumpAndSettle();
-              expect(find.textContaining('Resend ('), findsOneWidget);
               tester.view.viewInsets = const FakeViewPadding(bottom: 210);
               await tester.pumpAndSettle();
+              final authBtn = find.byKey(
+                const ValueKey('admin_auth_submit_button'),
+              );
+              await tester.ensureVisible(authBtn);
+              expect(authBtn.hitTestable(), findsOneWidget);
               expect(tester.takeException(), isNull, reason: 'Admin keyboard');
               tester.view.resetViewInsets();
               await tester.pumpAndSettle();

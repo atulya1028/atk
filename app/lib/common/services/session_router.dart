@@ -145,9 +145,6 @@ class SessionRouter {
     if (await AdminService.isLoggedIn()) {
       return const SessionStartupDestination(route: '/admin-dashboard');
     }
-    if (path == '/admin-register' || path == '/admin/register') {
-      return const SessionStartupDestination(route: '/admin-register');
-    }
     return const SessionStartupDestination(route: '/admin');
   }
 

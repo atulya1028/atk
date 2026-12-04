@@ -158,11 +158,11 @@ class AdminService {
   }
 
   static Future<Map<String, dynamic>> loginWithPassword(
-    String email,
+    String identifier,
     String password,
   ) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final normalizedEmail = email.trim().toLowerCase();
+    final normalized = identifier.trim().toLowerCase();
     final uri = Uri.parse('$baseUrl/auth/login');
     final response = await _sendSafe(
       () => http
@@ -170,7 +170,8 @@ class AdminService {
             uri,
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({
-              'email': normalizedEmail,
+              'email': normalized,
+              'username': normalized,
               'password': password,
               'role': 'admin',
             }),
@@ -181,10 +182,10 @@ class AdminService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(
         decoded['error'] as String? ??
-            'Invalid email or password (${response.statusCode}).',
+            'Invalid email/username or password (${response.statusCode}).',
       );
     }
-    return _saveAdminSession(decoded, normalizedEmail);
+    return _saveAdminSession(decoded, normalized);
   }
 
   static Future<Map<String, dynamic>> sendOtp(
@@ -216,36 +217,69 @@ class AdminService {
     return decoded;
   }
 
-  static Future<Map<String, dynamic>> registerWithOtp({
-    required String email,
-    required String password,
-    required String otp,
-  }) async {
-    AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final normalizedEmail = email.trim().toLowerCase();
-    final uri = Uri.parse('$baseUrl/auth/register');
-    final response = await _sendSafe(
-      () => http
-          .post(
-            uri,
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'email': normalizedEmail,
-              'password': password,
-              'otp': otp.trim(),
-              'role': 'admin',
-            }),
-          )
-          .timeout(const Duration(seconds: 60)),
+  static Future<List<dynamic>> getAdmins() async {
+    final uri = Uri.parse('$baseUrl/admin/admins');
+    final response = await _sendAuthed(
+      (headers) => http.get(uri, headers: headers).timeout(const Duration(seconds: 30)),
     );
+
     final decoded = _safeJsonDecode(response.body);
+
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(
-        decoded['error'] as String? ??
-            'Admin registration failed (${response.statusCode}).',
+        decoded['error'] as String? ?? 'Failed to load administrators list.',
       );
     }
-    return _saveAdminSession(decoded, normalizedEmail);
+
+    return (decoded['admins'] as List?) ?? [];
+  }
+
+  static Future<Map<String, dynamic>> createAdmin({
+    required String fullName,
+    required String email,
+    required String password,
+    String? phoneNumber,
+  }) async {
+    final uri = Uri.parse('$baseUrl/admin/admins');
+    final cleanPhone = phoneNumber?.trim() ?? '';
+    final response = await _sendAuthed(
+      (headers) => http
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'fullName': fullName.trim(),
+              'email': email.trim().toLowerCase(),
+              'password': password,
+              if (cleanPhone.isNotEmpty) 'phoneNumber': cleanPhone,
+            }),
+          )
+          .timeout(const Duration(seconds: 30)),
+    );
+
+    final decoded = _safeJsonDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        decoded['error'] as String? ?? 'Failed to create administrator.',
+      );
+    }
+
+    return decoded;
+  }
+
+  static Future<void> deleteAdmin(String id) async {
+    final uri = Uri.parse('$baseUrl/admin/admins/$id');
+    final response = await _sendAuthed(
+      (headers) => http.delete(uri, headers: headers).timeout(const Duration(seconds: 25)),
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final decoded = _safeJsonDecode(response.body);
+      throw Exception(
+        decoded['error'] as String? ?? 'Failed to remove administrator.',
+      );
+    }
   }
 
   static Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
