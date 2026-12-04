@@ -174,6 +174,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Admin Portal'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
     expect(find.text('Welcome to NovTek ATK'), findsNothing);
   });
 }
