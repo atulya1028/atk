@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:atk/admin/admin_dashboard_page.dart';
 import 'package:atk/admin/admin_service.dart';
 import 'package:atk/doctor/doctor_dashboard_page.dart';
@@ -41,6 +43,58 @@ void main() {
         expect(request.url.path, '/doctor/patients');
         requests++;
         return http.Response('{"doctor":{"fullName":"Doctor $requests"}}', 200);
+      }),
+    );
+  });
+
+  testWidgets('doctor filters include patients outside service pincodes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 1200);
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'atk_doctor_token': _doctorToken});
+
+    const localPatient = {'name': 'Area Patient', 'pinCode': '302017'};
+    const criticalPatient = {
+      'name': 'Outside Critical Patient',
+      'pinCode': '302099',
+      'isCriticalRisk': true,
+      'assessmentCount': 1,
+      'maxScore': 42,
+    };
+    const noPincodePatient = {'name': 'Patient Without Pincode'};
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MaterialApp(home: DoctorDashboardPage()));
+        await tester.pumpAndSettle();
+        expect(find.text('Area (1)'), findsOneWidget);
+        expect(find.text('Area Patient'), findsOneWidget);
+        expect(find.text('Outside Critical Patient'), findsNothing);
+
+        await tester.tap(find.text('Critical Risk'));
+        await tester.pumpAndSettle();
+        expect(find.text('Critical (1)'), findsOneWidget);
+        expect(find.text('Outside Critical Patient'), findsOneWidget);
+        expect(find.text('Area Patient'), findsNothing);
+        expect(find.textContaining('1 submission(s)'), findsOneWidget);
+
+        await tester.tap(find.text('All Patients'));
+        await tester.pumpAndSettle();
+        expect(find.text('All (3)'), findsOneWidget);
+        expect(find.text('Area Patient'), findsOneWidget);
+        expect(find.text('Outside Critical Patient'), findsOneWidget);
+        expect(find.text('Patient Without Pincode'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        expect(request.url.path, '/doctor/patients');
+        return http.Response(jsonEncode({
+          'doctor': {'name': 'Doctor Tester', 'servicePincode': '302017'},
+          'doctorPincodes': ['302017'],
+          'patients': [localPatient],
+          'allPatients': [localPatient, criticalPatient, noPincodePatient],
+        }), 200);
       }),
     );
   });

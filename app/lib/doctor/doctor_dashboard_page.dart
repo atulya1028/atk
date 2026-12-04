@@ -505,7 +505,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
       icon = Icons.warning_amber_rounded;
       title = 'Critical Risk Patients ($criticalCount)';
       subtitle =
-          'Showing high-priority patients scoring ≥ 30 on clinical assessments. Immediate review and triage recommended.';
+          'Showing patients who meet the critical risk threshold across all pincodes, including patients with no pincode on file.';
     } else {
       color = Colors.indigo;
       icon = Icons.people_outline;
@@ -1214,7 +1214,9 @@ class _PatientCard extends StatelessWidget {
     final isCritical = patient['isCriticalRisk'] == true;
     final maxScore = patient['maxScore'] ?? 0;
     final category = patient['surveyCategory'] ?? 'ADDICTION';
-    final submissions = (patient['submissions'] as List?) ?? [];
+    final assessmentCount = (patient['assessmentCount'] as int?) ??
+        (patient['submissions'] as List?)?.length ??
+        0;
 
     return Container(
       decoration: BoxDecoration(
@@ -1298,10 +1300,10 @@ class _PatientCard extends StatelessWidget {
               ),
             ],
           ),
-          if (submissions.isNotEmpty) ...[
+          if (assessmentCount > 0) ...[
             const SizedBox(height: 10),
             Text(
-              'Assessments: ${submissions.length} submission(s) • Highest Score: $maxScore',
+              'Assessments: $assessmentCount submission(s) • Highest Score: $maxScore',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.grey.shade700,

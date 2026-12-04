@@ -1958,7 +1958,7 @@ app.get(
       docPin.trim().length >= 2,
     );
 
-    if (postcodes.length === 0) {
+    if (!isProfileComplete || postcodes.length === 0) {
       return res.json({
         success: true,
         isProfileComplete,
@@ -1973,7 +1973,9 @@ app.get(
         },
         doctorPincodes: [],
         patients: [],
+        allPatients: [],
         matchingCount: 0,
+        totalPatientsCount: 0,
       });
     }
 
@@ -2012,12 +2014,10 @@ app.get(
 
     const riskThreshold = settings.threshold;
     const matchingPatients = [];
+    const allPatients = [];
     for (const u of rawPatients) {
       const patientData = u.patient || u.profile;
-      const pinCode = patientData?.postcode || "";
-      if (!pinCode || !normalizedDoctorPins.has(normalizePin(pinCode))) {
-        continue;
-      }
+      const pinCode = patientData?.postcode || u.profile?.postcode || "";
       const subs = u.surveys || [];
       let isCriticalRisk = false;
       let maxScore = 0;
@@ -2034,21 +2034,28 @@ app.get(
         ? (refSub.type.includes("MENTAL") ? "MENTAL HEALTH" : "ADDICTION")
         : "ADDICTION";
 
-      matchingPatients.push({
+      const summary = {
         id: u.id,
         email: u.email,
         name: patientData?.fullName || "Anonymous Participant",
         age: patientData?.ageGroup || "",
         gender: patientData?.gender || "",
         pinCode: pinCode || "No postcode",
-        phoneNumber: patientData?.phoneNumber || u.phoneNumber || "",
-        occupation: patientData?.occupation || "",
-        maritalStatus: patientData?.maritalStatus || "",
         isCriticalRisk,
         maxScore,
         surveyCategory: category,
-        submissions: subs,
-      });
+        assessmentCount: subs.length,
+      };
+      allPatients.push(summary);
+      if (pinCode && normalizedDoctorPins.has(normalizePin(pinCode))) {
+        matchingPatients.push({
+          ...summary,
+          phoneNumber: patientData?.phoneNumber || u.phoneNumber || "",
+          occupation: patientData?.occupation || "",
+          maritalStatus: patientData?.maritalStatus || "",
+          submissions: subs,
+        });
+      }
     }
 
     res.json({
@@ -2065,7 +2072,9 @@ app.get(
       },
       doctorPincodes: postcodes,
       patients: matchingPatients,
+      allPatients,
       matchingCount: matchingPatients.length,
+      totalPatientsCount: allPatients.length,
     });
   }),
 );
