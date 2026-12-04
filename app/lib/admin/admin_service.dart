@@ -58,40 +58,18 @@ class AdminService {
   );
 
   static Future<void> signOut() async {
-    try {
-      AtkHttpHelpers.requireSecureTransport(baseUrl);
-      final refreshToken = await AppStorage.read(key: _refreshKey);
-      var accessToken = await getToken();
-      if ((accessToken == null || AtkHttpHelpers.isJwtExpired(accessToken)) &&
-          refreshToken != null) {
-        if (await _refreshSession()) {
-          accessToken = await getToken();
-        }
-      }
-      final currentRefresh = await AppStorage.read(key: _refreshKey);
-      if (accessToken != null &&
-          accessToken.isNotEmpty &&
-          currentRefresh != null &&
-          currentRefresh.isNotEmpty) {
-        await http
-            .post(
-              Uri.parse('$baseUrl/auth/admin/logout'),
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': 'Bearer $accessToken',
-              },
-              body: jsonEncode({'refreshToken': currentRefresh}),
-            )
-            .timeout(const Duration(seconds: 15));
-      }
-    } catch (_) {
-      // Always clear local session even if network revoke fails.
-    } finally {
-      _cachedToken = null;
-      await AppStorage.delete(key: _tokenKey);
-      await AppStorage.delete(key: _refreshKey);
-      await AppStorage.delete(key: 'atk_admin_email');
-    }
+    final accessToken = await getToken();
+    final refreshToken = await AppStorage.read(key: _refreshKey);
+    await AppStorage.delete(key: _refreshKey);
+    await AppStorage.delete(key: _tokenKey);
+    _cachedToken = null;
+    await AppStorage.delete(key: 'atk_admin_email');
+    AtkHttpHelpers.revokeSession(
+      baseUrl: baseUrl,
+      portal: 'admin',
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+    );
   }
 
   static Future<http.Response> _sendAuthed(

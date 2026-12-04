@@ -174,7 +174,7 @@ class ApiClient {
         AtkHttpHelpers.isJwtValidForRole(token, 'user')) {
       return true;
     }
-    return false;
+    return _refreshSession();
   }
 
   static Future<bool> isSavedProfileComplete() async {
@@ -343,29 +343,20 @@ class ApiClient {
   }
 
   static Future<void> logout() async {
-    try {
-      // Refresh first so logout can revoke the current refresh token even if
-      // the access token expired while the app was open.
-      if (await _refreshSession()) {
-        final refreshToken = await AppStorage.read(key: 'atk_refresh_token');
-        if (refreshToken != null) {
-          await _request(
-            '/auth/patient/logout',
-            body: {'refreshToken': refreshToken},
-            authenticated: true,
-          );
-        }
-      }
-    } catch (_) {
-      // Always clear the local session, even if the API is unavailable.
-    } finally {
-      _cachedDisplayName = null;
-      await AppStorage.delete(key: 'atk_access_token');
-      await AppStorage.delete(key: 'atk_refresh_token');
-      await AppStorage.delete(key: 'atk_patient_email');
-      await AppStorage.delete(key: 'atk_patient_name');
-      await AppStorage.delete(key: 'atk_patient_profile_complete');
-    }
+    final accessToken = await AppStorage.read(key: 'atk_access_token');
+    final refreshToken = await AppStorage.read(key: 'atk_refresh_token');
+    _cachedDisplayName = null;
+    await AppStorage.delete(key: 'atk_refresh_token');
+    await AppStorage.delete(key: 'atk_access_token');
+    await AppStorage.delete(key: 'atk_patient_email');
+    await AppStorage.delete(key: 'atk_patient_name');
+    await AppStorage.delete(key: 'atk_patient_profile_complete');
+    AtkHttpHelpers.revokeSession(
+      baseUrl: baseUrl,
+      portal: 'patient',
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+    );
   }
 }
 

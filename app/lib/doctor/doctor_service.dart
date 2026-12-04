@@ -33,7 +33,7 @@ class DoctorService {
         AtkHttpHelpers.isJwtValidForRole(token, 'doctor')) {
       return true;
     }
-    return false;
+    return _refreshSession();
   }
 
   /// Returns `/doctor-dashboard` or `/doctor-setup` when a doctor token is
@@ -77,41 +77,19 @@ class DoctorService {
   );
 
   static Future<void> signOut() async {
-    try {
-      AtkHttpHelpers.requireSecureTransport(baseUrl);
-      final refreshToken = await AppStorage.read(key: _refreshKey);
-      var accessToken = await getToken();
-      if ((accessToken == null || AtkHttpHelpers.isJwtExpired(accessToken)) &&
-          refreshToken != null) {
-        if (await _refreshSession()) {
-          accessToken = await getToken();
-        }
-      }
-      final currentRefresh = await AppStorage.read(key: _refreshKey);
-      if (accessToken != null &&
-          accessToken.isNotEmpty &&
-          currentRefresh != null &&
-          currentRefresh.isNotEmpty) {
-        await http
-            .post(
-              Uri.parse('$baseUrl/auth/doctor/logout'),
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': 'Bearer $accessToken',
-              },
-              body: jsonEncode({'refreshToken': currentRefresh}),
-            )
-            .timeout(const Duration(seconds: 15));
-      }
-    } catch (_) {
-      // Always clear local session even if network revoke fails.
-    } finally {
-      await AppStorage.delete(key: _tokenKey);
-      await AppStorage.delete(key: _refreshKey);
-      await AppStorage.delete(key: 'atk_doctor_email');
-      await AppStorage.delete(key: 'atk_doctor_name');
-      await AppStorage.delete(key: 'atk_doctor_profile_complete');
-    }
+    final accessToken = await getToken();
+    final refreshToken = await AppStorage.read(key: _refreshKey);
+    await AppStorage.delete(key: _refreshKey);
+    await AppStorage.delete(key: _tokenKey);
+    await AppStorage.delete(key: 'atk_doctor_email');
+    await AppStorage.delete(key: 'atk_doctor_name');
+    await AppStorage.delete(key: 'atk_doctor_profile_complete');
+    AtkHttpHelpers.revokeSession(
+      baseUrl: baseUrl,
+      portal: 'doctor',
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+    );
   }
 
   static Future<http.Response> _sendAuthed(

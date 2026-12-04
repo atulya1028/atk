@@ -97,7 +97,8 @@ class AtkHttpHelpers {
       try {
         requireSecureTransport(baseUrl);
         final portal = expectedRole == 'user' ? 'patient' : expectedRole;
-        final uri = Uri.parse('$baseUrl/auth/$portal/refresh');
+        final authPath = portal == null ? '/auth' : '/auth/$portal';
+        final uri = Uri.parse('$baseUrl$authPath/refresh');
         final response = await sendSafe(() => http
             .post(
               uri,
@@ -110,7 +111,9 @@ class AtkHttpHelpers {
             )
             .timeout(const Duration(seconds: 30)));
         if (response.statusCode == 401 || response.statusCode == 403) {
-          await clearTokens();
+          if (await readRefreshToken() == refreshToken) {
+            await clearTokens();
+          }
           return false;
         }
         if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -120,6 +123,15 @@ class AtkHttpHelpers {
         final newAccess = decoded['accessToken'] as String?;
         final newRefresh = decoded['refreshToken'] as String?;
         if (newAccess == null || newAccess.isEmpty) {
+          return false;
+        }
+        if (await readRefreshToken() != refreshToken) {
+          revokeSession(
+            baseUrl: baseUrl,
+            portal: portal,
+            accessToken: newAccess,
+            refreshToken: newRefresh,
+          );
           return false;
         }
         await writeTokens(
@@ -136,6 +148,35 @@ class AtkHttpHelpers {
     _refreshInFlight[lockKey] = future;
     future.whenComplete(() => _refreshInFlight.remove(lockKey));
     return future;
+  }
+
+  /// Revokes the refresh token in the background after local sign-out.
+  static void revokeSession({
+    required String baseUrl,
+    required String? portal,
+    required String? accessToken,
+    required String? refreshToken,
+  }) {
+    if (accessToken == null || accessToken.isEmpty ||
+        refreshToken == null || refreshToken.isEmpty) {
+      return;
+    }
+    unawaited(() async {
+      try {
+        requireSecureTransport(baseUrl);
+        final authPath = portal == null ? '/auth' : '/auth/$portal';
+        await http.post(
+          Uri.parse('$baseUrl$authPath/logout'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $accessToken',
+          },
+          body: jsonEncode({'refreshToken': refreshToken}),
+        ).timeout(const Duration(seconds: 15));
+      } catch (_) {
+        // Local sign-out is already complete.
+      }
+    }());
   }
 
   /// Safely decodes a JSON object response body, returning `{}` on empty or

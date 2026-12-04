@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:atk/admin/admin_dashboard_page.dart';
@@ -465,6 +466,54 @@ void main() {
 
     await AdminService.signOut();
     expect((await SessionRouter.resolveStartupDestination()).route, '/');
+  });
+
+  test('each portal clears its session before the logout server responds', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await AppStorage.deleteAll();
+    addTearDown(AppStorage.deleteAll);
+    final pendingResponse = Completer<http.Response>();
+    final requests = <String>[];
+    const sessions = [
+      (portal: 'patient', key: 'atk_access_token', refresh: 'atk_refresh_token',
+       jwt: 'header.eyJyb2xlIjoidXNlciJ9.signature', signOut: ApiClient.logout),
+      (portal: 'doctor', key: 'atk_doctor_token', refresh: 'atk_doctor_refresh_token',
+       jwt: 'header.eyJyb2xlIjoiZG9jdG9yIn0.signature', signOut: DoctorService.signOut),
+      (portal: 'admin', key: 'atk_admin_token', refresh: 'atk_admin_refresh_token',
+       jwt: 'header.eyJyb2xlIjoiYWRtaW4ifQ.signature', signOut: AdminService.signOut),
+    ];
+
+    for (final session in sessions) {
+      await AppStorage.write(key: session.key, value: session.jwt);
+      await AppStorage.write(key: session.refresh, value: '${session.portal}-refresh');
+    }
+
+    try {
+      await http.runWithClient(
+        () async {
+          for (final session in sessions) {
+            await session.signOut();
+            expect(await AppStorage.read(key: session.key), isNull);
+            expect(await AppStorage.read(key: session.refresh), isNull);
+            final result = await SessionRouter.resolveStartupDestination(
+              requestedRoute: '/${session.portal}/dashboard',
+            );
+            expect(result.route, session.portal == 'patient' ? '/login' : '/${session.portal}');
+          }
+          expect(requests, [
+            '/auth/patient/logout',
+            '/auth/doctor/logout',
+            '/auth/admin/logout',
+          ]);
+        },
+        () => MockClient((request) {
+          requests.add(request.url.path);
+          return pendingResponse.future;
+        }),
+      );
+    } finally {
+      pendingResponse.complete(http.Response('', 204));
+    }
   });
 
   testWidgets('completing initial assessment returns directly to dashboard without auto-opening mental assessment', (
