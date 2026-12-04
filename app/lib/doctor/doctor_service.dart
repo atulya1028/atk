@@ -94,7 +94,7 @@ class DoctorService {
           currentRefresh.isNotEmpty) {
         await http
             .post(
-              Uri.parse('$baseUrl/auth/logout'),
+              Uri.parse('$baseUrl/auth/doctor/logout'),
               headers: {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer $accessToken',
@@ -137,7 +137,7 @@ class DoctorService {
     String? purpose,
   }) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final uri = Uri.parse('$baseUrl/auth/send-otp');
+    final uri = Uri.parse('$baseUrl/auth/doctor/send-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
@@ -166,7 +166,7 @@ class DoctorService {
     String password,
   ) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final uri = Uri.parse('$baseUrl/auth/login');
+    final uri = Uri.parse('$baseUrl/auth/doctor/login');
     final response = await _sendSafe(() => http
         .post(
           uri,
@@ -196,7 +196,7 @@ class DoctorService {
     required String otp,
   }) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final uri = Uri.parse('$baseUrl/auth/register');
+    final uri = Uri.parse('$baseUrl/auth/doctor/register');
     final response = await _sendSafe(() => http
         .post(
           uri,
@@ -223,7 +223,7 @@ class DoctorService {
 
   static Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final uri = Uri.parse('$baseUrl/auth/verify-otp');
+    final uri = Uri.parse('$baseUrl/auth/doctor/verify-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,

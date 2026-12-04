@@ -276,18 +276,7 @@ class MyApp extends StatelessWidget {
         ? Map<String, dynamic>.from(settings.arguments! as Map)
         : null;
 
-    // Canonicalize portal paths so browser URL history always stays inside
-    // its respective portal and never bleeds into another portal.
-    final canonicalPath = switch (path) {
-      '/patient' || '/patient/login' => '/login',
-      '/patient/home' || '/patient/dashboard' => '/home',
-      '/doctor/login' || '/doctor-login' || '/doctorlogin' => '/doctor',
-      '/doctor/setup' => '/doctor-setup',
-      '/doctor/dashboard' => '/doctor-dashboard',
-      '/admin/login' || '/admin-login' => '/admin',
-      '/admin/dashboard' => '/admin-dashboard',
-      _ => path,
-    };
+    final canonicalPath = SessionRouter.internalPath(path);
 
     Widget pageBuilder(BuildContext context) {
       switch (canonicalPath) {
@@ -408,12 +397,60 @@ class MyApp extends StatelessWidget {
 
     return MaterialPageRoute<void>(
       settings: RouteSettings(
-        name: resolvedRouteName,
+        name: SessionRouter.browserPath(resolvedRouteName),
         arguments: settings.arguments,
       ),
-      builder: pageBuilder,
+      builder: (context) {
+        final login = SessionRouter.loginForProtectedRoute(resolvedRouteName);
+        if (login == null) return pageBuilder(context);
+        return _PortalSessionGate(
+          login: login,
+          pageBuilder: pageBuilder,
+        );
+      },
     );
   }
+}
+
+class _PortalSessionGate extends StatefulWidget {
+  const _PortalSessionGate({required this.login, required this.pageBuilder});
+
+  final String login;
+  final WidgetBuilder pageBuilder;
+
+  @override
+  State<_PortalSessionGate> createState() => _PortalSessionGateState();
+}
+
+class _PortalSessionGateState extends State<_PortalSessionGate> {
+  late final Future<bool> _authorized = _checkSession();
+
+  Future<bool> _checkSession() async {
+    try {
+      return await SessionRouter.hasPortalSession(widget.login);
+    } catch (_) {
+      // A failed session lookup goes through the portal's sign-in flow.
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+    future: _authorized,
+    builder: (context, snapshot) {
+      if (snapshot.data == true) return widget.pageBuilder(context);
+      if (snapshot.data == false && ModalRoute.isCurrentOf(context) == true) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && ModalRoute.isCurrentOf(context) == true) {
+            Navigator.of(context).pushReplacementNamed(widget.login);
+          }
+        });
+      }
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    },
+  );
 }
 
 /// Removes Material overscroll stretch/glow distortion across web and mobile scrollables.

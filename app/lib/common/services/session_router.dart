@@ -93,6 +93,51 @@ class SessionRouter {
     return null;
   }
 
+  /// Maps namespaced URLs to the route names used by existing callers.
+  static String internalPath(String path) {
+    if (path.startsWith('/patient/')) {
+      final legacy = path.substring('/patient'.length);
+      if (legacy == '/dashboard') return '/home';
+      if (_patientPaths.contains(legacy)) return legacy;
+    }
+    return switch (path) {
+      '/patient' => '/login',
+      '/doctor/login' || '/doctor-login' || '/doctorlogin' => '/doctor',
+      '/doctor/setup' => '/doctor-setup',
+      '/doctor/dashboard' => '/doctor-dashboard',
+      '/admin/login' || '/admin-login' => '/admin',
+      '/admin/dashboard' => '/admin-dashboard',
+      _ => path,
+    };
+  }
+
+  static String browserPath(String route) => switch (route) {
+    '/' => '/',
+    '/doctor' => '/doctor/login',
+    '/doctor-setup' => '/doctor/setup',
+    '/doctor-dashboard' => '/doctor/dashboard',
+    '/admin' => '/admin/login',
+    '/admin-dashboard' => '/admin/dashboard',
+    _ => '/patient$route',
+  };
+
+  static String? loginForProtectedRoute(String route) {
+    if (route == '/admin-dashboard') return '/admin';
+    if (route == '/doctor-setup' || route == '/doctor-dashboard') {
+      return '/doctor';
+    }
+    if (_patientPaths.contains(route) && !_patientEntryPaths.contains(route)) {
+      return '/login';
+    }
+    return null;
+  }
+
+  static Future<bool> hasPortalSession(String login) => switch (login) {
+    '/admin' => AdminService.isLoggedIn(),
+    '/doctor' => DoctorService.isLoggedIn(),
+    _ => ApiClient.isLoggedIn(),
+  };
+
   /// Chooses the web startup route from the platform route and `Uri.base`.
   static String selectInitialBrowserRoute({
     required bool isWeb,
@@ -113,11 +158,11 @@ class SessionRouter {
     String? requestedRoute,
   }) async {
     try {
-      final path = normalizePath(requestedRoute);
+      final path = internalPath(normalizePath(requestedRoute));
       final portal = portalForPath(path);
       switch (portal) {
         case PortalScope.admin:
-          return await _resolveAdminDestination(path);
+          return await _resolveAdminDestination();
         case PortalScope.doctor:
           return await _resolveDoctorDestination(path);
         case PortalScope.patient:
@@ -139,9 +184,7 @@ class SessionRouter {
     }
   }
 
-  static Future<SessionStartupDestination> _resolveAdminDestination(
-    String path,
-  ) async {
+  static Future<SessionStartupDestination> _resolveAdminDestination() async {
     if (await AdminService.isLoggedIn()) {
       return const SessionStartupDestination(route: '/admin-dashboard');
     }
@@ -155,7 +198,7 @@ class SessionRouter {
     if (doctorRoute == null) {
       return const SessionStartupDestination(route: '/doctor');
     }
-    if ((path == '/doctor-setup' || path == '/doctor/setup') &&
+    if (path == '/doctor-setup' &&
         doctorRoute == '/doctor-dashboard') {
       return const SessionStartupDestination(route: '/doctor-setup');
     }
@@ -172,7 +215,7 @@ class SessionRouter {
       );
     }
     final email = await ApiClient.savedEmail();
-    if (_patientEntryPaths.contains(path)) {
+    if (_patientEntryPaths.contains(path) || !_patientPaths.contains(path)) {
       return SessionStartupDestination(route: patientRoute, email: email);
     }
     if (patientRoute == '/profile-setup') {

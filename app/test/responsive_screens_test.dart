@@ -522,7 +522,7 @@ void main() {
         },
         () => MockClient((request) async {
           final json = switch (request.url.path) {
-            '/auth/send-otp' => '{"isRegistered":true}',
+            '/auth/patient/send-otp' => '{"isRegistered":true}',
             '/user/profile' => '{"email":"test@example.invalid","profile":{"fullName":"Test User","ageGroup":"26-35","gender":"Prefer not to say","occupation":"Test","maritalStatus":"Single","postcode":"012345"}}',
             '/v1/surveys/status' => '{"stats":{"completedSurveys":3,"totalAnswers":23,"surveyDays":2},"detailed":{"unlocked":true},"initial":{"status":"COMPLETED"},"mental":{"status":"COMPLETED"},"standaloneMentalStatus":"COMPLETED"}',
             _ => '{}',

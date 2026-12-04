@@ -2109,10 +2109,10 @@ void main() {
         expect(find.text('Admin Dashboard Home'), findsOneWidget);
       },
       () => MockClient((request) async {
-        if (request.url.path == '/auth/login') {
+        if (request.url.path == '/auth/admin/login') {
           lastLoginBody = jsonDecode(request.body) as Map<String, dynamic>;
           return http.Response(
-            '{"accessToken":"admin-jwt-1","refreshToken":"admin-ref-1","user":{"id":"adm-1","email":"admin@novtek.com","role":"admin"}}',
+            '{"accessToken":"header.eyJyb2xlIjoiYWRtaW4ifQ.signature","refreshToken":"admin-ref-1","user":{"id":"adm-1","email":"admin@novtek.com","role":"admin"}}',
             200,
           );
         }
@@ -2361,7 +2361,7 @@ void main() {
         expect(find.text('Doctor Dashboard Named Route'), findsOneWidget);
       },
       () => MockClient((request) async {
-        if (request.url.path == '/auth/login') {
+        if (request.url.path == '/auth/doctor/login') {
           return http.Response(
             '{"accessToken":"doc-jwt-2","refreshToken":"doc-ref-2","isProfileComplete":true,"user":{"id":"d1","email":"doctor@novtek.com","role":"doctor"}}',
             200,

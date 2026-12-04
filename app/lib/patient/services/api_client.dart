@@ -77,7 +77,7 @@ class ApiClient {
     }
     if (authenticated &&
         response.statusCode == 401 &&
-        path != '/auth/refresh') {
+        path != '/auth/patient/refresh') {
       final refreshed = await _refreshSession();
       if (refreshed) {
         final newToken = await AppStorage.read(key: 'atk_access_token');
@@ -125,7 +125,7 @@ class ApiClient {
     String? purpose,
   }) async {
     await _request(
-      '/auth/send-otp',
+      '/auth/patient/send-otp',
       body: {
         'email': email,
         'role': role,
@@ -140,7 +140,7 @@ class ApiClient {
     String role = 'user',
   }) async {
     final result = await _request(
-      '/auth/login',
+      '/auth/patient/login',
       body: {'email': email, 'password': password, 'role': role},
     );
     return _saveAuthSession(result, email);
@@ -153,7 +153,7 @@ class ApiClient {
     String role = 'user',
   }) async {
     final result = await _request(
-      '/auth/register',
+      '/auth/patient/register',
       body: {'email': email, 'password': password, 'otp': otp, 'role': role},
     );
     return _saveAuthSession(result, email);
@@ -161,7 +161,7 @@ class ApiClient {
 
   static Future<bool> verifyOtp(String email, String otp, {String role = 'user'}) async {
     final result = await _request(
-      '/auth/verify-otp',
+      '/auth/patient/verify-otp',
       body: {'email': email, 'otp': otp, 'role': role},
     );
     return _saveAuthSession(result, email);
@@ -216,12 +216,6 @@ class ApiClient {
     if (accessToken == null || accessToken.isEmpty) {
       throw const ApiException('Sign-in did not return a session. Please try again.');
     }
-    final refreshToken = result['refreshToken'] as String?;
-    if (refreshToken != null && refreshToken.isNotEmpty) {
-      await AppStorage.write(key: 'atk_refresh_token', value: refreshToken);
-    } else {
-      await AppStorage.delete(key: 'atk_refresh_token');
-    }
     final normalizedEmail = email.trim().toLowerCase();
     final user = result['user'] as Map<String, dynamic>?;
     final returnedRole = user?['role'] as String?;
@@ -229,6 +223,12 @@ class ApiClient {
       throw ApiException(
         'This account belongs to the $returnedRole portal. Please use the $returnedRole sign-in.',
       );
+    }
+    final refreshToken = result['refreshToken'] as String?;
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await AppStorage.write(key: 'atk_refresh_token', value: refreshToken);
+    } else {
+      await AppStorage.delete(key: 'atk_refresh_token');
     }
     final fullName = user?['fullName'] as String?;
     final resolvedName = (fullName != null && fullName.trim().isNotEmpty)
@@ -350,7 +350,7 @@ class ApiClient {
         final refreshToken = await AppStorage.read(key: 'atk_refresh_token');
         if (refreshToken != null) {
           await _request(
-            '/auth/logout',
+            '/auth/patient/logout',
             body: {'refreshToken': refreshToken},
             authenticated: true,
           );

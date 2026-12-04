@@ -75,7 +75,7 @@ class AdminService {
           currentRefresh.isNotEmpty) {
         await http
             .post(
-              Uri.parse('$baseUrl/auth/logout'),
+              Uri.parse('$baseUrl/auth/admin/logout'),
               headers: {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer $accessToken',
@@ -166,7 +166,7 @@ class AdminService {
   ) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
     final normalized = identifier.trim().toLowerCase();
-    final uri = Uri.parse('$baseUrl/auth/login');
+    final uri = Uri.parse('$baseUrl/auth/admin/login');
     final response = await _sendSafe(
       () => http
           .post(
@@ -196,7 +196,7 @@ class AdminService {
     String? purpose,
   }) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final uri = Uri.parse('$baseUrl/auth/send-otp');
+    final uri = Uri.parse('$baseUrl/auth/admin/send-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
@@ -287,7 +287,7 @@ class AdminService {
 
   static Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
     AtkHttpHelpers.requireSecureTransport(baseUrl);
-    final uri = Uri.parse('$baseUrl/auth/verify-otp');
+    final uri = Uri.parse('$baseUrl/auth/admin/verify-otp');
     final response = await _sendSafe(() => http
         .post(
           uri,
@@ -308,21 +308,7 @@ class AdminService {
       );
     }
 
-    final accessToken = decoded['accessToken'] as String?;
-    final refreshToken = decoded['refreshToken'] as String?;
-    if (accessToken == null || accessToken.isEmpty) {
-      throw Exception('Sign-in did not return an active session. Please try again.');
-    }
-    _cachedToken = accessToken;
-    await AppStorage.write(key: _tokenKey, value: accessToken);
-    if (refreshToken != null && refreshToken.isNotEmpty) {
-      await AppStorage.write(key: _refreshKey, value: refreshToken);
-    } else {
-      await AppStorage.delete(key: _refreshKey);
-    }
-    await AppStorage.write(key: 'atk_admin_email', value: email.trim().toLowerCase());
-
-    return decoded;
+    return _saveAdminSession(decoded, email);
   }
 
   static Future<Map<String, dynamic>> getProfile() async {

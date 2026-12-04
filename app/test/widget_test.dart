@@ -1,4 +1,5 @@
 import 'package:atk/main.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +47,31 @@ void main() {
     expect(find.text('Doctor Login'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
     expect(find.textContaining('Sign in as a patient'), findsNothing);
+  });
+
+  testWidgets('protected navigation requires the owning portal session', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'atk_access_token': 'header.eyJyb2xlIjoidXNlciJ9.signature',
+    });
+    addTearDown(() => FlutterSecureStorage.setMockInitialValues({}));
+
+    await tester.pumpWidget(const MyApp(initialRoute: '/doctor/login'));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.pushNamed('/doctor/dashboard');
+    await tester.pumpAndSettle();
+    final doctorLogin = find.text('Doctor Login');
+    expect(doctorLogin, findsOneWidget);
+    expect(ModalRoute.of(tester.element(doctorLogin))?.settings.name,
+        '/doctor/login');
+
+    navigator.pushNamed('/admin/dashboard');
+    await tester.pumpAndSettle();
+    final adminLogin = find.text('Admin Portal');
+    expect(adminLogin, findsOneWidget);
+    expect(ModalRoute.of(tester.element(adminLogin))?.settings.name,
+        '/admin/login');
   });
 
   testWidgets('unknown doctor and admin sub-routes remain inside their own portal', (

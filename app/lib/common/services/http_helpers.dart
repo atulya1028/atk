@@ -96,7 +96,8 @@ class AtkHttpHelpers {
       if (refreshToken == null || refreshToken.isEmpty) return false;
       try {
         requireSecureTransport(baseUrl);
-        final uri = Uri.parse('$baseUrl/auth/refresh');
+        final portal = expectedRole == 'user' ? 'patient' : expectedRole;
+        final uri = Uri.parse('$baseUrl/auth/$portal/refresh');
         final response = await sendSafe(() => http
             .post(
               uri,

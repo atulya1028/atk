@@ -517,6 +517,23 @@ app.use(["/admin", "/doctor", "/user", "/v1", "/auth", "/health"], (_req, res, n
 });
 app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
 
+const portalRoles = { patient: "user", doctor: "doctor", admin: "admin" };
+
+function authPaths(action, portals = Object.keys(portalRoles)) {
+  return [`/auth/${action}`, ...portals.map((portal) => `/auth/${portal}/${action}`)];
+}
+
+function bindPortalRole(req, res, next) {
+  const [, , portal, action] = req.path.toLowerCase().split("/");
+  if (!action) return next(); // Existing mobile builds send a role in the body.
+  const role = portalRoles[portal];
+  if (req.body?.role !== undefined && req.body.role !== role) {
+    return res.status(403).json({ error: "This sign-in request belongs to a different portal." });
+  }
+  req.body = { ...req.body, role };
+  next();
+}
+
 const emailSchema = z
   .string()
   .trim()
@@ -624,7 +641,8 @@ app.get(
 );
 
 app.post(
-  "/auth/send-otp",
+  authPaths("send-otp"),
+  bindPortalRole,
   asyncRoute(async (req, res) => {
     const parsed = sendSchema.safeParse(req.body);
     if (!parsed.success)
@@ -936,7 +954,8 @@ function respondOtpError(res, outcome) {
 }
 
 app.post(
-  "/auth/login",
+  authPaths("login"),
+  bindPortalRole,
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 20,
@@ -1057,7 +1076,8 @@ app.post(
 );
 
 app.post(
-  "/auth/register",
+  authPaths("register", ["patient", "doctor"]),
+  bindPortalRole,
   asyncRoute(async (req, res) => {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -1119,7 +1139,8 @@ app.post(
 );
 
 app.post(
-  "/auth/verify-otp",
+  authPaths("verify-otp"),
+  bindPortalRole,
   asyncRoute(async (req, res) => {
     const parsed = verifySchema.safeParse(req.body);
     if (!parsed.success)
@@ -1173,7 +1194,8 @@ app.post(
 );
 
 app.post(
-  "/auth/refresh",
+  authPaths("refresh"),
+  bindPortalRole,
   asyncRoute(async (req, res) => {
     const oldToken = req.body?.refreshToken;
     const expectedRole =
@@ -3552,9 +3574,13 @@ app.get(
 
 
 app.post(
-  "/auth/logout",
+  authPaths("logout"),
+  bindPortalRole,
   authenticate,
   asyncRoute(async (req, res) => {
+    if (req.body?.role && req.body.role !== req.user.role) {
+      return res.status(403).json({ error: "This session belongs to a different portal." });
+    }
     const token = req.body?.refreshToken;
     if (typeof token === "string") {
       await prisma.refreshToken.updateMany({
