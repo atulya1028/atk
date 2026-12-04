@@ -35,6 +35,8 @@ class PortalSignInPage extends StatelessWidget {
 
             return SingleChildScrollView(
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
                     decoration: const BoxDecoration(

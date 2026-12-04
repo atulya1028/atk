@@ -102,6 +102,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                 Expanded(
                   child: PageView.builder(
                     controller: _controller,
+                    physics: const NeverScrollableScrollPhysics(),
                     itemCount: _slides.length,
                     onPageChanged: context.read<IntroCubit>().showPage,
                     itemBuilder: (context, i) => ResponsiveContent(
