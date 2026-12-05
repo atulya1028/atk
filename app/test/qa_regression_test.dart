@@ -1669,8 +1669,16 @@ void main() {
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin-dashboard')).route, '/admin');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/dashboard')).route, '/doctor');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/home');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/patient/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient/login')).route, '/patient/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/home');
+
+    await tester.pumpWidget(
+      MyApp(key: UniqueKey(), initialRoute: '/patient'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
 
     final adminFromPatient = await SessionRouter.resolveStartupDestination(requestedRoute: '/admin');
     await tester.pumpWidget(
@@ -1720,7 +1728,8 @@ void main() {
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/login')).route, '/doctor');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/dashboard')).route, '/doctor-dashboard');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/home');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/patient/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient/login')).route, '/patient/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
 
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/intro');

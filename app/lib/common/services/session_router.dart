@@ -228,12 +228,15 @@ class SessionRouter {
   static Future<SessionStartupDestination> _resolvePatientDestination(
     String path,
   ) async {
+    if (path == '/patient/login') {
+      return const SessionStartupDestination(route: '/patient/login');
+    }
     final patientRoute = await ApiClient.resolveAuthenticatedRoute();
     if (patientRoute == null) {
       return const SessionStartupDestination(route: '/patient/login');
     }
     final email = await ApiClient.savedEmail();
-    if (_patientEntryPaths.contains(path) || !_patientPaths.contains(path)) {
+    if (!_patientPaths.contains(path)) {
       return SessionStartupDestination(route: patientRoute, email: email);
     }
     if (patientRoute == '/profile-setup') {

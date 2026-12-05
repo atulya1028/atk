@@ -40,24 +40,6 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     ApiClient.loadSavedBaseUrl();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _restoreSession();
-    });
-  }
-
-  Future<void> _restoreSession() async {
-    try {
-      final route = await ApiClient.resolveAuthenticatedRoute();
-      if (!mounted || route == null) return;
-      final email = await ApiClient.savedEmail();
-      if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        route,
-        (_) => false,
-        arguments: email,
-      );
-    } catch (_) {}
   }
 
   @override
