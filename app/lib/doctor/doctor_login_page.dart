@@ -70,22 +70,6 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   static const Color _mutedColor = AtkPalette.muted;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _restoreSession();
-    });
-  }
-
-  Future<void> _restoreSession() async {
-    try {
-      final route = await DoctorService.resolveAuthenticatedRoute();
-      if (!mounted || route == null || _isLoading) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
-    } catch (_) {}
-  }
-
-  @override
   void dispose() {
     _updates.close();
     _emailController.dispose();

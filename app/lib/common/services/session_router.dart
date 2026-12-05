@@ -213,6 +213,7 @@ class SessionRouter {
   static Future<SessionStartupDestination> _resolveDoctorDestination(
     String path,
   ) async {
+    if (path == '/doctor') return const SessionStartupDestination(route: '/doctor');
     final doctorRoute = await DoctorService.resolveAuthenticatedRoute();
     if (doctorRoute == null) {
       return const SessionStartupDestination(route: '/doctor');

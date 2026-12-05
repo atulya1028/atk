@@ -427,9 +427,11 @@ void main() {
     await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
     await AppStorage.write(key: 'atk_doctor_email', value: 'doc@test.invalid');
     // The root opens the intro when only Doctor is signed in.
-    // `/doctor` restores the Doctor session.
+    // The Doctor sign-in page opens even with a saved Doctor session.
     expect((await SessionRouter.resolveStartupDestination()).route, '/intro');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/login')).route, '/doctor');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/dashboard')).route, '/doctor-dashboard');
 
     await http.runWithClient(
       () async {
@@ -442,14 +444,15 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Doctor Dashboard Restored'), findsOneWidget);
+        expect(find.byType(DoctorLoginPage), findsOneWidget);
+        expect(find.text('Doctor Dashboard Restored'), findsNothing);
       },
       () => MockClient((_) async => http.Response('{}', 200)),
     );
 
     await http.runWithClient(
       () async {
-        await tester.pumpWidget(MyApp(key: UniqueKey(), initialRoute: '/doctor'));
+        await tester.pumpWidget(MyApp(key: UniqueKey(), initialRoute: '/doctor/dashboard'));
         await tester.pumpAndSettle();
         expect(find.text('Welcome to NovTek ATK'), findsNothing);
         expect(find.byType(DoctorDashboardPage), findsOneWidget);
@@ -1714,7 +1717,9 @@ void main() {
 
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/dashboard')).route, '/admin-dashboard');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/login')).route, '/doctor');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/dashboard')).route, '/doctor-dashboard');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/home');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
 
@@ -2452,7 +2457,7 @@ void main() {
 
     // Each portal resolves its own independent routes simultaneously.
     expect(
-      (await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route,
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor/dashboard')).route,
       '/doctor-dashboard',
     );
     expect(
