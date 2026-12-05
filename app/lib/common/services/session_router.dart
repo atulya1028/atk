@@ -107,10 +107,33 @@ class SessionRouter {
     };
   }
 
+  static final _passwordRecoveryPaths = {
+    for (final portal in PortalScope.values) ...{
+      '/${portal.name}/forgot-password': portal,
+      '/${portal.name}/reset-password': portal,
+    },
+  };
+
+  static PortalScope? passwordRecoveryPortal(String path) =>
+      _passwordRecoveryPaths[path];
+
+  static String? passwordResetToken(Uri? uri) {
+    if (uri == null) return null;
+    final path = normalizePath(uri.path);
+    if (!path.endsWith('/reset-password') || passwordRecoveryPortal(path) == null) {
+      return null;
+    }
+    try {
+      return Uri.splitQueryString(uri.fragment)['token'];
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Selects the page used for in-app navigation and its browser URL.
   static String navigationPath(String? route) {
     final path = internalPath(normalizePath(route));
-    if (_patientPaths.contains(path)) return path;
+    if (_patientPaths.contains(path) || passwordRecoveryPortal(path) != null) return path;
 
     return switch (path) {
       '/' ||
@@ -130,6 +153,7 @@ class SessionRouter {
   }
 
   static String browserPath(String route) => switch (route) {
+    _ when passwordRecoveryPortal(route) != null => route,
     '/' || '/login' || '/patient/login' => route,
     '/doctor' => '/doctor/login',
     '/doctor-setup' => '/doctor/setup',
@@ -176,6 +200,9 @@ class SessionRouter {
     String? requestedRoute,
   }) async {
     final path = internalPath(normalizePath(requestedRoute));
+    if (passwordRecoveryPortal(path) != null) {
+      return SessionStartupDestination(route: path);
+    }
     if (path == '/' || path == '/intro') {
       return const SessionStartupDestination(route: '/intro');
     }

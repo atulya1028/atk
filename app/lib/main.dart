@@ -32,18 +32,20 @@ import 'doctor/doctor_profile_setup_page.dart';
 import 'doctor/doctor_dashboard_page.dart';
 import 'admin/admin_login_page.dart';
 import 'admin/admin_dashboard_page.dart';
+import 'common/pages/password_recovery_page.dart';
 import 'common/pages/portal_sign_in_page.dart';
 import 'common/services/session_router.dart';
 import 'common/widgets/lottie_progress_widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final browserUri = kIsWeb ? Uri.base : null;
   usePathUrlStrategy();
   if (kIsWeb) await BrowserContextMenu.disableContextMenu();
   final requestedRoute = SessionRouter.selectInitialBrowserRoute(
     isWeb: kIsWeb,
     platformRoute: WidgetsBinding.instance.platformDispatcher.defaultRouteName,
-    webUri: kIsWeb ? Uri.base : null,
+    webUri: browserUri,
   );
   final startup = await SessionRouter.resolveStartupDestination(
     requestedRoute: requestedRoute,
@@ -52,6 +54,7 @@ Future<void> main() async {
     MyApp(
       initialRoute: startup.route,
       initialEmail: startup.email,
+      initialResetToken: SessionRouter.passwordResetToken(browserUri),
     ),
   );
 }
@@ -61,10 +64,12 @@ class MyApp extends StatelessWidget {
     super.key,
     this.initialRoute = '/',
     this.initialEmail = '',
+    this.initialResetToken,
   });
 
   final String initialRoute;
   final String initialEmail;
+  final String? initialResetToken;
 
   @override
   Widget build(BuildContext context) {
@@ -272,7 +277,7 @@ class MyApp extends StatelessWidget {
 
           initialRoute: initialRoute,
           onGenerateInitialRoutes: (routeName) => <Route<dynamic>>[
-            _buildRoute(RouteSettings(name: routeName)),
+            _buildRoute(RouteSettings(name: routeName, arguments: initialResetToken)),
           ],
           onGenerateRoute: _buildRoute,
     );
@@ -288,6 +293,16 @@ class MyApp extends StatelessWidget {
         : null;
 
     Widget pageBuilder(BuildContext context) {
+      final recoveryPortal = SessionRouter.passwordRecoveryPortal(path);
+      if (recoveryPortal != null) {
+        final isReset = path.endsWith('/reset-password');
+        return PasswordRecoveryPage(
+          portal: recoveryPortal,
+          isReset: isReset,
+          email: isReset ? '' : emailArg,
+          token: isReset && settings.arguments is String ? emailArg : null,
+        );
+      }
       switch (path) {
         case '/':
         case '/intro':

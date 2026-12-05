@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:atk/common/services/session_router.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/main.dart';
 import 'package:flutter/services.dart';
@@ -128,7 +129,7 @@ void main() {
     expect(ModalRoute.of(tester.element(title))?.settings.name, '/login');
   });
 
-  testWidgets('each portal sends and confirms a reset through its own API', (
+  testWidgets('each portal requests a reset email and opens its link as a page', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -145,23 +146,38 @@ void main() {
           await tester.tap(find.text('Forgot password?'));
           await tester.pumpAndSettle();
 
-          final dialog = find.byType(AlertDialog);
-          Finder field(String label) => find.descendant(
-            of: dialog,
-            matching: find.widgetWithText(TextFormField, label),
-          );
+          expect(find.byType(AlertDialog), findsNothing);
+          Finder field(String label) => find.widgetWithText(TextFormField, label);
           await tester.enterText(field('Account email'), 'account@example.test');
-          await tester.tap(find.widgetWithText(FilledButton, 'Send code'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Email reset link'));
           await tester.pumpAndSettle();
-          await tester.enterText(field('Reset code'), '012345');
+          expect(find.text('Check your email'), findsOneWidget);
+          expect(find.byType(TextFormField), findsNothing);
+
+          final link = Uri.parse(
+            'https://novtekatk.51.20.4.247.nip.io/$portal/reset-password#token=example-token',
+          );
+          final startup = await SessionRouter.resolveStartupDestination(
+            requestedRoute: link.path,
+          );
+          expect(startup.route, link.path);
+          await tester.pumpWidget(MyApp(
+            key: UniqueKey(),
+            initialRoute: startup.route,
+            initialResetToken: SessionRouter.passwordResetToken(link),
+          ));
+          await tester.pumpAndSettle();
+          expect(find.text('Set a new password'), findsOneWidget);
+          expect(find.byType(AlertDialog), findsNothing);
+          expect(find.text('Reset code'), findsNothing);
           await tester.enterText(field('New password'), 'new-safe-password');
           await tester.enterText(field('Confirm new password'), 'new-safe-password');
-          await tester.ensureVisible(find.widgetWithText(FilledButton, 'Reset password'));
           await tester.tap(find.widgetWithText(FilledButton, 'Reset password'));
           await tester.pumpAndSettle();
-
-          expect(dialog, findsNothing);
-          expect(find.text('Password reset. Sign in with your new password.'), findsOneWidget);
+          expect(find.text('Password updated'), findsOneWidget);
+          await tester.tap(find.text('Back to sign in'));
+          await tester.pumpAndSettle();
+          expect(find.text('Forgot password?'), findsOneWidget);
         },
         () => MockClient((request) async {
           requests.add(request);
@@ -175,8 +191,7 @@ void main() {
         '/auth/$portal/reset-password',
       ]);
       expect(jsonDecode(requests.last.body), {
-        'email': 'account@example.test',
-        'otp': '012345',
+        'token': 'example-token',
         'password': 'new-safe-password',
       });
     }

@@ -679,9 +679,9 @@ app.post(
   }),
 );
 
-const passwordResetScope = (role) => `password-reset:${role}`;
+const passwordResetScope = (role) => `password-reset-link:${role}`;
 const passwordResetSent = {
-  message: "If an account uses this email in this portal, a password reset code will be sent.",
+  message: "If an account uses this email in this portal, a password reset link will be sent.",
 };
 
 async function sendEmailOtp(res, {
@@ -689,15 +689,15 @@ async function sendEmailOtp(res, {
   role,
   isRegistered = false,
   adminCreation = false,
-  passwordReset = false,
+  resetPortal,
 }) {
-  const codePurpose = passwordReset
-    ? "password reset"
-    : adminCreation ? "administrator verification" : "verification";
-  const subject = passwordReset
-    ? "Your ATK password reset code"
+  const codePurpose = adminCreation ? "administrator verification" : "verification";
+  const subject = resetPortal
+    ? "Reset your NovTek ATK password"
     : adminCreation ? "Your ATK administrator verification code" : "Your ATK sign-in code";
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  const code = resetPortal
+    ? crypto.randomBytes(32).toString("base64url")
+    : String(crypto.randomInt(0, 1000000)).padStart(6, "0");
   const codeHash = hashOtpCode(email, role, code);
   const outcome = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
@@ -737,14 +737,14 @@ async function sendEmailOtp(res, {
         email,
         role,
         codeHash,
-        expiresAt: new Date(now + 10 * 60 * 1000),
+        expiresAt: new Date(now + (resetPortal ? 30 : 10) * 60 * 1000),
       },
       select: { id: true },
     });
     return { sent: true, challengeId: createdChallenge.id };
   }, TX_OPTS);
   if (outcome.limited) {
-    if (passwordReset) return;
+    if (resetPortal) return;
     if (outcome.limited === "hour") {
       return res.status(429).json({
         error: `Maximum OTP limit (5 per hour) reached for this email. Limit resets in ${outcome.minutesRemaining} minute${outcome.minutesRemaining > 1 ? "s" : ""}.`,
@@ -758,12 +758,19 @@ async function sendEmailOtp(res, {
       });
   }
   try {
+    const link = resetPortal
+      ? `https://novtekatk.51.20.4.247.nip.io/${resetPortal}/reset-password#token=${outcome.challengeId}.${code}`
+      : null;
     await mailer.sendMail({
       from: process.env.OTP_FROM_EMAIL,
       to: email,
       subject,
-      text: `Your ATK ${codePurpose} code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#12302f"><h1>${subject}</h1><p>Your verification code is:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
+      text: link
+        ? `Use this link to reset your ATK password: ${link}\n\nIt expires in 30 minutes. If you did not request it, ignore this email.`
+        : `Your ATK ${codePurpose} code is ${code}. It expires in 10 minutes. If you did not request this code, you can ignore this email.`,
+      html: link
+        ? `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#12302f"><h1>${subject}</h1><p><a href="${link}">Reset password</a></p><p>This link expires in 30 minutes. If you did not request it, ignore this email.</p></div>`
+        : `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#12302f"><h1>${subject}</h1><p>Your verification code is:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
     });
   } catch (error) {
     const smtpResponse = String(error.response || "")
@@ -785,7 +792,7 @@ async function sendEmailOtp(res, {
         data: { consumedAt: new Date(), expiresAt: new Date(0) },
       });
     }
-    if (passwordReset) return;
+    if (resetPortal) return;
     return res
       .status(502)
       .json({
@@ -800,7 +807,7 @@ async function sendEmailOtp(res, {
       isRegistered,
     }),
   );
-  if (passwordReset) return;
+  if (resetPortal) return;
   if (!adminCreation && process.env.NODE_ENV !== "production") {
     console.info(
       `\x1b[36m[DEV OTP PREVIEW]\x1b[0m Verification code for ${email} (${role}): \x1b[1m\x1b[32m${code}\x1b[0m`,
@@ -816,10 +823,10 @@ async function sendEmailOtp(res, {
 /** Verifies an active OTP challenge using advisory-locked attempt tracking. */
 async function verifyOtpChallenge(
   tx,
-  { email, role, otp, now, allowGrace = false },
+  { email, role, otp, now, allowGrace = false, challengeId },
 ) {
   let challenge = await tx.otpChallenge.findFirst({
-    where: { email, role, consumedAt: null, expiresAt: { gt: now } },
+    where: { id: challengeId, email, role, consumedAt: null, expiresAt: { gt: now } },
     orderBy: { createdAt: "desc" },
   });
   if (!challenge && allowGrace) {
@@ -1108,8 +1115,12 @@ function passwordResetPaths(action) {
 }
 
 const passwordResetRequest = sendSchema.pick({ email: true, role: true });
-const passwordResetConfirmation = passwordResetRequest.extend({
-  otp: z.string().trim().regex(/^\d{6}$/, "Enter the six-digit email code."),
+const passwordResetConfirmation = z.object({
+  role: z.enum(["user", "doctor", "admin"]),
+  token: z.string().regex(
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.[A-Za-z0-9_-]{43}$/,
+    "This reset link is invalid. Request a new link.",
+  ),
   password: passwordSchema,
 });
 
@@ -1141,7 +1152,8 @@ app.post(
         select: { role: true },
       });
       if (account?.role === role) {
-        await sendEmailOtp(res, { email, role: passwordResetScope(role), passwordReset: true });
+        const resetPortal = role === "user" ? "patient" : role;
+        await sendEmailOtp(res, { email, role: passwordResetScope(role), resetPortal });
       }
     } catch (error) {
       console.error(JSON.stringify({ event: "password_reset_delivery_failed", code: error.code }));
@@ -1156,18 +1168,28 @@ app.post(
     const parsed = passwordResetConfirmation.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
-        error: parsed.error.issues[0]?.message ?? "Check your email, code, and new password.",
+        error: parsed.error.issues[0]?.message ?? "Check your reset link and new password.",
       });
     }
 
-    const { email, role, otp, password } = parsed.data;
+    const { role, token, password } = parsed.data;
+    const [challengeId, secret] = token.split(".");
+    const scope = passwordResetScope(role);
+    const link = await prisma.otpChallenge.findFirst({
+      where: { id: challengeId, role: scope, consumedAt: null, expiresAt: { gt: new Date() } },
+      select: { email: true },
+    });
+    const invalidLink = { error: "This reset link is invalid or expired. Request a new link." };
+    if (!link) return res.status(400).json(invalidLink);
+    const { email } = link;
+
     const outcome = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
       const now = new Date();
       const account = await tx.user.findUnique({ where: { email }, select: { id: true, role: true } });
       if (account?.role !== role) return { error: "invalid_code" };
       const check = await verifyOtpChallenge(tx, {
-        email, role: passwordResetScope(role), otp, now,
+        email, role: scope, otp: secret, now, challengeId,
       });
       if (check.error) return check;
 
@@ -1186,7 +1208,7 @@ app.post(
       });
       return { reset: true };
     }, TX_OPTS);
-    if (outcome.error) return respondOtpError(res, outcome);
+    if (outcome.error) return res.status(400).json(invalidLink);
     return res.status(204).end();
   }),
 );
@@ -3772,6 +3794,10 @@ app.post(
 );
 
 const SPA_PORTAL_SUBPATHS = new Set([
+  ...Object.keys(portalRoles).flatMap((portal) => [
+    `/${portal}/forgot-password`,
+    `/${portal}/reset-password`,
+  ]),
   "/doctor/login",
   "/doctor/setup",
   "/doctor/dashboard",
