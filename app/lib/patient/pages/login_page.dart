@@ -206,10 +206,10 @@ class _LoginPageState extends State<LoginPage> {
                     child: Padding(
                       padding: compact
                           ? const EdgeInsets.symmetric(
-                              horizontal: 24,
+                              horizontal: 20,
                               vertical: 6,
                             )
-                          : const EdgeInsets.fromLTRB(24, 8, 24, 10),
+                          : const EdgeInsets.fromLTRB(20, 8, 20, 10),
                       child: Column(
                         children: [
                           Row(

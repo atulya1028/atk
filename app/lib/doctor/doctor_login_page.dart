@@ -339,7 +339,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
 
   Widget _buildHeader(bool compact, bool isLoading) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(24, compact ? 6 : 12, 24, compact ? 6 : 20),
+      padding: EdgeInsets.fromLTRB(20, compact ? 6 : 12, 20, compact ? 6 : 20),
       child: Stack(
         alignment: Alignment.center,
         children: [

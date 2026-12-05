@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -171,8 +172,8 @@ void main() {
 
     final header = find.text('SIGN IN');
     expect(
-      tester.getCenter(find.byTooltip('Back')).dx,
-      lessThan(tester.getCenter(header).dx),
+      tester.getTopLeft(find.byType(BackNavigationButton)).dx,
+      20,
     );
     final heading = find.text('Choose your portal');
     final headerPosition = tester.getTopLeft(header);
@@ -205,6 +206,7 @@ void main() {
       final back = find.byTooltip('Back');
       expect(back, findsOneWidget);
       expect(back.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(find.byType(BackNavigationButton)).dx, 20);
       expect(tester.takeException(), isNull);
       await tester.tap(back);
       await tester.pumpAndSettle();

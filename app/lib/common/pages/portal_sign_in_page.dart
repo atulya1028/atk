@@ -99,26 +99,32 @@ class PortalSignInPage extends StatelessWidget {
         color: Colors.white,
         border: Border(bottom: BorderSide(color: AtkPalette.outline)),
       ),
-      padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 16),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: const Row(
-            children: [
-              BackNavigationButton(fallbackRoute: '/intro'),
-              SizedBox(width: 12),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: NovtekBrandLockup(iconSize: 38, subtitle: 'SIGN IN'),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000, minHeight: 44),
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 56),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: NovtekBrandLockup(iconSize: 38, subtitle: 'SIGN IN'),
+                    ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+          const Positioned(
+            left: 20,
+            child: BackNavigationButton(fallbackRoute: '/intro'),
+          ),
+        ],
       ),
     );
   }
