@@ -56,10 +56,7 @@ class SessionRouter {
     final raw = rawRoute?.trim() ?? '';
     if (raw.isEmpty) return '/';
     final parsed = Uri.tryParse(raw);
-    var path = (parsed?.path ?? '').trim().toLowerCase();
-    if (path.isEmpty) {
-      path = raw.toLowerCase();
-    }
+    var path = (parsed?.path ?? raw).trim().toLowerCase();
     if (!path.startsWith('/')) {
       path = '/$path';
     }
@@ -110,6 +107,28 @@ class SessionRouter {
     };
   }
 
+  /// Selects the page used for in-app navigation and its browser URL.
+  static String navigationPath(String? route) {
+    final path = internalPath(normalizePath(route));
+    if (_patientPaths.contains(path)) return path;
+
+    return switch (path) {
+      '/' ||
+      '/login' ||
+      '/doctor' ||
+      '/doctor-setup' ||
+      '/doctor-dashboard' ||
+      '/admin' ||
+      '/admin-dashboard' => path,
+      _ => switch (portalForPath(path)) {
+        PortalScope.doctor => '/doctor',
+        PortalScope.admin => '/admin',
+        PortalScope.patient => '/patient/login',
+        null => '/login',
+      },
+    };
+  }
+
   static String browserPath(String route) => switch (route) {
     '/' || '/login' || '/patient/login' => route,
     '/doctor' => '/doctor/login',
@@ -134,7 +153,8 @@ class SessionRouter {
   static Future<bool> hasPortalSession(String login) => switch (login) {
     '/admin' => AdminService.isLoggedIn(),
     '/doctor' => DoctorService.isLoggedIn(),
-    _ => ApiClient.isLoggedIn(),
+    '/patient/login' => ApiClient.isLoggedIn(),
+    _ => Future.value(false),
   };
 
   /// Chooses the web startup route from the platform route and `Uri.base`.
@@ -156,10 +176,10 @@ class SessionRouter {
   static Future<SessionStartupDestination> resolveStartupDestination({
     String? requestedRoute,
   }) async {
+    final path = internalPath(normalizePath(requestedRoute));
+    final portal = portalForPath(path);
     try {
-      final path = internalPath(normalizePath(requestedRoute));
-      if (path == '/login') return const SessionStartupDestination(route: '/login');
-      final portal = portalForPath(path);
+      if (path == '/') return await _resolvePatientDestination(path);
       switch (portal) {
         case PortalScope.admin:
           return await _resolveAdminDestination();
@@ -168,14 +188,13 @@ class SessionRouter {
         case PortalScope.patient:
           return await _resolvePatientDestination(path);
         case null:
-          return path == '/'
-              ? await _resolveRootDestination()
-              : const SessionStartupDestination(route: '/login');
+          return const SessionStartupDestination(route: '/login');
       }
     } catch (_) {
-      final path = normalizePath(requestedRoute);
-      if (path == '/') return const SessionStartupDestination(route: '/intro');
-      return switch (portalForPath(path)) {
+      if (path == '/' || path == '/intro') {
+        return const SessionStartupDestination(route: '/intro');
+      }
+      return switch (portal) {
         PortalScope.admin => const SessionStartupDestination(route: '/admin'),
         PortalScope.doctor => const SessionStartupDestination(route: '/doctor'),
         PortalScope.patient => const SessionStartupDestination(route: '/patient/login'),
@@ -211,7 +230,7 @@ class SessionRouter {
     final patientRoute = await ApiClient.resolveAuthenticatedRoute();
     if (patientRoute == null) {
       return SessionStartupDestination(
-        route: path == '/intro' ? '/intro' : '/patient/login',
+        route: path == '/' || path == '/intro' ? '/intro' : '/patient/login',
       );
     }
     final email = await ApiClient.savedEmail();
@@ -228,14 +247,5 @@ class SessionRouter {
       return SessionStartupDestination(route: '/home', email: email);
     }
     return SessionStartupDestination(route: path, email: email);
-  }
-
-  static Future<SessionStartupDestination> _resolveRootDestination() async {
-    final patientRoute = await ApiClient.resolveAuthenticatedRoute();
-    if (patientRoute != null) {
-      final email = await ApiClient.savedEmail();
-      return SessionStartupDestination(route: patientRoute, email: email);
-    }
-    return const SessionStartupDestination(route: '/intro');
   }
 }

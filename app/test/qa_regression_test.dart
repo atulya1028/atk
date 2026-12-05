@@ -1703,6 +1703,19 @@ void main() {
 
     // 4. Web URI path / fragment helper normalization.
     expect(
+      SessionRouter.normalizePath('https://novtekatk.51.20.4.247.nip.io'),
+      '/',
+    );
+    const fallbackRoutes = {
+      '/patient/missing': '/patient/login',
+      '/doctor/missing': '/doctor',
+      '/admin/missing': '/admin',
+      '/missing': '/login',
+    };
+    for (final entry in fallbackRoutes.entries) {
+      expect(SessionRouter.navigationPath(entry.key), entry.value);
+    }
+    expect(
       SessionRouter.selectInitialBrowserRoute(
         isWeb: true,
         platformRoute: '/',

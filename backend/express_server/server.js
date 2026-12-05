@@ -3666,7 +3666,6 @@ const SPA_PORTAL_SUBPATHS = new Set([
   "/doctor/dashboard",
   "/admin/login",
   "/admin/dashboard",
-  "/admin/register",
   "/patient/login",
   "/patient/home",
   "/patient/dashboard",
@@ -3681,11 +3680,17 @@ if (webDistPath && fs.existsSync(webDistPath)) {
     if (SPA_PORTAL_SUBPATHS.has(cleanPath)) {
       return sendVersionedIndexHtml(res);
     }
+    // Registered API handlers have already run. Let browser navigations to
+    // unrecognized portal pages reach Flutter's portal-specific fallback.
+    if (cleanPath.startsWith("/admin/") || cleanPath.startsWith("/doctor/")) {
+      res.vary("Accept");
+      return req.accepts(["json", "html"]) === "html"
+        ? sendVersionedIndexHtml(res)
+        : next();
+    }
     if (
       cleanPath.startsWith("/auth") ||
       cleanPath.startsWith("/v1/") ||
-      cleanPath.startsWith("/admin/") ||
-      cleanPath.startsWith("/doctor/") ||
       cleanPath.startsWith("/user/") ||
       cleanPath.startsWith("/health")
     ) {

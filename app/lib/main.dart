@@ -275,13 +275,11 @@ class MyApp extends StatelessWidget {
             _buildRoute(RouteSettings(name: routeName)),
           ],
           onGenerateRoute: _buildRoute,
-          onUnknownRoute: _buildRoute,
     );
   }
 
   Route<dynamic> _buildRoute(RouteSettings settings) {
-    final path = SessionRouter.normalizePath(settings.name);
-    final portal = SessionRouter.portalForPath(path);
+    final path = SessionRouter.navigationPath(settings.name);
     final emailArg = settings.arguments is String
         ? settings.arguments! as String
         : initialEmail;
@@ -289,10 +287,8 @@ class MyApp extends StatelessWidget {
         ? Map<String, dynamic>.from(settings.arguments! as Map)
         : null;
 
-    final canonicalPath = SessionRouter.internalPath(path);
-
     Widget pageBuilder(BuildContext context) {
-      switch (canonicalPath) {
+      switch (path) {
         case '/':
         case '/intro':
           return BlocProvider(
@@ -364,57 +360,17 @@ class MyApp extends StatelessWidget {
         case '/admin-dashboard':
           return const AdminDashboardPage();
         default:
-          // Strictly keep unknown sub-routes inside their owning portal.
-          return switch (portal) {
-            PortalScope.doctor => const DoctorLoginPage(),
-            PortalScope.admin => const AdminLoginPage(),
-            PortalScope.patient => BlocProvider(
-              create: (_) => LoginCubit(),
-              child: const LoginPage(),
-            ),
-            null => const PortalSignInPage(),
-          };
+          throw StateError('No page registered for $path');
       }
     }
 
-    final resolvedRouteName = switch (canonicalPath) {
-      '/' ||
-      '/intro' ||
-      '/login' ||
-      '/patient/login' ||
-      '/profile-setup' ||
-      '/path_selection' ||
-      '/mental_health' ||
-      '/emotional_wellbeing' ||
-      '/anxiety_worry' ||
-      '/stress_management' ||
-      '/sleep_relaxation' ||
-      '/addiction' ||
-      '/anxiety_worry_next' ||
-      '/emotional_wellbeing_next' ||
-      '/stress_management_next' ||
-      '/sleep_relaxation_next' ||
-      '/home' ||
-      '/doctor' ||
-      '/doctor-setup' ||
-      '/doctor-dashboard' ||
-      '/admin' ||
-      '/admin-dashboard' => canonicalPath,
-      _ => switch (portal) {
-        PortalScope.doctor => '/doctor',
-        PortalScope.admin => '/admin',
-        PortalScope.patient => '/patient/login',
-        null => '/login',
-      },
-    };
-
     return SelectablePageRoute<void>(
       settings: RouteSettings(
-        name: SessionRouter.browserPath(resolvedRouteName),
+        name: SessionRouter.browserPath(path),
         arguments: settings.arguments,
       ),
       builder: (context) {
-        final login = SessionRouter.loginForProtectedRoute(resolvedRouteName);
+        final login = SessionRouter.loginForProtectedRoute(path);
         if (login == null) return pageBuilder(context);
         return _PortalSessionGate(
           login: login,
