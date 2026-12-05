@@ -181,7 +181,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                 return;
               }
               if (!RegExp(r'^[a-zA-Z0-9\s]{2,8}$').hasMatch(raw)) {
-                setDialogState(() => pinError = 'Pincode can only contain text and numbers');
+                setDialogState(() => pinError = 'Pincode can only contain letters and numbers');
                 return;
               }
               final normalized = raw.replaceAll(RegExp(r'\s+'), ' ').toUpperCase();

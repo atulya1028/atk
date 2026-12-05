@@ -336,7 +336,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                             }
                             if (!RegExp(r'^[a-zA-Z0-9\s]{2,8}$')
                                 .hasMatch(value)) {
-                              return 'Pincode can only contain text and numbers (max 8 characters)';
+                              return 'Pincode can only contain letters and numbers (max 8 characters)';
                             }
                             return null;
                           },

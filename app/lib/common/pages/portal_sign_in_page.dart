@@ -69,10 +69,6 @@ class PortalSignInPage extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [patient, SizedBox(height: 12), doctor],
                               ),
-                            const SizedBox(height: 12),
-                            const FlaticonCredit(
-                              artist: FlaticonArtist.roundicons,
-                            ),
                           ],
                         ),
                       ),

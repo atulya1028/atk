@@ -539,11 +539,7 @@
 		<div class="relative flex-1 overflow-y-auto">
 			{@render children()}
 		</div>
-		<footer class="shrink-0 border-t border-slate-200 bg-white px-6 py-1 text-xs text-slate-600 print:hidden">
-			<a href="https://www.flaticon.com/free-icon/left-arrow_467173" class="underline">
-				Back icon by Roundicons on Flaticon
-			</a>
-		</footer>
+
 	</main>
 </div>
 

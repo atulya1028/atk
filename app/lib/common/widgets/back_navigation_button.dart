@@ -1,3 +1,4 @@
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A consistent back control for portal headers and nested screens.
@@ -41,13 +42,7 @@ class BackNavigationButton extends StatelessWidget {
         fixedSize: const Size(44, 44),
         shape: const CircleBorder(),
       ),
-      icon: Image.asset(
-        'assets/icons/back.png',
-        width: 24,
-        height: 24,
-        color: enabled ? foreground : foreground.withValues(alpha: 0.4),
-        excludeFromSemantics: true,
-      ),
+      icon: const Icon(LucideIcons.chevronLeft, size: 24),
     );
   }
 }

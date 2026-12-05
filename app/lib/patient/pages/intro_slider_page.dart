@@ -50,7 +50,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
     _Slide(
       title: 'Welcome to NovTek ATK',
       text:
-          'Your companion on the journey to a healthier, addiction free life.',
+          'Your companion on the journey to a healthier, addiction-free life.',
     ),
     _Slide(
       illustration: AtkPortalIllustration.assessment,
