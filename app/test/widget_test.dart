@@ -10,9 +10,10 @@ void main() {
   testWidgets('welcome opens the portal picker and patient login can return', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp(initialRoute: '/intro'));
+    await tester.pumpWidget(const MyApp());
 
     expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
+    expect(find.text('Choose your portal'), findsNothing);
     expect(find.widgetWithText(TextButton, 'Sign in'), findsNothing);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
@@ -41,8 +42,8 @@ void main() {
     expect(find.text('Get started'), findsOneWidget);
   });
 
-  testWidgets('the default app route opens the common login', (tester) async {
-    await tester.pumpWidget(const MyApp());
+  testWidgets('the explicit login route opens the common login', (tester) async {
+    await tester.pumpWidget(const MyApp(initialRoute: '/login'));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose your portal'), findsOneWidget);
@@ -81,7 +82,7 @@ void main() {
       await tester.pump();
     }
 
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(initialRoute: '/login'));
     await tester.pumpAndSettle();
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     final title = tester.getCenter(find.text('Choose your portal'));

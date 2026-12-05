@@ -416,9 +416,9 @@ void main() {
     await AppStorage.write(key: 'atk_doctor_token', value: doctorJwt);
     await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
     await AppStorage.write(key: 'atk_doctor_email', value: 'doc@test.invalid');
-    // The common login stays available when only Doctor is signed in.
+    // The root opens the intro when only Doctor is signed in.
     // `/doctor` restores the Doctor session.
-    expect((await SessionRouter.resolveStartupDestination()).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination()).route, '/intro');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
 
     await http.runWithClient(
@@ -451,9 +451,9 @@ void main() {
     await DoctorService.signOut();
     final adminJwt = makeJwt({'sub': 'a-1', 'role': 'admin'});
     await AppStorage.write(key: 'atk_admin_token', value: adminJwt);
-    // The common login stays available when only Admin is signed in.
+    // The root opens the intro when only Admin is signed in.
     // `/admin` restores the Admin session.
-    expect((await SessionRouter.resolveStartupDestination()).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination()).route, '/intro');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
 
     await http.runWithClient(
@@ -472,7 +472,7 @@ void main() {
     );
 
     await AdminService.signOut();
-    expect((await SessionRouter.resolveStartupDestination()).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination()).route, '/intro');
   });
 
   test('each portal clears its session before the logout server responds', () async {
@@ -1670,7 +1670,7 @@ void main() {
     await ApiClient.logout();
     await AppStorage.write(key: 'atk_admin_token', value: makeToken('admin'));
 
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/login');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/intro');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/patient/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/patient/login');

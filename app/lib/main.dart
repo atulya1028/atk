@@ -293,12 +293,12 @@ class MyApp extends StatelessWidget {
 
     Widget pageBuilder(BuildContext context) {
       switch (canonicalPath) {
+        case '/':
         case '/intro':
           return BlocProvider(
             create: (_) => IntroCubit(),
             child: const IntroSliderPage(),
           );
-        case '/':
         case '/login':
           return const PortalSignInPage();
         case '/patient/login':
