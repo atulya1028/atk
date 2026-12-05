@@ -20,21 +20,9 @@ class AtkHttpHelpers {
 
   static final Map<String, Future<bool>> _refreshInFlight = {};
 
-  /// Allows only the single canonical AWS EC2 host. Legacy/local hosts are commented out.
-  static bool isLocalOrAllowedHttpHost(Uri? uri) {
-    final host = uri?.host.toLowerCase() ?? '';
-    if (host.isEmpty) return false;
-    return host == 'novtekatk.51.20.4.247.nip.io';
-    // Legacy non-EC2 hosts disabled:
-    // host == 'localhost' ||
-    // host == '127.0.0.1' ||
-    // host == '::1' ||
-    // host == 'novtekatk.com' ||
-    // host == 'www.novtekatk.com' ||
-    // RegExp(r'^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$').hasMatch(host) ||
-    // host.endsWith('.nip.io') ||
-    // host.endsWith('.duckdns.org');
-  }
+  /// Returns whether [uri] uses the configured deployment host.
+  static bool isLocalOrAllowedHttpHost(Uri? uri) =>
+      uri?.host.toLowerCase() == 'novtekatk.51.20.4.247.nip.io';
 
   /// Ensures release builds communicate over HTTPS or an explicitly allowed HTTP host.
   static void requireSecureTransport(String baseUrl) {

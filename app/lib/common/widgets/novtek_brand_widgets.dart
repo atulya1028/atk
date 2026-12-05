@@ -1,7 +1,7 @@
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Minimalist, Simple & Attractive Novtek ATK Logo Icon
+/// Refined geometric clinical mark for Novtek ATK.
 class NovtekLogoIcon extends StatelessWidget {
   final double size;
   final bool isDark;
@@ -15,8 +15,8 @@ class NovtekLogoIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = size * 0.28;
-    final crossLength = size * 0.54;
-    final crossThickness = size * 0.22;
+    final crossLength = size * 0.52;
+    final crossThickness = size * 0.20;
     final crossRadius = crossThickness / 2;
 
     return Container(
@@ -28,22 +28,23 @@ class NovtekLogoIcon extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AtkPalette.brand, // Electric Indigo
-            Color(0xFF06B6D4), // Cyan
-            Color(0xFF10B981), // Healing Mint
+            AtkPalette.brand,
+            AtkPalette.cyan,
+            AtkPalette.emerald,
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? const Color(0xFF06B6D4) : AtkPalette.brand)
-                .withValues(alpha: isDark ? 0.36 : 0.28),
-            blurRadius: size * 0.25,
-            offset: Offset(0, size * 0.08),
+            color: (isDark ? AtkPalette.cyan : AtkPalette.brand)
+                .withValues(alpha: isDark ? 0.34 : 0.24),
+            blurRadius: size * 0.32,
+            offset: Offset(0, size * 0.10),
           ),
         ],
-        border: isDark
-            ? Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1)
-            : null,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: isDark ? 0.26 : 0.18),
+          width: 1,
+        ),
       ),
       child: Center(
         child: SizedBox(
@@ -52,7 +53,6 @@ class NovtekLogoIcon extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Horizontal cross bar
               Container(
                 width: crossLength,
                 height: crossThickness,
@@ -61,7 +61,6 @@ class NovtekLogoIcon extends StatelessWidget {
                   borderRadius: BorderRadius.circular(crossRadius),
                 ),
               ),
-              // Vertical cross bar
               Container(
                 width: crossThickness,
                 height: crossLength,
@@ -70,12 +69,11 @@ class NovtekLogoIcon extends StatelessWidget {
                   borderRadius: BorderRadius.circular(crossRadius),
                 ),
               ),
-              // Central vital dot
               Container(
-                width: size * 0.10,
-                height: size * 0.10,
+                width: size * 0.095,
+                height: size * 0.095,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF06B6D4),
+                  color: AtkPalette.cyan,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -87,7 +85,7 @@ class NovtekLogoIcon extends StatelessWidget {
   }
 }
 
-/// Minimalist Horizontal Brand Lockup ("novtek" + "atk" badge)
+/// Horizontal brand lockup ("novtek" + "atk" badge + role subtitle).
 class NovtekBrandLockup extends StatelessWidget {
   final double iconSize;
   final bool isDark;
@@ -107,53 +105,131 @@ class NovtekBrandLockup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         NovtekLogoIcon(size: iconSize, isDark: isDark),
-        const SizedBox(width: 10),
+        const SizedBox(width: 11),
         Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'novtek',
                   style: TextStyle(
-                    fontSize: iconSize * 0.44,
+                    fontFamily: 'Inter',
+                    fontSize: iconSize * 0.45,
                     fontWeight: FontWeight.w900,
                     color: isDark ? Colors.white : AtkPalette.ink,
-                    letterSpacing: -0.2,
+                    letterSpacing: -0.4,
+                    height: 1.05,
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AtkPalette.brandTint,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : AtkPalette.brandTint,
                     borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.18)
+                          : AtkPalette.brand.withValues(alpha: 0.16),
+                    ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'atk',
                     style: TextStyle(
+                      fontFamily: 'Inter',
                       fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      color: AtkPalette.brand,
-                      letterSpacing: 0.5,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? Colors.white : AtkPalette.brand,
+                      letterSpacing: 0.6,
                     ),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 2),
             Text(
               subtitle,
               style: TextStyle(
-                fontSize: 8,
-                fontWeight: FontWeight.bold,
-                color: isDark ? const Color(0xFF94A3B8) : Colors.grey.shade600,
-                letterSpacing: 1.0,
+                fontFamily: 'Inter',
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: isDark ? const Color(0xFF94A3B8) : AtkPalette.muted,
+                letterSpacing: 1.1,
               ),
             ),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Compact pill badge used across headers, hero banners, and clinical cards.
+class AtkPillBadge extends StatelessWidget {
+  const AtkPillBadge({
+    super.key,
+    required this.label,
+    this.icon,
+    this.color = AtkPalette.brand,
+    this.backgroundColor,
+    this.borderColor,
+    this.onDark = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final Color color;
+  final Color? backgroundColor;
+  final Color? borderColor;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = onDark ? Colors.white : color;
+    final bg =
+        backgroundColor ??
+        (onDark
+            ? Colors.white.withValues(alpha: 0.12)
+            : color.withValues(alpha: 0.09));
+    final border =
+        borderColor ??
+        (onDark
+            ? Colors.white.withValues(alpha: 0.18)
+            : color.withValues(alpha: 0.22));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: fg,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -177,9 +253,13 @@ class NoSplashMenuWrapper extends StatelessWidget {
         navigationBarTheme: const NavigationBarThemeData(
           overlayColor: WidgetStatePropertyAll<Color?>(Colors.transparent),
         ),
-        popupMenuTheme: const PopupMenuThemeData(
+        popupMenuTheme: PopupMenuThemeData(
           color: Colors.white,
           surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AtkPalette.outline),
+          ),
         ),
       ),
       child: child,
@@ -203,8 +283,6 @@ class NoSplashInkWell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Use MouseRegion + GestureDetector instead of InkWell so Material never
-    // allocates or paints any hover/splash overlay behind or above the card.
     return MouseRegion(
       cursor: onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
       child: GestureDetector(

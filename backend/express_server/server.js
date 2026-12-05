@@ -2308,7 +2308,7 @@ app.get(
         age: patientData?.ageGroup || "",
         gender: patientData?.gender || "",
         pinCode: pinCode || "No postcode",
-        isCriticalRisk: score >= riskThreshold || selfHarmRisk,
+        isCriticalRisk,
         maxScore,
         surveyCategory: category,
         assessmentCount: subs.length,

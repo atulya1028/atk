@@ -651,6 +651,32 @@ class AdminService {
     }
   }
 
+  static Future<void> deleteQuestion({
+    required String surveyType,
+    required String questionId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/admin/survey-editor/question');
+    final response = await _sendAuthed(
+      (headers) => http
+          .delete(
+            uri,
+            headers: {...headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'surveyType': surveyType,
+              'questionId': questionId,
+            }),
+          )
+          .timeout(const Duration(seconds: 25)),
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final decoded = _safeJsonDecode(response.body);
+      throw Exception(
+        decoded['error'] as String? ?? 'Failed to delete question.',
+      );
+    }
+  }
+
   static Future<void> resetPatientSurvey(String userId) async {
     final uri = Uri.parse('$baseUrl/admin/reset-patient-survey');
     final response = await _sendAuthed(

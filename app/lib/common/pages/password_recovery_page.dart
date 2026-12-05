@@ -1,13 +1,29 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:atk/common/services/http_helpers.dart';
 import 'package:atk/common/services/session_router.dart';
 import 'package:atk/common/theme/atk_palette.dart';
+import 'package:atk/common/widgets/atk_icon_badge.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
+import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:http/http.dart' as http;
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _RecoveryState {
+  const _RecoveryState({
+    this.busy = false,
+    this.submitted = false,
+    this.error,
+  });
+
+  final bool busy;
+  final bool submitted;
+  final String? error;
+}
 
 class PasswordRecoveryPage extends StatefulWidget {
   const PasswordRecoveryPage({
@@ -35,26 +51,40 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
   );
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
-  bool _busy = false;
-  bool _submitted = false;
-  String? _error;
+  final _updates = StreamController<_RecoveryState>.broadcast();
+  _RecoveryState _state = const _RecoveryState();
 
   String get _loginRoute => '/${widget.portal.name}/login';
+
+  Color get _portalAccent => switch (widget.portal) {
+    PortalScope.patient => AtkPalette.brand,
+    PortalScope.doctor => AtkPalette.clinical,
+    PortalScope.admin => AtkPalette.adminInk,
+  };
+
+  String get _portalLabel => switch (widget.portal) {
+    PortalScope.patient => 'PATIENT ACCOUNT SECURITY',
+    PortalScope.doctor => 'CLINICIAN ACCOUNT SECURITY',
+    PortalScope.admin => 'ADMIN ACCOUNT SECURITY',
+  };
+
+  void _emit(_RecoveryState next) {
+    _state = next;
+    if (!_updates.isClosed) _updates.add(next);
+  }
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
     _confirmation.dispose();
+    _updates.close();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    if (_state.busy || !_form.currentState!.validate()) return;
+    _emit(_RecoveryState(busy: true, submitted: _state.submitted));
     try {
       final action = widget.isReset
           ? 'reset-password'
@@ -86,15 +116,17 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
       if (!mounted) return;
       _password.clear();
       _confirmation.clear();
-      setState(() => _submitted = true);
+      _emit(const _RecoveryState(busy: false, submitted: true));
     } catch (error) {
       if (mounted) {
-        setState(
-          () => _error = error.toString().replaceFirst('Exception: ', ''),
+        _emit(
+          _RecoveryState(
+            busy: false,
+            submitted: _state.submitted,
+            error: error.toString().replaceFirst('Exception: ', ''),
+          ),
         );
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -104,20 +136,45 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<_RecoveryState>(
+      stream: _updates.stream,
+      initialData: _state,
+      builder: (context, snapshot) => _buildScaffold(
+        context,
+        snapshot.requireData,
+      ),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context, _RecoveryState state) {
     final invalidLink = widget.isReset && (widget.token?.isEmpty ?? true);
-    final title = switch ((_submitted, widget.isReset, invalidLink)) {
+    final title = switch ((state.submitted, widget.isReset, invalidLink)) {
       (true, true, _) => 'Password updated',
       (true, false, _) => 'Check your email',
       (_, _, true) => 'Reset link unavailable',
       (_, true, _) => 'Set a new password',
       _ => 'Reset your password',
     };
-    final description = switch ((_submitted, widget.isReset, invalidLink)) {
+    final description = switch ((state.submitted, widget.isReset, invalidLink)) {
       (true, true, _) => 'Sign in with your new password.',
-      (true, false, _) => 'If this email is registered in this portal, you’ll receive a reset link. Check your inbox and spam folder. The link expires in 30 minutes.',
-      (_, _, true) => 'Open the link in your reset email or request a new one.',
+      (true, false, _) =>
+        'If this email is registered in this portal, you’ll receive a reset link. Check your inbox and spam folder. The link expires in 30 minutes.',
+      (_, _, true) =>
+        'Open the link in your reset email or request a new one.',
       (_, true, _) => 'Choose a new password for your account.',
-      _ => 'Enter your account email and we’ll send you a secure reset link.',
+      _ =>
+        'Enter your account email and we’ll send you a secure reset link.',
+    };
+    final statusIcon = switch ((state.submitted, widget.isReset, invalidLink)) {
+      (true, true, _) => LucideIcons.circleCheck,
+      (true, false, _) => LucideIcons.mailCheck,
+      (_, _, true) => LucideIcons.triangleAlert,
+      _ => LucideIcons.keyRound,
+    };
+    final iconColor = switch ((state.submitted, invalidLink)) {
+      (true, _) => AtkPalette.success,
+      (_, true) => AtkPalette.warning,
+      _ => _portalAccent,
     };
 
     return Scaffold(
@@ -127,47 +184,118 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
           children: [
             Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 76, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 76, 20, 28),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AtkPalette.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: AtkPalette.outline),
+                      boxShadow: AtkPalette.elevatedShadow(_portalAccent),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(23),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            title,
-                            style: Theme.of(context).textTheme.headlineSmall,
+                          Container(
+                            height: 4,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [_portalAccent, AtkPalette.cyan],
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: 12),
-                          Semantics(liveRegion: true, child: Text(description)),
-                          if (_submitted || invalidLink) ...[
-                            const SizedBox(height: 24),
-                            if (_submitted)
-                              FilledButton(
-                                onPressed: _goToLogin,
-                                child: const Text('Back to sign in'),
-                              )
-                            else
-                              FilledButton(
-                                onPressed: () => Navigator.of(context)
-                                    .pushReplacementNamed(
-                                      '/${widget.portal.name}/forgot-password',
+                          Padding(
+                            padding: const EdgeInsets.all(28),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    AtkIconBadge(
+                                      icon: statusIcon,
+                                      color: iconColor,
+                                      size: 46,
                                     ),
-                                child: const Text('Request a new link'),
-                              ),
-                            if (_submitted && !widget.isReset)
-                              TextButton(
-                                onPressed: () =>
-                                    setState(() => _submitted = false),
-                                child: const Text('Use a different email'),
-                              ),
-                          ] else ...[
-                            const SizedBox(height: 20),
-                            _buildForm(),
-                          ],
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: AtkPillBadge(
+                                        label: _portalLabel,
+                                        color: _portalAccent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                                Text(
+                                  title,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                                const SizedBox(height: 10),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    description,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 14,
+                                      color: AtkPalette.muted,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                ),
+                                if (state.submitted || invalidLink) ...[
+                                  const SizedBox(height: 24),
+                                  if (state.submitted)
+                                    FilledButton(
+                                      onPressed: _goToLogin,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: _portalAccent,
+                                        minimumSize: const Size(
+                                          double.infinity,
+                                          50,
+                                        ),
+                                      ),
+                                      child: const Text('Back to sign in'),
+                                    )
+                                  else
+                                    FilledButton(
+                                      onPressed: () => Navigator.of(context)
+                                          .pushReplacementNamed(
+                                            '/${widget.portal.name}/forgot-password',
+                                          ),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: _portalAccent,
+                                        minimumSize: const Size(
+                                          double.infinity,
+                                          50,
+                                        ),
+                                      ),
+                                      child: const Text('Request a new link'),
+                                    ),
+                                  if (state.submitted && !widget.isReset) ...[
+                                    const SizedBox(height: 8),
+                                    TextButton(
+                                      onPressed: () => _emit(
+                                        const _RecoveryState(submitted: false),
+                                      ),
+                                      child: const Text('Use a different email'),
+                                    ),
+                                  ],
+                                ] else ...[
+                                  const SizedBox(height: 22),
+                                  _buildForm(state),
+                                ],
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -186,7 +314,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
     );
   }
 
-  Widget _buildForm() => Form(
+  Widget _buildForm(_RecoveryState state) => Form(
     key: _form,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -194,10 +322,13 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
         if (widget.isReset) ...[
           TextFormField(
             controller: _password,
-            enabled: !_busy,
+            enabled: !state.busy,
             obscureText: true,
             autofillHints: const [AutofillHints.newPassword],
-            decoration: const InputDecoration(labelText: 'New password'),
+            decoration: const InputDecoration(
+              labelText: 'New password',
+              prefixIcon: Icon(LucideIcons.lock, size: 18),
+            ),
             validator: (value) {
               final length = value?.length ?? 0;
               return length >= 8 && length <= 128
@@ -205,13 +336,14 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
                   : 'Use 8 to 128 characters.';
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           TextFormField(
             controller: _confirmation,
-            enabled: !_busy,
+            enabled: !state.busy,
             obscureText: true,
             decoration: const InputDecoration(
               labelText: 'Confirm new password',
+              prefixIcon: Icon(LucideIcons.shieldCheck, size: 18),
             ),
             validator: (value) => value != null && value == _password.text
                 ? null
@@ -220,26 +352,58 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
         ] else
           TextFormField(
             controller: _email,
-            enabled: !_busy,
+            enabled: !state.busy,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
-            decoration: const InputDecoration(labelText: 'Account email'),
+            decoration: const InputDecoration(
+              labelText: 'Account email',
+              prefixIcon: Icon(LucideIcons.mail, size: 18),
+            ),
             validator: (value) => _emailPattern.hasMatch(value?.trim() ?? '')
                 ? null
                 : 'Enter a valid email address.',
           ),
-        if (_error case final message?) ...[
-          const SizedBox(height: 12),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              message,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+        if (state.error case final message?) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AtkPalette.criticalTint,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AtkPalette.criticalBorder),
+            ),
+            child: Semantics(
+              liveRegion: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(
+                      LucideIcons.circleAlert,
+                      size: 16,
+                      color: AtkPalette.critical,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AtkPalette.critical,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (widget.isReset)
             TextButton(
-              onPressed: _busy
+              onPressed: state.busy
                   ? null
                   : () => Navigator.of(context).pushReplacementNamed(
                       '/${widget.portal.name}/forgot-password',
@@ -247,10 +411,14 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
               child: const Text('Request a new link'),
             ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
+          onPressed: state.busy ? null : _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: _portalAccent,
+            minimumSize: const Size(double.infinity, 52),
+          ),
+          child: state.busy
               ? LottieLoadingIndicator(
                   color: Theme.of(context).colorScheme.onPrimary,
                   semanticsLabel: 'Working',

@@ -271,67 +271,110 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   Widget _buildLogin(BuildContext context, _DoctorLoginState state) {
     return Scaffold(
       backgroundColor: _inkColor,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, viewport) {
-            final compact = viewport.maxHeight < 450;
-            return Column(
-              children: [
-                if (viewport.maxHeight >= 150)
-                  SizedBox(
-                    height: compact ? 72 : (viewport.maxHeight * 0.25).clamp(124.0, 210.0),
-                    child: _buildHeader(compact, state.isLoading),
-                  ),
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: AtkPalette.canvas,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(15),
+      body: Container(
+        decoration: const BoxDecoration(gradient: AtkPalette.doctorHeroGradient),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, viewport) {
+              final compact = viewport.maxHeight < 450;
+              final wide = viewport.maxWidth >= 768;
+              return Column(
+                children: [
+                  if (viewport.maxHeight >= 150)
+                    SizedBox(
+                      height: compact
+                          ? 72
+                          : (viewport.maxHeight * 0.23).clamp(124.0, 196.0),
+                      child: _buildHeader(
+                        compact,
+                        viewport.maxWidth >= 420,
+                        state.isLoading,
                       ),
                     ),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                      child: ResponsiveContent(
-                        maxWidth: 600,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (viewport.maxHeight < 150)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: BackNavigationButton(
-                                  fallbackRoute: '/login',
-                                  enabled: !state.isLoading,
-                                ),
-                              ),
-                            _buildForm(state),
-                          ],
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AtkPalette.canvas,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 24,
+                            offset: const Offset(0, -6),
+                          ),
+                        ],
+                      ),
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          wide ? 28 : 22,
+                          24,
+                          24,
+                        ),
+                        child: ResponsiveContent(
+                          maxWidth: 540,
+                          child: Container(
+                            padding: wide
+                                ? const EdgeInsets.all(32)
+                                : EdgeInsets.zero,
+                            decoration: wide
+                                ? BoxDecoration(
+                                    color: AtkPalette.surface,
+                                    borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(
+                                      color: AtkPalette.outline,
+                                    ),
+                                    boxShadow: AtkPalette.cardShadow(),
+                                  )
+                                : null,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (viewport.maxHeight < 150)
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: BackNavigationButton(
+                                      fallbackRoute: '/login',
+                                      enabled: !state.isLoading,
+                                    ),
+                                  ),
+                                _buildForm(state),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader(bool compact, bool isLoading) {
+  Widget _buildHeader(bool compact, bool showBadge, bool isLoading) {
     return Stack(
       alignment: Alignment.center,
       children: [
         Center(
           child: compact
-              ? const NovtekLogoIcon(size: 36)
-              : const CircleAvatar(
-                  radius: 36,
-                  backgroundColor: Color(0x1FFFFFFF),
-                  child: NovtekLogoIcon(size: 48),
+              ? const NovtekLogoIcon(size: 36, isDark: true)
+              : Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                  ),
+                  child: const NovtekLogoIcon(size: 46, isDark: true),
                 ),
         ),
         Positioned(
@@ -343,6 +386,16 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
             enabled: !isLoading,
           ),
         ),
+        if (!compact && showBadge)
+          const Positioned(
+            top: 26,
+            right: 20,
+            child: AtkPillBadge(
+              icon: LucideIcons.stethoscope,
+              label: 'CLINICAL PORTAL',
+              onDark: true,
+            ),
+          ),
       ],
     );
   }
@@ -354,22 +407,22 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     Widget? suffixIcon,
   }) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(15),
-      borderSide: const BorderSide(color: AtkPalette.fieldOutline, width: 1.5),
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AtkPalette.fieldOutline, width: 1.3),
     );
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(icon, color: _mutedColor),
+      prefixIcon: Icon(icon, size: 19, color: _mutedColor),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      fillColor: AtkPalette.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: border,
       enabledBorder: border,
       disabledBorder: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: _primaryColor, width: 2),
+        borderSide: const BorderSide(color: _primaryColor, width: 1.8),
       ),
       errorMaxLines: 3,
     );
@@ -384,32 +437,39 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Center(
-              child: AtkPortalArt(illustration: AtkPortalIllustration.doctor),
+              child: AtkPortalArt(
+                illustration: AtkPortalIllustration.doctor,
+                size: 58,
+                backgroundColor: AtkPalette.brandTint,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Text(
               state.isRegisterMode ? 'Doctor Register' : 'Doctor Login',
               textAlign: TextAlign.center,
               style: const TextStyle(
+                fontFamily: 'Inter',
                 color: _inkColor,
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
                 height: 1.2,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               state.isRegisterMode
                   ? 'Register with your email, password, and OTP verification.'
                   : 'Sign in with your doctor email and password.',
               textAlign: TextAlign.center,
               style: const TextStyle(
+                fontFamily: 'Inter',
                 color: _mutedColor,
-                fontSize: 15,
-                height: 1.5,
+                fontSize: 14.5,
+                height: 1.45,
               ),
             ),
-            const SizedBox(height: 36),
+            const SizedBox(height: 26),
             TextFormField(
               key: const ValueKey('doctor_email_field'),
               controller: _emailController,
@@ -570,14 +630,15 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                                 ? null
                                 : _sendOtp,
                         style: OutlinedButton.styleFrom(
+                          backgroundColor: AtkPalette.brandTint,
                           foregroundColor: _primaryColor,
                           overlayColor: Colors.transparent,
-                          side: const BorderSide(
-                            color: _primaryColor,
-                            width: 1.5,
+                          side: BorderSide(
+                            color: _primaryColor.withValues(alpha: 0.45),
+                            width: 1.4,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),

@@ -881,7 +881,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           ? null
           : Drawer(
               width: (screenWidth * 0.78).clamp(250.0, 290.0),
-              backgroundColor: Colors.white,
+              backgroundColor: AtkPalette.adminSidebar,
               child: SafeArea(
                 child: _buildSidebar(state, isDrawer: true),
               ),
@@ -899,22 +899,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               ),
         title: Row(
           children: [
-            const Icon(LucideIcons.shield, color: _indigo600, size: 24),
-            const SizedBox(width: 8),
+            const AtkIconBadge(
+              icon: LucideIcons.shield,
+              color: _indigo600,
+              size: 32,
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 activeTitle,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16.5,
+                  letterSpacing: -0.25,
                   color: _adminPrimary,
                 ),
               ),
             ),
           ],
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: AtkPalette.surface,
         elevation: 0,
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -1166,22 +1172,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     final isShort = MediaQuery.sizeOf(context).height < 480;
 
     final headerWidget = Container(
-      height: isShort ? 54 : 64,
-      padding: EdgeInsets.symmetric(horizontal: collapsed ? 8 : 14),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade100))),
+      height: isShort ? 56 : 68,
+      padding: EdgeInsets.symmetric(horizontal: collapsed ? 8 : 16),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+      ),
       child: Row(
-        mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: collapsed
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.spaceBetween,
         children: [
           if (!collapsed)
             const Expanded(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: NovtekBrandLockup(iconSize: 32, subtitle: 'CLINICAL ADMIN'),
+                child: NovtekBrandLockup(
+                  iconSize: 32,
+                  subtitle: 'CLINICAL ADMIN',
+                  isDark: true,
+                ),
               ),
             )
           else
-            const NovtekLogoIcon(size: 22),
+            const NovtekLogoIcon(size: 24, isDark: true),
           IconButton(
             style: collapsed
                 ? IconButton.styleFrom(
@@ -1194,15 +1210,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             icon: Icon(
               isDrawer
                   ? LucideIcons.x
-                  : (collapsed ? LucideIcons.chevronRight : LucideIcons.chevronLeft),
+                  : (collapsed
+                        ? LucideIcons.chevronRight
+                        : LucideIcons.chevronLeft),
               size: 18,
-              color: Colors.grey,
+              color: const Color(0xFF94A3B8),
             ),
             onPressed: isDrawer
                 ? () => Navigator.of(context).pop()
                 : () => _updateState(
-                      () => _isDrawerCollapsed = !_isDrawerCollapsed,
-                    ),
+                    () => _isDrawerCollapsed = !_isDrawerCollapsed,
+                  ),
             tooltip: isDrawer
                 ? 'Close menu'
                 : (collapsed ? 'Expand sidebar' : 'Collapse sidebar'),
@@ -1281,69 +1299,123 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       _buildSidebarNavTile(
         label: 'AWS & Cloud Health',
         icon: LucideIcons.cloud,
-        iconColor: _indigo600,
+        iconColor: const Color(0xFF38BDF8),
         isSelected: false,
         collapsed: collapsed,
         isDrawer: isDrawer,
         badge: 'Live',
-        badgeColor: _emerald50,
-        badgeTextColor: _emerald600,
+        badgeColor: const Color(0x2610B981),
+        badgeTextColor: const Color(0xFF34D399),
         onSelect: _openAwsDiagnosticsModal,
       ),
     ];
 
     final footerWidget = Container(
       padding: EdgeInsets.all(isShort ? 8 : 12),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+      ),
       child: collapsed
           ? Tooltip(
               message: state.profile['fullName'] as String? ?? 'Novtek Admin',
               child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
-                alignment: Alignment.center,
-                child: const Text('SA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
-              ),
-            )
-          : Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
-                  alignment: Alignment.center,
-                  child: const Text('SA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        state.profile['fullName'] as String? ?? 'Novtek Admin',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _adminPrimary),
-                      ),
-                      Text(
-                        state.profile['email'] as String? ?? 'Super Admin',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 9, color: _emerald600),
-                      ),
-                    ],
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AtkPalette.adminSurface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
                   ),
                 ),
-              ],
+                alignment: Alignment.center,
+                child: const Text(
+                  'SA',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            )
+          : Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AtkPalette.adminSurface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [AtkPalette.brand, AtkPalette.cyan],
+                      ),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'SA',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          state.profile['fullName'] as String? ??
+                              'Novtek Admin',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          state.profile['email'] as String? ?? 'Super Admin',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 10,
+                            color: Color(0xFF34D399),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
 
     return Container(
-      width: isDrawer ? double.infinity : (collapsed ? 76 : 248),
+      width: isDrawer ? double.infinity : (collapsed ? 76 : 254),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: isDrawer ? null : Border(right: BorderSide(color: Colors.grey.shade200)),
+        color: AtkPalette.adminSidebar,
+        border: isDrawer
+            ? null
+            : Border(
+                right: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+              ),
       ),
       child: isShort
           ? SingleChildScrollView(
@@ -1354,7 +1426,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 children: [
                   headerWidget,
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 8,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: navItems,
@@ -1370,7 +1445,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 Expanded(
                   child: SingleChildScrollView(
                     primary: false,
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 10,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: navItems,
@@ -1384,12 +1462,23 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   Widget _buildSidebarSection(String title, {required bool collapsed}) {
-    if (collapsed) return const Divider(height: 14);
+    if (collapsed) {
+      return Divider(
+        height: 16,
+        color: Colors.white.withValues(alpha: 0.08),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 4, top: 4),
+      padding: const EdgeInsets.only(left: 10, bottom: 5, top: 6),
       child: Text(
         title,
-        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.8),
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF64748B),
+          letterSpacing: 1.0,
+        ),
       ),
     );
   }
@@ -1406,47 +1495,89 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     Color? badgeColor,
     Color? badgeTextColor,
   }) {
-    return Tooltip(
-      message: collapsed ? label : '',
-      child: Material(
-        color: isSelected ? _indigo50 : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: NoSplashInkWell(
-          onTap: () {
-            if (isDrawer) Navigator.of(context).pop();
-            onSelect();
-          },
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            child: Row(
-              mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
-              children: [
-                Icon(icon, size: 18, color: iconColor ?? (isSelected ? _indigo600 : Colors.grey.shade600)),
-                if (!collapsed) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                        color: isSelected ? _indigo600 : Colors.grey.shade800,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Tooltip(
+        message: collapsed ? label : '',
+        child: Material(
+          color: isSelected
+              ? AtkPalette.brandBright.withValues(alpha: 0.24)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          child: NoSplashInkWell(
+            onTap: () {
+              if (isDrawer) Navigator.of(context).pop();
+              onSelect();
+            },
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(11),
+                border: isSelected
+                    ? Border.all(
+                        color: AtkPalette.brandBright.withValues(alpha: 0.45),
+                      )
+                    : null,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+              child: Row(
+                mainAxisAlignment: collapsed
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
+                    color:
+                        iconColor ??
+                        (isSelected
+                            ? Colors.white
+                            : const Color(0xFF94A3B8)),
+                  ),
+                  if (!collapsed) ...[
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: isSelected
+                              ? Colors.white
+                              : const Color(0xFFCBD5E1),
+                        ),
                       ),
                     ),
-                  ),
-                  if (badge != null) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: badgeColor ?? Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
-                      child: Text(badge, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: badgeTextColor ?? Colors.grey.shade700)),
-                    ),
+                    if (badge != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeColor ?? AtkPalette.adminSurface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          badge,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: badgeTextColor ?? Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -2219,8 +2350,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
         // Recent Submissions Card
         Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AtkPalette.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AtkPalette.outline),
+            boxShadow: AtkPalette.cardShadow(),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2343,67 +2479,111 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     String? explanation,
   }) {
     final content = Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AtkPalette.outline)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AtkPalette.muted, letterSpacing: 0.5),
-                ),
-              ),
-              const SizedBox(width: 6),
-              if (explanation == null)
-                AtkIconBadge(icon: icon, color: color, size: 32)
-              else
-                IconButton(
-                  tooltip: 'About ${title.toLowerCase()}',
-                  icon: AtkIconBadge(icon: LucideIcons.info, color: color, size: 32),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  onPressed: () => showSelectableDialog<void>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: Text(title),
-                      content: Text(explanation),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          child: const Text('Close'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              val,
-              maxLines: 1,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: _adminPrimary,
+      decoration: BoxDecoration(
+        color: AtkPalette.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AtkPalette.outline),
+        boxShadow: AtkPalette.cardShadow(),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                height: 3,
+                color: color.withValues(alpha: 0.78),
               ),
             ),
-          ),
-          Text(
-            sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 15, 14, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AtkPalette.muted,
+                            letterSpacing: 0.55,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (explanation == null)
+                        AtkIconBadge(icon: icon, color: color, size: 32)
+                      else
+                        IconButton(
+                          tooltip: 'About ${title.toLowerCase()}',
+                          icon: AtkIconBadge(
+                            icon: LucideIcons.info,
+                            color: color,
+                            size: 32,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          onPressed: () => showSelectableDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: Text(title),
+                              content: Text(explanation),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      val,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                        color: _adminPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
     if (onTap == null) return content;
@@ -2418,28 +2598,84 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
   }
 
-  Widget _buildActionNavCard({required String title, required String subtitle, required IconData icon, required Color color, required Color bgColor, required VoidCallback onTap}) {
+  Widget _buildActionNavCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
     return NoSplashInkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-        child: Row(
-          children: [
-            Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(8)), child: Icon(icon, color: color, size: 20)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: _adminPrimary)),
-                  Text(subtitle, style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
-                ],
-              ),
+        decoration: BoxDecoration(
+          color: AtkPalette.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AtkPalette.outline),
+          boxShadow: AtkPalette.cardShadow(),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: color, width: 3.5)),
             ),
-            const Icon(LucideIcons.chevronRight, color: Colors.grey, size: 18),
-          ],
+            padding: const EdgeInsets.all(15),
+            child: Row(
+              children: [
+                AtkIconBadge(
+                  icon: icon,
+                  color: color,
+                  size: 38,
+                  backgroundColor: bgColor,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11.5,
+                          letterSpacing: 0.3,
+                          color: _adminPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          color: AtkPalette.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: AtkPalette.canvasWarm,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AtkPalette.outline),
+                  ),
+                  child: Icon(
+                    LucideIcons.chevronRight,
+                    color: color,
+                    size: 15,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -2450,10 +2686,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     if (displayItems.isEmpty && title.contains('GENDER')) {
       displayItems = _getGenderDistributionFromPatients();
     }
+    final totalCount = displayItems.fold<int>(
+      0,
+      (sum, item) => sum + (((item['count'] ?? item['value']) as num?)?.toInt() ?? 0),
+    );
 
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AtkPalette.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AtkPalette.outline),
+        boxShadow: AtkPalette.cardShadow(),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2464,63 +2709,120 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.5),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AtkPalette.muted,
+                    letterSpacing: 0.6,
+                  ),
                 ),
               ),
               if (title.contains('GENDER'))
-                const Icon(LucideIcons.venusAndMars, size: 14, color: _indigo600),
+                const Icon(
+                  LucideIcons.venusAndMars,
+                  size: 15,
+                  color: _indigo600,
+                ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (displayItems.isEmpty)
-            const Text('No data recorded', style: TextStyle(fontSize: 11, color: Colors.grey))
+            const Text(
+              'No data recorded',
+              style: TextStyle(fontSize: 11.5, color: AtkPalette.muted),
+            )
           else
             ...displayItems.map((item) {
-              final label = (item['label'] ?? item['group'] ?? 'Other').toString();
-              final count = ((item['count'] ?? item['value']) as num?)?.toInt() ?? 0;
+              final label = (item['label'] ?? item['group'] ?? 'Other')
+                  .toString();
+              final count =
+                  ((item['count'] ?? item['value']) as num?)?.toInt() ?? 0;
               final isMale = label.toLowerCase() == 'male';
               final isFemale = label.toLowerCase() == 'female';
+              final ratio = totalCount > 0 ? (count / totalCount) : 0.0;
+              final barColor = isFemale
+                  ? const Color(0xFFEC4899)
+                  : isMale
+                  ? const Color(0xFF2563EB)
+                  : _indigo600;
 
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          if (isMale)
-                            const Padding(
-                              padding: EdgeInsets.only(right: 6),
-                              child: Icon(LucideIcons.mars, size: 14, color: Colors.blue),
-                            )
-                          else if (isFemale)
-                            const Padding(
-                              padding: EdgeInsets.only(right: 6),
-                              child: Icon(LucideIcons.venus, size: 14, color: Colors.pink),
-                            ),
-                          Flexible(
-                            child: Text(
-                              label,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              if (isMale)
+                                const Padding(
+                                  padding: EdgeInsets.only(right: 6),
+                                  child: Icon(
+                                    LucideIcons.mars,
+                                    size: 14,
+                                    color: Color(0xFF2563EB),
+                                  ),
+                                )
+                              else if (isFemale)
+                                const Padding(
+                                  padding: EdgeInsets.only(right: 6),
+                                  child: Icon(
+                                    LucideIcons.venus,
+                                    size: 14,
+                                    color: Color(0xFFEC4899),
+                                  ),
+                                ),
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 12,
+                                    color: AtkPalette.inkSecondary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: count > 0
+                                ? barColor.withValues(alpha: 0.10)
+                                : AtkPalette.surfaceSoft,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$count',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: count > 0 ? barColor : AtkPalette.muted,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: count > 0 ? (isFemale ? Colors.pink.shade50 : isMale ? Colors.blue.shade50 : _indigo50) : Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '$count',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: count > 0 ? (isFemale ? Colors.pink.shade700 : isMale ? Colors.blue.shade700 : _indigo600) : Colors.grey.shade600,
+                    const SizedBox(height: 5),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: ratio.clamp(0.0, 1.0),
+                        minHeight: 4,
+                        backgroundColor: AtkPalette.surfaceSoft,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          count > 0 ? barColor : AtkPalette.outline,
                         ),
                       ),
                     ),

@@ -115,24 +115,52 @@ class MyApp extends StatelessWidget {
         pageTransitionsTheme: noTransitions,
         iconTheme: const IconThemeData(size: 22, color: AtkPalette.ink),
         textTheme: const TextTheme(
+          displaySmall: TextStyle(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.9,
+            height: 1.12,
+            color: AtkPalette.ink,
+          ),
           headlineMedium: TextStyle(
             fontWeight: FontWeight.w800,
-            letterSpacing: -0.45,
+            letterSpacing: -0.55,
+            height: 1.18,
+            color: AtkPalette.ink,
           ),
           headlineSmall: TextStyle(
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
+            height: 1.24,
+            color: AtkPalette.ink,
           ),
-          titleLarge: TextStyle(fontWeight: FontWeight.w700),
+          titleLarge: TextStyle(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+            color: AtkPalette.ink,
+          ),
+          titleMedium: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AtkPalette.ink,
+          ),
+          bodyLarge: TextStyle(
+            color: AtkPalette.inkSecondary,
+            height: 1.5,
+          ),
+          bodyMedium: TextStyle(
+            color: AtkPalette.muted,
+            height: 1.5,
+          ),
         ),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: AtkPalette.brand, // Electric Indigo
+          seedColor: AtkPalette.brand,
           primary: AtkPalette.brand,
-          secondary: AtkPalette.ink, // Slate Navy
-          tertiary: const Color(0xFF06B6D4), // Cyan Accent
+          secondary: AtkPalette.clinical,
+          tertiary: AtkPalette.cyan,
           surface: AtkPalette.surface,
+          error: AtkPalette.critical,
         ),
         scaffoldBackgroundColor: AtkPalette.canvas,
+        dividerColor: AtkPalette.outline,
         appBarTheme: const AppBarTheme(
           elevation: 0,
           scrolledUnderElevation: 0,
@@ -143,14 +171,15 @@ class MyApp extends StatelessWidget {
             color: AtkPalette.ink,
             fontSize: 18,
             fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
           ),
           iconTheme: IconThemeData(color: AtkPalette.ink),
         ),
         cardTheme: CardThemeData(
-          elevation: 2,
+          elevation: 0,
           shadowColor: AtkPalette.ink.withValues(alpha: 0.06),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             side: const BorderSide(color: AtkPalette.outline),
           ),
           color: AtkPalette.surface,
@@ -161,8 +190,8 @@ class MyApp extends StatelessWidget {
           fillColor: AtkPalette.field,
           hoverColor: Colors.transparent,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 16,
+            horizontal: 16,
+            vertical: 15,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
@@ -174,10 +203,23 @@ class MyApp extends StatelessWidget {
           ),
           focusedBorder: const OutlineInputBorder(
             borderRadius: BorderRadius.all(Radius.circular(14)),
-            borderSide: BorderSide(color: AtkPalette.brand, width: 2),
+            borderSide: BorderSide(color: AtkPalette.brand, width: 1.8),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AtkPalette.critical, width: 1.2),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AtkPalette.critical, width: 1.8),
           ),
           labelStyle: const TextStyle(
             color: AtkPalette.muted,
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w500,
+          ),
+          hintStyle: const TextStyle(
+            color: AtkPalette.subtle,
             fontFamily: 'Inter',
           ),
           floatingLabelStyle: const TextStyle(
@@ -192,14 +234,15 @@ class MyApp extends StatelessWidget {
                 elevation: 0,
                 backgroundColor: AtkPalette.brand,
                 foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 54),
+                minimumSize: const Size(double.infinity, 52),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 textStyle: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: 0.1,
                 ),
               ).copyWith(
                 overlayColor: noOverlay,
@@ -213,12 +256,15 @@ class MyApp extends StatelessWidget {
                 elevation: 0,
                 backgroundColor: AtkPalette.brand,
                 foregroundColor: Colors.white,
+                minimumSize: const Size(0, 48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 textStyle: const TextStyle(
                   fontFamily: 'Inter',
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: 0.1,
                 ),
               ).copyWith(
                 overlayColor: noOverlay,
@@ -235,9 +281,15 @@ class MyApp extends StatelessWidget {
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
-          style: const ButtonStyle(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AtkPalette.ink,
+            side: const BorderSide(color: AtkPalette.fieldOutline),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ).copyWith(
             overlayColor: noOverlay,
-            elevation: WidgetStatePropertyAll<double?>(0),
+            elevation: const WidgetStatePropertyAll<double?>(0),
             surfaceTintColor: noOverlay,
             splashFactory: NoSplash.splashFactory,
           ),
@@ -254,12 +306,54 @@ class MyApp extends StatelessWidget {
         radioTheme: const RadioThemeData(overlayColor: noOverlay),
         switchTheme: const SwitchThemeData(overlayColor: noOverlay),
         tabBarTheme: const TabBarThemeData(overlayColor: noOverlay),
-        navigationBarTheme: const NavigationBarThemeData(
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: AtkPalette.surface,
+          indicatorColor: AtkPalette.brandTint,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          height: 68,
           overlayColor: noOverlay,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: states.contains(WidgetState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w500,
+              color: states.contains(WidgetState.selected)
+                  ? AtkPalette.brand
+                  : AtkPalette.muted,
+            ),
+          ),
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              size: 21,
+              color: states.contains(WidgetState.selected)
+                  ? AtkPalette.brand
+                  : AtkPalette.muted,
+            ),
+          ),
         ),
-        popupMenuTheme: const PopupMenuThemeData(
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AtkPalette.ink,
+          contentTextStyle: const TextStyle(
+            fontFamily: 'Inter',
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        popupMenuTheme: PopupMenuThemeData(
           color: Colors.white,
           surfaceTintColor: Colors.transparent,
+          elevation: 6,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AtkPalette.outline),
+          ),
         ),
         chipTheme: const ChipThemeData(
           surfaceTintColor: Colors.transparent,
@@ -270,8 +364,12 @@ class MyApp extends StatelessWidget {
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
         ),
-        dialogTheme: const DialogThemeData(
+        dialogTheme: DialogThemeData(
+          backgroundColor: AtkPalette.surface,
           surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
         ),
         listTileTheme: const ListTileThemeData(tileColor: Colors.transparent),
         dataTableTheme: const DataTableThemeData(

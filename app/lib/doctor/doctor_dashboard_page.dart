@@ -42,7 +42,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   _DashboardData? _latestData;
   int _requestId = 0;
 
-  int _selectedFilterIndex = 0; // 0: Area, 1: Critical, 2: All
+  int _selectedFilterIndex = 2; // 0: Area, 1: Critical, 2: All
 
   static const Color _primaryColor = AtkPalette.clinical;
   static const Color _secondaryColor = AtkPalette.clinicalInk;
@@ -520,24 +520,18 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: AtkPalette.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.24)),
+        boxShadow: AtkPalette.cardShadow(color),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 12),
+          AtkIconBadge(icon: icon, color: color, size: 38),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,15 +539,21 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Inter',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
                     color: color,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12.5,
+                    color: AtkPalette.muted,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -564,17 +564,17 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   }
 
   List<dynamic> _displayedPatients(_DashboardData data) {
-    if (_selectedFilterIndex == 0) {
-      return data.matchingPatients;
-    }
-    final allPatients = data.allPatients;
-    final criticalPatients = allPatients.where((p) => p['isCriticalRisk'] == true);
+    final patients =
+        _selectedFilterIndex == 0 ? data.matchingPatients : data.allPatients;
+    final criticalPatients = patients.where(
+      (patient) => patient['isCriticalRisk'] == true,
+    );
     if (_selectedFilterIndex == 1) {
       return criticalPatients.toList();
     }
     return [
       ...criticalPatients,
-      ...allPatients.where((p) => p['isCriticalRisk'] != true),
+      ...patients.where((patient) => patient['isCriticalRisk'] != true),
     ];
   }
 
@@ -755,162 +755,263 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
               // Doctor Profile Card
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_primaryColor, _secondaryColor],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primaryColor.withValues(alpha: 0.25),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  gradient: AtkPalette.doctorHeroGradient,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: AtkPalette.elevatedShadow(_primaryColor),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          child: const Icon(
-                            LucideIcons.briefcaseMedical,
-                            color: Colors.white,
-                            size: 30,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -50,
+                        top: -60,
+                        child: ExcludeSemantics(
+                          child: Container(
+                            width: 220,
+                            height: 220,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.12),
+                              ),
+                              color: Colors.white.withValues(alpha: 0.04),
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                doctorName,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                specialization,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => _showEditProfileDialog(doctor, postcodes),
-                          icon: const Icon(LucideIcons.pencil, color: Colors.white),
-                          tooltip: 'Edit Profile',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Divider(color: Colors.white.withValues(alpha: 0.2)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 16,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.mail,
-                              color: Colors.white.withValues(alpha: 0.8),
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                email,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.phone,
-                              color: Colors.white.withValues(alpha: 0.8),
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                phone,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Service Postcodes / Coverage:',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.75),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    postcodes.isEmpty
-                        ? Text(
-                            'No postcodes configured. Tap edit to assign service areas.',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 12,
-                            ),
-                          )
-                        : Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: postcodes.map((pin) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  pin,
-                                  style: const TextStyle(
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.24,
+                                      ),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.briefcaseMedical,
                                     color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                    size: 26,
                                   ),
                                 ),
-                              );
-                            }).toList(),
-                          ),
-                  ],
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        doctorName,
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          color: Colors.white,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.3,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        specialization,
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          color: Colors.white.withValues(
+                                            alpha: 0.86,
+                                          ),
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.22,
+                                      ),
+                                    ),
+                                  ),
+                                  child: IconButton(
+                                    onPressed: () =>
+                                        _showEditProfileDialog(
+                                          doctor,
+                                          postcodes,
+                                        ),
+                                    icon: const Icon(
+                                      LucideIcons.pencil,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                    tooltip: 'Edit Profile',
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                            Divider(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              height: 1,
+                            ),
+                            const SizedBox(height: 14),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.mail,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.82,
+                                        ),
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Flexible(
+                                        child: Text(
+                                          email,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            color: Colors.white.withValues(
+                                              alpha: 0.92,
+                                            ),
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.phone,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.82,
+                                        ),
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Flexible(
+                                        child: Text(
+                                          phone,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            color: Colors.white.withValues(
+                                              alpha: 0.92,
+                                            ),
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              'Service Postcodes / Coverage:',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                color: Colors.white.withValues(alpha: 0.72),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            postcodes.isEmpty
+                                ? Text(
+                                    'No postcodes configured. Tap edit to assign service areas.',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.72,
+                                      ),
+                                      fontSize: 12,
+                                    ),
+                                  )
+                                : Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: postcodes.map((pin) {
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 11,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.16,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.22,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          pin,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
@@ -1148,55 +1249,82 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? color.withValues(alpha: 0.08) : Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      elevation: 0,
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
       child: NoSplashInkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            color: isSelected
+                ? color.withValues(alpha: 0.06)
+                : AtkPalette.surface,
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isSelected ? color : AtkPalette.outline,
-              width: 1.5,
+              width: isSelected ? 1.8 : 1.1,
             ),
+            boxShadow: isSelected
+                ? AtkPalette.cardShadow(color)
+                : AtkPalette.cardShadow(),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  AtkIconBadge(icon: icon, color: color, size: 34),
-                  const Spacer(),
-                  if (isSelected)
-                    Icon(
-                      LucideIcons.circleCheck,
-                      size: 16,
-                      color: color,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: color,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 3.5,
+                  color: isSelected ? color : color.withValues(alpha: 0.25),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? color : AtkPalette.muted,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          AtkIconBadge(icon: icon, color: color, size: 36),
+                          const Spacer(),
+                          if (isSelected)
+                            Icon(
+                              LucideIcons.circleCheck,
+                              size: 17,
+                              color: color,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        value,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: AtkPalette.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isSelected ? color : AtkPalette.muted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1242,109 +1370,192 @@ class _PatientCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isCritical ? const Color(0xFFFEF2F2) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isCritical ? AtkPalette.criticalTint : AtkPalette.surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isCritical ? Colors.red.shade300 : Colors.grey.shade200,
-          width: 1.5,
+          color: isCritical ? AtkPalette.criticalBorder : AtkPalette.outline,
+          width: isCritical ? 1.5 : 1.1,
         ),
+        boxShadow: isCritical
+            ? AtkPalette.cardShadow(AtkPalette.critical)
+            : AtkPalette.cardShadow(),
       ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(
+                color: isCritical ? AtkPalette.critical : primaryColor,
+                width: 4,
+              ),
+            ),
+          ),
+          padding: const EdgeInsets.all(18),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                backgroundColor: isCritical
-                    ? Colors.red.shade100
-                    : primaryColor.withValues(alpha: 0.1),
-                child: Icon(
-                  isCritical ? LucideIcons.triangleAlert : LucideIcons.userRound,
-                  color: isCritical ? Colors.red.shade700 : primaryColor,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AtkIconBadge(
+                    icon: isCritical
+                        ? LucideIcons.triangleAlert
+                        : LucideIcons.userRound,
+                    color: isCritical ? AtkPalette.critical : primaryColor,
+                    size: 42,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: AtkPalette.ink,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          email,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            color: AtkPalette.muted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      email,
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  ),
+                  if (isCritical)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AtkPalette.critical,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AtkPalette.critical.withValues(alpha: 0.26),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.siren,
+                            size: 12,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'CRITICAL RISK',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                ],
               ),
-              if (isCritical)
+              const SizedBox(height: 14),
+              Divider(
+                color: isCritical
+                    ? AtkPalette.criticalBorder
+                    : AtkPalette.outline,
+                height: 1,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _InfoBadge(icon: LucideIcons.mapPin, text: 'PIN: $pin'),
+                  if (age.isNotEmpty)
+                    _InfoBadge(icon: LucideIcons.calendar, text: age),
+                  if (gender.isNotEmpty && gender != 'Not specified')
+                    _InfoBadge(icon: LucideIcons.venusAndMars, text: gender),
+                  _InfoBadge(
+                    icon: LucideIcons.shapes,
+                    text: category,
+                    color: AtkPalette.brand,
+                  ),
+                ],
+              ),
+              if (timestamp != null || assessmentCount > 0) ...[
+                const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade600,
-                    borderRadius: BorderRadius.circular(12),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
                   ),
-                  child: const Text(
-                    'CRITICAL RISK',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
+                  decoration: BoxDecoration(
+                    color: isCritical
+                        ? Colors.white.withValues(alpha: 0.72)
+                        : AtkPalette.canvasWarm,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isCritical
+                          ? AtkPalette.criticalBorder
+                          : AtkPalette.outline,
                     ),
                   ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (timestamp != null)
+                        Text(
+                          '$timestampLabel • ${localizations.formatFullDate(timestamp)}'
+                          ' • ${localizations.formatTimeOfDay(
+                            TimeOfDay.fromDateTime(timestamp),
+                            alwaysUse24HourFormat:
+                                MediaQuery.alwaysUse24HourFormatOf(context),
+                          )}',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            color: AtkPalette.muted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      if (timestamp != null && assessmentCount > 0)
+                        const SizedBox(height: 4),
+                      if (assessmentCount > 0)
+                        Text(
+                          'Assessments: $assessmentCount submission(s) • Highest Score: $maxScore',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12.5,
+                            color: isCritical
+                                ? AtkPalette.critical
+                                : AtkPalette.inkSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
+              ],
             ],
           ),
-          const SizedBox(height: 12),
-          Divider(color: Colors.grey.shade200),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _InfoBadge(icon: LucideIcons.mapPin, text: 'PIN: $pin'),
-              if (age.isNotEmpty)
-                _InfoBadge(icon: LucideIcons.calendar, text: age),
-              if (gender.isNotEmpty && gender != 'Not specified')
-                _InfoBadge(icon: LucideIcons.venusAndMars, text: gender),
-              _InfoBadge(
-                icon: LucideIcons.shapes,
-                text: category,
-                color: Colors.indigo,
-              ),
-            ],
-          ),
-          if (timestamp != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              '$timestampLabel • ${localizations.formatFullDate(timestamp)}'
-              ' • ${localizations.formatTimeOfDay(
-                TimeOfDay.fromDateTime(timestamp),
-                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-              )}',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-            ),
-          ],
-          if (assessmentCount > 0) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Assessments: $assessmentCount submission(s) • Highest Score: $maxScore',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey.shade700,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

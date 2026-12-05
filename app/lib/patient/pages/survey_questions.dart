@@ -96,7 +96,7 @@ const initialSurveyItems = <SurveyItem>[
     text:
         'What is your relationship to the person providing information '
         '(if applicable)?',
-    options: ['Spouse/partner', 'Parent', 'Sibling', 'Child', 'Other'],
+    options: ['Spouse/partner', 'Parent', 'Sibling', 'Child', 'Myself'],
   ),
 
   // --- Psychosocial stressors & protective factors ---

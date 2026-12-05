@@ -18,7 +18,6 @@ class HomePage extends StatelessWidget {
 
   static const _teal = AtkPalette.clinical;
   static const _ink = AtkPalette.clinicalInk;
-  static const _muted = Color(0xFF777D7C);
   static const _canvas = AtkPalette.canvas;
 
   Future<void> _logout(BuildContext context) async {
@@ -276,89 +275,102 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 56,
-          height: 56,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AtkPalette.brand.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
-              ),
-            ],
+    return Container(
+      padding: EdgeInsets.all(wide ? 24 : 18),
+      decoration: BoxDecoration(
+        color: AtkPalette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AtkPalette.outline),
+        boxShadow: AtkPalette.cardShadow(),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AtkPalette.canvasWarm,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AtkPalette.outline),
+            ),
+            child: const Center(child: NovtekLogoIcon(size: 44)),
           ),
-          child: const NovtekLogoIcon(size: 46),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Welcome, $name',
-                style: TextStyle(
-                  color: HomePage._ink,
-                  fontWeight: FontWeight.w700,
-                  fontSize: wide ? 20 : 17,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Welcome, $name',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    color: AtkPalette.ink,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    fontSize: wide ? 22 : 18,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              NoSplashInkWell(
-                onTap: onAssessment,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F1F1),
-                    border: Border.all(color: const Color(0xFFB5D1D2)),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.shieldPlus,
-                        size: 17,
-                        color: HomePage._teal,
+                const SizedBox(height: 8),
+                NoSplashInkWell(
+                  onTap: onAssessment,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AtkPalette.clinicalTint,
+                      border: Border.all(
+                        color: HomePage._teal.withValues(alpha: 0.28),
                       ),
-                      SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          'Addiction Assessment',
-                          style: TextStyle(
-                            color: HomePage._teal,
-                            fontWeight: FontWeight.w700,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.shieldPlus,
+                          size: 16,
+                          color: HomePage._teal,
+                        ),
+                        SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            'Addiction Assessment',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              color: HomePage._teal,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
-                      ),
-                      SizedBox(width: 7),
-                      Icon(LucideIcons.arrowLeftRight, size: 17, color: HomePage._teal),
-                    ],
+                        SizedBox(width: 7),
+                        Icon(
+                          LucideIcons.arrowLeftRight,
+                          size: 15,
+                          color: HomePage._teal,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        if (wide)
-          PatientProfileMenu(
-            firstName: name,
-            color: HomePage._teal,
-            onLogout: onLogout,
-            onOpenAccount: onOpenAccount,
-            onProfileUpdated: onProfileUpdated,
-          ),
-      ],
+          if (wide)
+            PatientProfileMenu(
+              firstName: name,
+              color: HomePage._teal,
+              onLogout: onLogout,
+              onOpenAccount: onOpenAccount,
+              onProfileUpdated: onProfileUpdated,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -400,43 +412,45 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 148),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      constraints: const BoxConstraints(minHeight: 142),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 18,
-            offset: Offset(0, 7),
-          ),
-        ],
+        color: AtkPalette.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AtkPalette.outline),
+        boxShadow: AtkPalette.cardShadow(),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: valueColor.withValues(alpha: 0.1),
-            child: Icon(icon, color: valueColor, size: 23),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: valueColor.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: valueColor.withValues(alpha: 0.16)),
+            ),
+            child: Icon(icon, color: valueColor, size: 22),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
             value,
-            style: TextStyle(
-              color: valueColor,
-              fontWeight: FontWeight.w700,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              color: AtkPalette.ink,
+              fontWeight: FontWeight.w800,
               fontSize: 28,
+              letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 3),
           Text(
             label,
             style: const TextStyle(
-              color: HomePage._muted,
+              fontFamily: 'Inter',
+              color: AtkPalette.muted,
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
@@ -454,23 +468,60 @@ class _QuoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AtkPalette.clinicalTint, AtkPalette.surface],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: HomePage._teal.withValues(alpha: 0.2)),
+        boxShadow: AtkPalette.cardShadow(HomePage._teal),
       ),
-      child: const Column(
+      child: Row(
         children: [
-          Icon(LucideIcons.quote, color: Color(0xFF9BC5C5), size: 34),
-          SizedBox(height: 10),
-          Text(
-            '"You are stronger than you think."',
-            style: TextStyle(
-              color: HomePage._ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              fontStyle: FontStyle.italic,
+          Container(
+            width: 4,
+            height: 44,
+            decoration: BoxDecoration(
+              color: HomePage._teal,
+              borderRadius: BorderRadius.circular(4),
             ),
+          ),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'DAILY REFLECTION',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.9,
+                    color: HomePage._teal,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  '"You are stronger than you think."',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    color: AtkPalette.ink,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w600,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            LucideIcons.quote,
+            color: HomePage._teal.withValues(alpha: 0.28),
+            size: 32,
           ),
         ],
       ),
@@ -489,22 +540,37 @@ class _AssessmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: HomePage._teal,
-      borderRadius: BorderRadius.circular(15),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
       child: NoSplashInkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(15),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [HomePage._teal, AtkPalette.clinicalDark],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: AtkPalette.elevatedShadow(HomePage._teal),
+          ),
           child: Row(
             children: [
-              const CircleAvatar(
-                radius: 28,
-                backgroundColor: Color(0x447FFFFF),
-                child: Icon(
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
+                ),
+                child: const Icon(
                   LucideIcons.clipboardCheck,
                   color: Colors.white,
-                  size: 27,
+                  size: 24,
                 ),
               ),
               const SizedBox(width: 16),
@@ -517,9 +583,11 @@ class _AssessmentCard extends StatelessWidget {
                           ? 'Retake Initial Assessment'
                           : 'Start Initial Assessment',
                       style: const TextStyle(
+                        fontFamily: 'Inter',
                         color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         fontSize: 17,
+                        letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -527,12 +595,28 @@ class _AssessmentCard extends StatelessWidget {
                       isCompleted
                           ? 'Review or update your clinical assessment.'
                           : 'Complete this first step in your journey.',
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontSize: 13.5,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(LucideIcons.arrowRight, color: Colors.white),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  LucideIcons.arrowRight,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
             ],
           ),
         ),

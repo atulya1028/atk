@@ -1,14 +1,15 @@
 import 'dart:async';
 
-import 'package:atk/common/widgets/forgot_password_button.dart';
 import 'package:atk/common/services/session_router.dart';
-import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'package:atk/common/theme/atk_palette.dart';
+import 'package:atk/common/widgets/atk_portal_art.dart';
+import 'package:atk/common/widgets/forgot_password_button.dart';
+import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'admin_service.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
+import 'admin_service.dart';
 
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
@@ -38,7 +39,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     _updates.add(_currentState);
   }
 
-  static const _background = AtkPalette.canvas;
   static const _ink = AtkPalette.ink;
   static const _muted = AtkPalette.muted;
   static const _purple = AtkPalette.brand;
@@ -106,235 +106,344 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   Widget _buildLogin(BuildContext context, _AdminLoginState state) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AtkPalette.outline),
+      borderRadius: BorderRadius.circular(13),
+      borderSide: const BorderSide(color: AtkPalette.fieldOutline, width: 1.2),
     );
+    final compact = MediaQuery.sizeOf(context).width < 480;
 
     return Scaffold(
-      backgroundColor: _background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 448),
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.all(
-                  MediaQuery.sizeOf(context).width < 480 ? 24 : 40,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFEDF2F7)),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x18000000),
-                      blurRadius: 25,
-                      offset: Offset(0, 16),
-                    ),
-                    BoxShadow(
-                      color: Color(0x12000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 5),
-                    ),
-                  ],
-                ),
+      backgroundColor: AtkPalette.adminInk,
+      body: Container(
+        decoration: const BoxDecoration(gradient: AtkPalette.adminHeroGradient),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 452),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(
-                      child: AtkPortalArt(
-                        illustration: AtkPortalIllustration.admin,
-                        size: 64,
-                        backgroundColor: AtkPalette.brandTint,
+                    const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: NovtekBrandLockup(
+                        iconSize: 34,
+                        subtitle: 'CLINICAL GOVERNANCE',
+                        isDark: true,
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'Admin Portal',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: _ink,
-                        fontSize: 30,
-                        height: 1.2,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Please enter your email or username and password to continue',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFF60738E),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    const Text(
-                      'EMAIL OR USERNAME',
-                      style: TextStyle(
-                        color: _muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      key: const ValueKey('admin_email_field'),
-                      controller: _identifier,
-                      readOnly: state.loading,
-                      keyboardType: TextInputType.emailAddress,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.next,
-                      onChanged: (_) {
-                        if (_error != null) _updateState(() => _error = null);
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'admin@novtek.com or username',
-                        hintStyle: const TextStyle(color: _muted),
-                        filled: true,
-                        fillColor: _background,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
+                    const SizedBox(height: 22),
+                    Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AtkPalette.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
                         ),
-                        border: border,
-                        enabledBorder: border,
-                        focusedBorder: border.copyWith(
-                          borderSide: const BorderSide(
-                            color: _purple,
-                            width: 2,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.34),
+                            blurRadius: 36,
+                            offset: const Offset(0, 18),
                           ),
-                        ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'PASSWORD',
-                      style: TextStyle(
-                        color: _muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      key: const ValueKey('admin_password_field'),
-                      controller: _password,
-                      obscureText: state.obscurePassword,
-                      readOnly: state.loading,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) {
-                        if (_error != null) _updateState(() => _error = null);
-                      },
-                      onSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        hintText: '••••••••',
-                        hintStyle: const TextStyle(color: _muted),
-                        filled: true,
-                        fillColor: _background,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        suffixIcon: IconButton(
-                          tooltip: state.obscurePassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          style: IconButton.styleFrom(
-                            overlayColor: Colors.transparent,
-                          ),
-                          icon: Icon(
-                            state.obscurePassword
-                                ? LucideIcons.eye
-                                : LucideIcons.eyeOff,
-                            color: _muted,
-                            size: 20,
-                          ),
-                          onPressed: () => _updateState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
-                        ),
-                        border: border,
-                        enabledBorder: border,
-                        focusedBorder: border.copyWith(
-                          borderSide: const BorderSide(
-                            color: _purple,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-                    ForgotPasswordButton(
-                      portal: PortalScope.admin,
-                      emailController: _identifier,
-                      enabled: !state.loading,
-                    ),
-                    if (state.error case final error?) ...[
-                      const SizedBox(height: 12),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      key: const ValueKey('admin_auth_submit_button'),
-                      onPressed: state.loading ? null : _submit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _purple,
-                        foregroundColor: Colors.white,
-                        overlayColor: Colors.transparent,
-                        minimumSize: const Size.fromHeight(46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 4,
-                      ),
-                      child: state.loading
-                          ? const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                LottieLoadingIndicator(
-                                  size: 20,
-                                  color: Colors.white,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(23),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              height: 4,
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    AtkPalette.brand,
+                                    AtkPalette.cyan,
+                                    AtkPalette.emerald,
+                                  ],
                                 ),
-                                SizedBox(width: 8),
-                                Text('Authenticating…'),
-                              ],
-                            )
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    'Authenticate Securely',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.all(compact ? 24 : 36),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Center(
+                                    child: AtkPortalArt(
+                                      illustration: AtkPortalIllustration.admin,
+                                      size: 62,
+                                      backgroundColor: AtkPalette.brandTint,
                                     ),
                                   ),
-                                ),
-                                SizedBox(width: 4),
-                                Icon(LucideIcons.arrowRight, size: 16),
-                              ],
+                                  const SizedBox(height: 16),
+                                  const Center(
+                                    child: AtkPillBadge(
+                                      icon: LucideIcons.shieldCheck,
+                                      label: 'RESTRICTED CONSOLE',
+                                      color: AtkPalette.brand,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  const Text(
+                                    'Admin Portal',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: _ink,
+                                      fontSize: 28,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.7,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Please enter your email or username and password to continue',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: _muted,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 28),
+                                  const Text(
+                                    'EMAIL OR USERNAME',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: _muted,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    key: const ValueKey('admin_email_field'),
+                                    controller: _identifier,
+                                    readOnly: state.loading,
+                                    keyboardType: TextInputType.emailAddress,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
+                                    textInputAction: TextInputAction.next,
+                                    onChanged: (_) {
+                                      if (_error != null) {
+                                        _updateState(() => _error = null);
+                                      }
+                                    },
+                                    decoration: InputDecoration(
+                                      prefixIcon: const Icon(
+                                        LucideIcons.userRound,
+                                        size: 18,
+                                        color: _muted,
+                                      ),
+                                      hintText: 'admin@novtek.com or username',
+                                      hintStyle: const TextStyle(
+                                        color: AtkPalette.subtle,
+                                      ),
+                                      filled: true,
+                                      fillColor: AtkPalette.field,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 14,
+                                          ),
+                                      border: border,
+                                      enabledBorder: border,
+                                      focusedBorder: border.copyWith(
+                                        borderSide: const BorderSide(
+                                          color: _purple,
+                                          width: 1.8,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  const Text(
+                                    'PASSWORD',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: _muted,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    key: const ValueKey('admin_password_field'),
+                                    controller: _password,
+                                    obscureText: state.obscurePassword,
+                                    readOnly: state.loading,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
+                                    textInputAction: TextInputAction.done,
+                                    onChanged: (_) {
+                                      if (_error != null) {
+                                        _updateState(() => _error = null);
+                                      }
+                                    },
+                                    onSubmitted: (_) => _submit(),
+                                    decoration: InputDecoration(
+                                      prefixIcon: const Icon(
+                                        LucideIcons.lockKeyhole,
+                                        size: 18,
+                                        color: _muted,
+                                      ),
+                                      hintText: '••••••••',
+                                      hintStyle: const TextStyle(
+                                        color: AtkPalette.subtle,
+                                      ),
+                                      filled: true,
+                                      fillColor: AtkPalette.field,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 14,
+                                          ),
+                                      suffixIcon: IconButton(
+                                        tooltip: state.obscurePassword
+                                            ? 'Show password'
+                                            : 'Hide password',
+                                        style: IconButton.styleFrom(
+                                          overlayColor: Colors.transparent,
+                                        ),
+                                        icon: Icon(
+                                          state.obscurePassword
+                                              ? LucideIcons.eye
+                                              : LucideIcons.eyeOff,
+                                          color: _muted,
+                                          size: 19,
+                                        ),
+                                        onPressed: () => _updateState(
+                                          () => _obscurePassword =
+                                              !_obscurePassword,
+                                        ),
+                                      ),
+                                      border: border,
+                                      enabledBorder: border,
+                                      focusedBorder: border.copyWith(
+                                        borderSide: const BorderSide(
+                                          color: _purple,
+                                          width: 1.8,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  ForgotPasswordButton(
+                                    portal: PortalScope.admin,
+                                    emailController: _identifier,
+                                    enabled: !state.loading,
+                                  ),
+                                  if (state.error case final error?) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: AtkPalette.criticalTint,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: AtkPalette.criticalBorder,
+                                        ),
+                                      ),
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Padding(
+                                              padding: EdgeInsets.only(top: 1),
+                                              child: Icon(
+                                                LucideIcons.circleAlert,
+                                                size: 16,
+                                                color: AtkPalette.critical,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                error,
+                                                style: const TextStyle(
+                                                  fontFamily: 'Inter',
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AtkPalette.critical,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 22),
+                                  ElevatedButton(
+                                    key: const ValueKey(
+                                      'admin_auth_submit_button',
+                                    ),
+                                    onPressed: state.loading ? null : _submit,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _purple,
+                                      foregroundColor: Colors.white,
+                                      overlayColor: Colors.transparent,
+                                      minimumSize: const Size.fromHeight(50),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(13),
+                                      ),
+                                      elevation: 0,
+                                    ),
+                                    child: state.loading
+                                        ? const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              LottieLoadingIndicator(
+                                                size: 20,
+                                                color: Colors.white,
+                                              ),
+                                              SizedBox(width: 8),
+                                              Text('Authenticating…'),
+                                            ],
+                                          )
+                                        : const Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  'Authenticate Securely',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                  ),
+                                                ),
+                                              ),
+                                              SizedBox(width: 6),
+                                              Icon(
+                                                LucideIcons.arrowRight,
+                                                size: 17,
+                                              ),
+                                            ],
+                                          ),
+                                  ),
+                                ],
+                              ),
                             ),
+                          ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    const FlaticonCredit(artist: FlaticonArtist.designView),
                   ],
                 ),
               ),

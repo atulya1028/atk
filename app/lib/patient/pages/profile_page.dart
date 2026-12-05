@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/services/api_client.dart';
@@ -148,182 +149,225 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return LiveSyncObserver(
       onResume: () => _loadAccount(showLoader: false),
       child: Scaffold(
-      backgroundColor: colorScheme.surface,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFFFFFF), Color(0xFFF2F4F8)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: BackNavigationButton(
-                    fallbackRoute: '/home',
-                  ),
+      backgroundColor: AtkPalette.canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: BackNavigationButton(
+                  fallbackRoute: '/home',
                 ),
               ),
-              Expanded(
-                child: ResponsiveContent(
-                  maxWidth: 760,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 8,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: primaryColor.withValues(alpha: 0.2),
-                              width: 4,
-                            ),
-                          ),
-                          child: CircleAvatar(
-                            radius: 50,
-                            backgroundColor: primaryColor.withValues(
-                              alpha: 0.1,
-                            ),
-                            child: Icon(
-                              LucideIcons.userRound,
-                              size: 48,
-                              color: primaryColor,
-                            ),
-                          ),
+            ),
+            Expanded(
+              child: ResponsiveContent(
+                maxWidth: 720,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AtkPalette.surface,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: AtkPalette.outline),
+                          boxShadow: AtkPalette.cardShadow(),
                         ),
-                        const SizedBox(height: 24),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(15),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: StreamBuilder<_ProfileViewState>(
-                            stream: _updates.stream,
-                            initialData: _currentState,
-                            builder: (context, snapshot) {
-                              final view = snapshot.requireData;
-                              if (view.isLoading) {
-                                return Row(
-                                  mainAxisSize: MainAxisSize.min,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(23),
+                          child: Column(
+                            children: [
+                              Container(
+                                height: 76,
+                                decoration: const BoxDecoration(
+                                  gradient: AtkPalette.patientHeroGradient,
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  0,
+                                  24,
+                                  24,
+                                ),
+                                child: Column(
                                   children: [
-                                    LottieLoadingIndicator(
-                                      size: 26,
-                                      color: primaryColor,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    const Flexible(
-                                      child: Text(
-                                        'Loading profile…',
-                                        overflow: TextOverflow.ellipsis,
+                                    Transform.translate(
+                                      offset: const Offset(0, -34),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: AtkPalette.surface,
+                                          border: Border.all(
+                                            color: AtkPalette.outline,
+                                            width: 2,
+                                          ),
+                                          boxShadow: AtkPalette.cardShadow(),
+                                        ),
+                                        child: CircleAvatar(
+                                          radius: 36,
+                                          backgroundColor:
+                                              AtkPalette.brandTint,
+                                          child: Icon(
+                                            LucideIcons.userRound,
+                                            size: 34,
+                                            color: primaryColor,
+                                          ),
+                                        ),
                                       ),
                                     ),
+                                    StreamBuilder<_ProfileViewState>(
+                                      stream: _updates.stream,
+                                      initialData: _currentState,
+                                      builder: (context, snapshot) {
+                                        final view = snapshot.requireData;
+                                        if (view.isLoading) {
+                                          return Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              LottieLoadingIndicator(
+                                                size: 24,
+                                                color: primaryColor,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              const Flexible(
+                                                child: Text(
+                                                  'Loading profile…',
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          );
+                                        }
+                                        if (view.error != null) {
+                                          final error = view.error;
+                                          return Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                error is ApiException
+                                                    ? error.message
+                                                    : 'Could not load your account.',
+                                              ),
+                                              TextButton(
+                                                onPressed: _reload,
+                                                child: const Text('Retry'),
+                                              ),
+                                            ],
+                                          );
+                                        }
+                                        final profile =
+                                            view.account?['profile']
+                                                as Map<String, dynamic>?;
+                                        final name =
+                                            profile?['fullName'] as String?;
+                                        final email =
+                                            view.account?['email'] as String?;
+                                        return Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (name != null)
+                                              Text(
+                                                name,
+                                                textAlign: TextAlign.center,
+                                                style: theme
+                                                    .textTheme
+                                                    .titleLarge
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: AtkPalette.ink,
+                                                    ),
+                                              ),
+                                            if (email != null) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                email,
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  fontFamily: 'Inter',
+                                                  fontSize: 13.5,
+                                                  color: AtkPalette.muted,
+                                                ),
+                                              ),
+                                            ],
+                                            if (name == null && email == null)
+                                              const Text('Account'),
+                                            const SizedBox(height: 12),
+                                            const AtkPillBadge(
+                                              icon: LucideIcons.shieldCheck,
+                                              label: 'Verified Patient Account',
+                                              color: AtkPalette.clinical,
+                                            ),
+                                          ],
+                                        );
+                                      },
+                                    ),
                                   ],
-                                );
-                              }
-                              if (view.error != null) {
-                                final error = view.error;
-                                return Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      error is ApiException
-                                          ? error.message
-                                          : 'Could not load your account.',
-                                    ),
-                                    TextButton(
-                                      onPressed: _reload,
-                                      child: const Text('Retry'),
-                                    ),
-                                  ],
-                                );
-                              }
-                              final profile =
-                                  view.account?['profile']
-                                      as Map<String, dynamic>?;
-                              final name = profile?['fullName'] as String?;
-                              final email = view.account?['email'] as String?;
-                              return Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (name != null)
-                                    Text(
-                                      name,
-                                      style: theme.textTheme.titleMedium,
-                                    ),
-                                  if (email != null) Text(email),
-                                  if (name == null && email == null)
-                                    const Text('Account'),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 48),
-
-                        const Divider(height: 32),
-
-                        _ProfileListTile(
-                          icon: LucideIcons.userRound,
-                          title: 'Edit Profile',
-                          subtitle: 'Update your personal information',
-                          onTap: _editProfile,
-                          color: Colors.blueAccent,
-                        ),
-                        const SizedBox(height: 24),
-
-                        ResponsiveAction(
-                          child: StreamBuilder<_ProfileViewState>(
-                            stream: _updates.stream,
-                            initialData: _currentState,
-                            builder: (context, snapshot) {
-                              final loggingOut = snapshot.requireData.isLoggingOut;
-                              return FilledButton.tonalIcon(
-                                onPressed: loggingOut ? null : _handleLogout,
-                                icon: loggingOut
-                                    ? LottieLoadingIndicator(
-                                        size: 22,
-                                        color: Colors.red.shade600,
-                                        semanticsLabel: 'Signing out',
-                                      )
-                                    : const Icon(LucideIcons.logOut),
-                                label: Text(loggingOut ? 'Logging out…' : 'Logout'),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(0, 56),
-                                  backgroundColor: Colors.red.shade50,
-                                  foregroundColor: Colors.red,
-                                  overlayColor: Colors.transparent,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(15),
-                                  ),
                                 ),
-                              );
-                            },
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 22),
+                      _ProfileListTile(
+                        icon: LucideIcons.userRound,
+                        title: 'Edit Profile',
+                        subtitle: 'Update your personal information',
+                        onTap: _editProfile,
+                        color: AtkPalette.brand,
+                      ),
+                      const SizedBox(height: 12),
+                      ResponsiveAction(
+                        child: StreamBuilder<_ProfileViewState>(
+                          stream: _updates.stream,
+                          initialData: _currentState,
+                          builder: (context, snapshot) {
+                            final loggingOut =
+                                snapshot.requireData.isLoggingOut;
+                            return FilledButton.tonalIcon(
+                              onPressed: loggingOut ? null : _handleLogout,
+                              icon: loggingOut
+                                  ? const LottieLoadingIndicator(
+                                      size: 22,
+                                      color: AtkPalette.critical,
+                                      semanticsLabel: 'Signing out',
+                                    )
+                                  : const Icon(LucideIcons.logOut, size: 19),
+                              label: Text(
+                                loggingOut ? 'Logging out…' : 'Logout',
+                              ),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 52),
+                                backgroundColor: AtkPalette.criticalTint,
+                                foregroundColor: AtkPalette.critical,
+                                overlayColor: Colors.transparent,
+                                elevation: 0,
+                                side: const BorderSide(
+                                  color: AtkPalette.criticalBorder,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       ),
@@ -357,28 +401,24 @@ class _ProfileListTile extends StatelessWidget {
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: AtkPalette.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AtkPalette.outline),
+            boxShadow: AtkPalette.cardShadow(),
           ),
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 18),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: color.withValues(alpha: 0.16)),
                 ),
-                child: Icon(icon, color: color, size: 24),
+                child: Icon(icon, color: color, size: 21),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,24 +426,26 @@ class _ProfileListTile extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                        fontWeight: FontWeight.w700,
+                        color: AtkPalette.ink,
                       ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         subtitle!,
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: Colors.grey[600]),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AtkPalette.muted,
+                          fontSize: 13,
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
-              Icon(
+              const Icon(
                 LucideIcons.chevronRight,
-                color: Colors.grey[400],
+                color: AtkPalette.subtle,
                 size: 18,
               ),
             ],

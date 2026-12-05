@@ -1,10 +1,11 @@
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:atk/common/widgets/atk_portal_art.dart';
-import 'package:atk/patient/widgets/responsive_action.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/intro_cubit.dart';
+import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../common/widgets/novtek_brand_widgets.dart';
 
@@ -19,27 +20,39 @@ class IntroSliderPage extends StatefulWidget {
 
 class _IntroSliderPageState extends State<IntroSliderPage> {
   static const _indigo = AtkPalette.brand;
-  static const _cyan = Color(0xFF06B6D4);
+  static const _cyan = AtkPalette.cyan;
 
   final PageController _controller = PageController();
 
   static const _slides = <_Slide>[
     _Slide(
+      eyebrow: 'CLINICAL RECOVERY COMPANION',
       title: 'Welcome to NovTek ATK',
       text:
           'Your companion on the journey to a healthier, addiction-free life.',
+      accent: AtkPalette.brand,
+      tint: AtkPalette.brandTint,
+      badgeIcon: LucideIcons.sparkles,
     ),
     _Slide(
+      eyebrow: 'CONFIDENTIAL ASSESSMENTS',
       illustration: AtkPortalIllustration.assessment,
-      artist: FlaticonArtist.assia,
       title: 'Take Surveys',
-      text: 'Answer simple, confidential surveys to track your progress and get insights.',
+      text:
+          'Answer simple, confidential surveys to track your progress and get insights.',
+      accent: AtkPalette.clinical,
+      tint: AtkPalette.clinicalTint,
+      badgeIcon: LucideIcons.clipboardCheck,
     ),
     _Slide(
+      eyebrow: 'GUIDED CARE & TRIAGE',
       illustration: AtkPortalIllustration.support,
-      artist: FlaticonArtist.pickolab,
       title: 'Get support when you need it',
-      text: 'Access resources and support to help you stay on track and motivated.',
+      text:
+          'Access resources and support to help you stay on track and motivated.',
+      accent: AtkPalette.cyan,
+      tint: AtkPalette.infoTint,
+      badgeIcon: LucideIcons.heartHandshake,
     ),
   ];
 
@@ -85,92 +98,131 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
         final isLast = page == _slides.length - 1;
         return Scaffold(
           backgroundColor: AtkPalette.canvas,
-          body: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: PageView.builder(
-                    controller: _controller,
-                    itemCount: _slides.length,
-                    onPageChanged: context.read<IntroCubit>().showPage,
-                    itemBuilder: (context, i) => ResponsiveContent(
-                      maxWidth: 760,
-                      child: _SlideView(slide: _slides[i]),
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFEEF3FB), AtkPalette.canvas, Colors.white],
+                stops: [0.0, 0.55, 1.0],
+              ),
+            ),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: NovtekBrandLockup(
+                            iconSize: 32,
+                            subtitle: 'CLINICAL WELLNESS',
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(_slides.length, (index) {
-                    final selected = index == page;
-                    return Semantics(
-                      button: true,
-                      selected: selected,
-                      child: Tooltip(
-                        message: 'Slide ${index + 1} of ${_slides.length}',
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(22),
-                          overlayColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.focused)
-                                ? AtkPalette.brandTint
-                                : null,
-                          ),
-                          onTap: () => _showSlide(index),
-                          child: SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Center(
-                              child: Container(
-                                width: selected ? 30 : 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  gradient: selected
-                                      ? const LinearGradient(colors: [_indigo, _cyan])
-                                      : null,
-                                  color: selected ? null : AtkPalette.fieldOutline,
-                                  borderRadius: BorderRadius.circular(10),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _controller,
+                      itemCount: _slides.length,
+                      onPageChanged: context.read<IntroCubit>().showPage,
+                      itemBuilder: (context, i) => ResponsiveContent(
+                        maxWidth: 760,
+                        child: _SlideView(slide: _slides[i]),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(_slides.length, (index) {
+                      final selected = index == page;
+                      return Semantics(
+                        button: true,
+                        selected: selected,
+                        child: Tooltip(
+                          message: 'Slide ${index + 1} of ${_slides.length}',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(22),
+                            overlayColor: WidgetStateProperty.resolveWith(
+                              (states) => states.contains(WidgetState.focused)
+                                  ? AtkPalette.brandTint
+                                  : Colors.transparent,
+                            ),
+                            onTap: () => _showSlide(index),
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 220),
+                                  width: selected ? 32 : 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    gradient: selected
+                                        ? const LinearGradient(
+                                            colors: [_indigo, _cyan],
+                                          )
+                                        : null,
+                                    color: selected
+                                        ? null
+                                        : AtkPalette.fieldOutline,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
-                ),
-
-                // CTA Button
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 8, 32, 28),
-                  child: ResponsiveContent(
-                    maxWidth: 520,
-                    child: ResponsiveAction(
-                      height: 56,
-                      child: FilledButton(
-                        onPressed: () => _next(page),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _indigo,
-                          overlayColor: Colors.transparent,
-                          elevation: 4,
-                          shadowColor: _indigo.withValues(alpha: 0.4),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                      );
+                    }),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(32, 8, 32, 28),
+                    child: ResponsiveContent(
+                      maxWidth: 520,
+                      child: ResponsiveAction(
+                        height: 56,
+                        child: FilledButton(
+                          onPressed: () => _next(page),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _indigo,
+                            overlayColor: Colors.transparent,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          isLast ? 'Get started' : 'Next',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.3,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  isLast ? 'Get started' : 'Next',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(LucideIcons.arrowRight, size: 18),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -182,10 +234,6 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
 class _SlideView extends StatelessWidget {
   final _Slide slide;
   const _SlideView({required this.slide});
-
-  static const _indigo = AtkPalette.brand;
-  static const _slate = AtkPalette.ink;
-  static const _muted = AtkPalette.muted;
 
   @override
   Widget build(BuildContext context) {
@@ -201,50 +249,60 @@ class _SlideView extends StatelessWidget {
 
   Widget _buildContent() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (slide.illustration == null)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: _indigo.withValues(alpha: 0.12),
-                    blurRadius: 32,
-                    offset: const Offset(0, 8),
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AtkPalette.surface,
+              border: Border.all(color: slide.accent.withValues(alpha: 0.16)),
+              boxShadow: AtkPalette.elevatedShadow(slide.accent),
+            ),
+            child: slide.illustration == null
+                ? const NovtekLogoIcon(size: 86)
+                : AtkPortalArt(
+                    illustration: slide.illustration!,
+                    size: 112,
+                    backgroundColor: slide.tint,
                   ),
-                ],
-              ),
-              child: const NovtekLogoIcon(size: 88),
-            )
-          else
-            AtkPortalArt(illustration: slide.illustration!, size: 128),
-          const SizedBox(height: 36),
+          ),
+          const SizedBox(height: 28),
+          AtkPillBadge(
+            icon: slide.badgeIcon,
+            label: slide.eyebrow,
+            color: slide.accent,
+            backgroundColor: slide.tint,
+          ),
+          const SizedBox(height: 16),
           Text(
             slide.title,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: _slate,
-              fontSize: 26,
-              height: 1.25,
+              fontFamily: 'Inter',
+              color: AtkPalette.ink,
+              fontSize: 28,
+              height: 1.2,
               fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
+              letterSpacing: -0.6,
             ),
           ),
-          const SizedBox(height: 14),
-          Text(
-            slide.text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: _muted, fontSize: 15, height: 1.55),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Text(
+              slide.text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                color: AtkPalette.muted,
+                fontSize: 15.5,
+                height: 1.6,
+              ),
+            ),
           ),
-          if (slide.artist case final artist?) ...[
-            const SizedBox(height: 12),
-            FlaticonCredit(artist: artist),
-          ],
         ],
       ),
     );
@@ -253,13 +311,19 @@ class _SlideView extends StatelessWidget {
 
 class _Slide {
   final AtkPortalIllustration? illustration;
-  final FlaticonArtist? artist;
+  final String eyebrow;
   final String title;
   final String text;
+  final Color accent;
+  final Color tint;
+  final IconData badgeIcon;
   const _Slide({
     this.illustration,
-    this.artist,
+    required this.eyebrow,
     required this.title,
     required this.text,
+    required this.accent,
+    required this.tint,
+    required this.badgeIcon,
   });
 }

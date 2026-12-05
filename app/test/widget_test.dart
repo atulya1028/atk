@@ -32,7 +32,6 @@ void main() {
     await tester.tap(find.byTooltip('Slide 3 of 3'));
     await tester.pumpAndSettle();
     expect(find.text('Get support when you need it'), findsOneWidget);
-    expect(find.text('Icons by Pickolab Studio on Flaticon'), findsOneWidget);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your portal'), findsOneWidget);
@@ -67,7 +66,6 @@ void main() {
         AssetImage('assets/icons/doctor.png'),
       ]),
     );
-    expect(find.text('Icons by Pickolab Studio on Flaticon'), findsNothing);
     expect(find.byKey(const ValueKey('patient_email_field')), findsNothing);
   });
 

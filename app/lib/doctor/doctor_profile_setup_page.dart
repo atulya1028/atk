@@ -226,9 +226,13 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
           ),
         ),
         title: const Text('Doctor Registration'),
-        backgroundColor: Colors.white,
-        foregroundColor: _secondaryColor,
-        elevation: 1,
+        backgroundColor: AtkPalette.surface,
+        foregroundColor: AtkPalette.ink,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AtkPalette.outline),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -246,21 +250,11 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
               children: [
                 // Header banner
                 Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_primaryColor, _secondaryColor],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _primaryColor.withValues(alpha: 0.2),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    gradient: AtkPalette.doctorHeroGradient,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: AtkPalette.elevatedShadow(_primaryColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

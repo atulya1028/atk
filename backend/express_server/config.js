@@ -28,24 +28,24 @@ if (
 export const emailEnabled = configuredMailKeys.length === mailConfig.length;
 export const production = process.env.NODE_ENV === "production";
 
-if (production) {
-  if (!emailEnabled) {
-    throw new Error("SMTP email credentials are required in production");
-  }
-  if (
-    !(process.env.APP_ORIGINS || "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean).length
-  ) {
-    throw new Error("Set APP_ORIGINS explicitly in production");
-  }
-}
-
 const origins = (process.env.APP_ORIGINS || "")
   .split(",")
   .map((x) => x.trim())
   .filter(Boolean);
+
+if (production) {
+  if (!emailEnabled) {
+    throw new Error("SMTP email credentials are required in production");
+  }
+  if (!origins.length) {
+    throw new Error("Set APP_ORIGINS explicitly in production");
+  }
+  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+    throw new Error(
+      "ADMIN_EMAIL and ADMIN_PASSWORD are required in production",
+    );
+  }
+}
 
 export const isAllowedOrigin = (origin) => {
   if (!origin) return true;

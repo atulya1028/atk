@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Gives role and metric icons a consistent shape and optical size.
+/// Gives role and metric icons a consistent shape, hairline border, and optical size.
 class AtkIconBadge extends StatelessWidget {
   const AtkIconBadge({
     super.key,
@@ -22,7 +22,8 @@ class AtkIconBadge extends StatelessWidget {
     decoration: BoxDecoration(
       color: backgroundColor ?? color.withValues(alpha: 0.10),
       borderRadius: BorderRadius.circular(size * 0.28),
+      border: Border.all(color: color.withValues(alpha: 0.16)),
     ),
-    child: Icon(icon, size: size * 0.52, color: color),
+    child: Icon(icon, size: size * 0.50, color: color),
   );
 }

@@ -1,7 +1,8 @@
+import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A consistent back control for portal headers and nested screens.
+/// A consistent circular back control for portal headers and nested screens.
 class BackNavigationButton extends StatelessWidget {
   const BackNavigationButton({
     super.key,
@@ -29,8 +30,13 @@ class BackNavigationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = onDark ? Colors.white : const Color(0xFF253550);
-    final background = onDark ? const Color(0x20FFFFFF) : const Color(0xFFEDF2F9);
+    final foreground = onDark ? Colors.white : AtkPalette.ink;
+    final background = onDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : AtkPalette.surface;
+    final border = onDark
+        ? Colors.white.withValues(alpha: 0.22)
+        : AtkPalette.outline;
     final action = enabled ? onPressed ?? () => _goBack(context) : null;
 
     return IconButton(
@@ -40,9 +46,9 @@ class BackNavigationButton extends StatelessWidget {
         foregroundColor: foreground,
         backgroundColor: background,
         fixedSize: const Size(44, 44),
-        shape: const CircleBorder(),
+        shape: CircleBorder(side: BorderSide(color: border)),
       ),
-      icon: const Icon(LucideIcons.chevronLeft, size: 24),
+      icon: const Icon(LucideIcons.chevronLeft, size: 22),
     );
   }
 }

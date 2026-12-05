@@ -50,8 +50,6 @@ dependencies:
   flutter_bloc: ^9.1.1
   lottie: ^3.8.2
   lucide_flutter: 1.87.0
-  url_launcher: ^6.3.2
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

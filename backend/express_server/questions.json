@@ -50,7 +50,7 @@
     "SectionSlug": "identifying_data",
     "SectionOrder": 1,
     "Question": "What is your relationship to the person providing information (if applicable)?",
-    "Answer options": "- Spouse/partner\n- Parent\n- Sibling\n- Child\n- Other",
+    "Answer options": "- Spouse/partner\n- Parent\n- Sibling\n- Child\n- Myself",
     "Logic Builder": "Always show"
   },
   {

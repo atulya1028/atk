@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _patientToken = 'header.eyJyb2xlIjoidXNlciJ9.signature';
 const _doctorToken = 'header.eyJyb2xlIjoiZG9jdG9yIn0.signature';
@@ -53,9 +54,18 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1440, 1200);
     addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({'atk_doctor_token': _doctorToken});
 
     const localPatient = {'name': 'Area Patient', 'pinCode': '302017'};
+    const areaCriticalPatient = {
+      'name': 'Area Critical Patient',
+      'pinCode': '302017',
+      'isCriticalRisk': true,
+      'assessmentCount': 1,
+      'maxScore': 42,
+      'latestAssessmentCompletedAt': '2026-12-02T14:30:00',
+    };
     const criticalPatient = {
       'name': 'Outside Critical Patient',
       'pinCode': '302099',
@@ -73,41 +83,69 @@ void main() {
       () async {
         await tester.pumpWidget(const MaterialApp(home: DoctorDashboardPage()));
         await tester.pumpAndSettle();
-        expect(find.text('Area (1)'), findsOneWidget);
+        expect(find.text('All Patients (4)'), findsOneWidget);
+        final outsideCriticalRow = find.text('Outside Critical Patient');
+        final areaRow = find.text('Area Patient');
+        expect(
+          tester.getTopLeft(outsideCriticalRow).dy,
+          lessThan(tester.getTopLeft(areaRow).dy),
+        );
+
+        await tester.tap(find.text('Area Patients'));
+        await tester.pumpAndSettle();
+        expect(find.text('Area (2)'), findsOneWidget);
         expect(find.text('Area Patient'), findsOneWidget);
+        expect(find.text('Area Critical Patient'), findsOneWidget);
         expect(find.text('Outside Critical Patient'), findsNothing);
+        final areaCriticalRow = find.text('Area Critical Patient');
+        expect(
+          tester.getTopLeft(areaCriticalRow).dy,
+          lessThan(tester.getTopLeft(areaRow).dy),
+        );
 
         await tester.tap(find.text('Critical Risk'));
         await tester.pumpAndSettle();
-        expect(find.text('Critical (1)'), findsOneWidget);
+        expect(find.text('Critical (2)'), findsOneWidget);
         expect(find.text('Outside Critical Patient'), findsOneWidget);
+        expect(find.text('Area Critical Patient'), findsOneWidget);
         expect(find.text('Area Patient'), findsNothing);
-        expect(find.textContaining('1 submission(s)'), findsOneWidget);
+        expect(find.textContaining('1 submission(s)'), findsNWidgets(2));
         expect(
           find.text('Latest assessment • Wednesday, December 2, 2026 • 2:30 PM'),
-          findsOneWidget,
+          findsNWidgets(2),
         );
 
         await tester.tap(find.text('All Patients'));
         await tester.pumpAndSettle();
-        expect(find.text('All (3)'), findsOneWidget);
+        expect(find.text('All (4)'), findsOneWidget);
         expect(
           find.text('Registered • Tuesday, December 1, 2026 • 9:15 AM'),
           findsOneWidget,
         );
         final criticalRow = find.text('Outside Critical Patient');
-        final areaRow = find.text('Area Patient');
+        final allAreaRow = find.text('Area Patient');
         final noPincodeRow = find.text('Patient Without Pincode');
-        expect(tester.getTopLeft(criticalRow).dy, lessThan(tester.getTopLeft(areaRow).dy));
-        expect(tester.getTopLeft(areaRow).dy, lessThan(tester.getTopLeft(noPincodeRow).dy));
+        expect(
+          tester.getTopLeft(criticalRow).dy,
+          lessThan(tester.getTopLeft(allAreaRow).dy),
+        );
+        expect(
+          tester.getTopLeft(allAreaRow).dy,
+          lessThan(tester.getTopLeft(noPincodeRow).dy),
+        );
       },
       () => MockClient((request) async {
         expect(request.url.path, '/doctor/patients');
         return http.Response(jsonEncode({
           'doctor': {'name': 'Doctor Tester', 'servicePincode': '302017'},
           'doctorPincodes': ['302017'],
-          'patients': [localPatient],
-          'allPatients': [localPatient, criticalPatient, noPincodePatient],
+          'patients': [localPatient, areaCriticalPatient],
+          'allPatients': [
+            localPatient,
+            criticalPatient,
+            areaCriticalPatient,
+            noPincodePatient,
+          ],
         }), 200);
       }),
     );

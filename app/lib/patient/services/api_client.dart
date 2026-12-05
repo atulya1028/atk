@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:atk/common/services/http_helpers.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'app_storage.dart';
 
@@ -11,8 +10,6 @@ class ApiClient {
   ApiClient._();
 
   static const String ec2BaseUrl = 'https://novtekatk.51.20.4.247.nip.io';
-  // Legacy build-time/local URL overrides disabled so only the single AWS EC2 URL is active:
-  // static const _configuredBaseUrl = String.fromEnvironment('ATK_API_URL');
   static String? _cachedDisplayName;
   static final _profileUpdates =
       StreamController<Map<String, dynamic>>.broadcast();
@@ -21,7 +18,7 @@ class ApiClient {
   static Stream<Map<String, dynamic>> get profileUpdates =>
       _profileUpdates.stream;
 
-  static String get baseUrl => _baseUrl;
+  static const String baseUrl = ec2BaseUrl;
 
   /// Clears any legacy custom base URL override so requests always use the single EC2 endpoint.
   static Future<void> loadSavedBaseUrl() async {
@@ -30,24 +27,13 @@ class ApiClient {
     } catch (_) {}
   }
 
-  static String get _baseUrl => ec2BaseUrl;
-
-  static void _requireSecureTransport() {
-    final parsed = Uri.tryParse(_baseUrl);
-    if (kReleaseMode &&
-        !AtkHttpHelpers.isLocalOrAllowedHttpHost(parsed) &&
-        parsed?.scheme != 'https') {
-      throw const ApiException('The production API must use HTTPS.');
-    }
-  }
-
   static Future<Map<String, dynamic>> _request(
     String path, {
     String method = 'POST',
     Map<String, dynamic>? body,
     bool authenticated = false,
   }) async {
-    _requireSecureTransport();
+    AtkHttpHelpers.requireSecureTransport(baseUrl);
     final headers = <String, String>{'Content-Type': 'application/json'};
     if (authenticated) {
       final token = await AppStorage.read(key: 'atk_access_token');
@@ -55,7 +41,7 @@ class ApiClient {
       headers['Authorization'] = 'Bearer $token';
     }
 
-    final uri = Uri.parse('$_baseUrl$path');
+    final uri = Uri.parse('$baseUrl$path');
     Future<http.Response> send() => (switch (method) {
       'GET' => http.get(uri, headers: headers),
       'PUT' => http.put(uri, headers: headers, body: jsonEncode(body)),
@@ -249,7 +235,7 @@ class ApiClient {
   }
 
   static Future<bool> _refreshSession() => AtkHttpHelpers.refreshSession(
-    baseUrl: _baseUrl,
+    baseUrl: baseUrl,
     lockKey: 'atk_refresh_token',
     expectedRole: 'user',
     readRefreshToken: () => AppStorage.read(key: 'atk_refresh_token'),

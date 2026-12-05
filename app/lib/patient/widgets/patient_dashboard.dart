@@ -58,18 +58,12 @@ class PatientProfileMenu extends StatelessWidget {
         ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AtkPalette.surface,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: const Color(0xFFDCE5E5)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A000000),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
+          border: Border.all(color: AtkPalette.outline),
+          boxShadow: AtkPalette.cardShadow(),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -80,8 +74,9 @@ class PatientProfileMenu extends StatelessWidget {
               child: Text(
                 initial,
                 style: TextStyle(
+                  fontFamily: 'Inter',
                   color: color,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   fontSize: 13,
                 ),
               ),
@@ -93,17 +88,18 @@ class PatientProfileMenu extends StatelessWidget {
                 firstName,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: AtkPalette.clinicalInk,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
+                  fontFamily: 'Inter',
+                  color: AtkPalette.ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
                 ),
               ),
             ),
             const SizedBox(width: 4),
             const Icon(
               LucideIcons.chevronDown,
-              size: 18,
-              color: Color(0xFF5A6B69),
+              size: 16,
+              color: AtkPalette.muted,
             ),
           ],
         ),
@@ -232,7 +228,9 @@ class PatientMobileDrawer extends StatelessWidget {
                     padding: isShort
                         ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
                         : const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                    decoration: BoxDecoration(color: color),
+                    decoration: const BoxDecoration(
+                      gradient: AtkPalette.patientHeroGradient,
+                    ),
                     child: isShort
                         ? Row(
                             children: [
@@ -413,27 +411,45 @@ class PatientDashboard extends StatelessWidget {
         child: IndexedStack(index: tab, children: [home, progress, account]),
       ),
       bottomNavigationBar: isWide
-          ? NoSplashMenuWrapper(
-              child: BottomNavigationBar(
-                currentIndex: tab,
-                onTap: onTabSelected,
-                type: BottomNavigationBarType.fixed,
-                selectedItemColor: color,
-                unselectedItemColor: Colors.grey,
-                items: const [
-                  BottomNavigationBarItem(
-                    icon: Icon(LucideIcons.house),
-                    label: 'Home',
+          ? Container(
+              decoration: const BoxDecoration(
+                color: AtkPalette.surface,
+                border: Border(top: BorderSide(color: AtkPalette.outline)),
+              ),
+              child: NoSplashMenuWrapper(
+                child: BottomNavigationBar(
+                  currentIndex: tab,
+                  onTap: onTabSelected,
+                  type: BottomNavigationBarType.fixed,
+                  backgroundColor: AtkPalette.surface,
+                  elevation: 0,
+                  selectedItemColor: color,
+                  unselectedItemColor: AtkPalette.muted,
+                  selectedLabelStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
                   ),
-                  BottomNavigationBarItem(
-                    icon: Icon(LucideIcons.list),
-                    label: 'View Progress',
+                  unselectedLabelStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
                   ),
-                  BottomNavigationBarItem(
-                    icon: Icon(LucideIcons.contactRound),
-                    label: 'Account',
-                  ),
-                ],
+                  items: const [
+                    BottomNavigationBarItem(
+                      icon: Icon(LucideIcons.house),
+                      label: 'Home',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(LucideIcons.list),
+                      label: 'View Progress',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(LucideIcons.contactRound),
+                      label: 'Account',
+                    ),
+                  ],
+                ),
               ),
             )
           : null,
@@ -465,29 +481,30 @@ class DashboardActionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(15),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(15),
-            boxShadow: [
-              BoxShadow(
-                color: color.withAlpha(77),
-                blurRadius: 12,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [color, Color.lerp(color, AtkPalette.ink, 0.22)!],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: AtkPalette.elevatedShadow(color),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: const BoxDecoration(
-                  color: Color(0x33FFFFFF),
-                  shape: BoxShape.circle,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 24),
+                child: Icon(icon, color: Colors.white, size: 22),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,26 +512,39 @@ class DashboardActionTile extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
+                        fontFamily: 'Inter',
                         color: Colors.white,
                         fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       description,
-                      style: const TextStyle(
-                        color: Color(0xE6FFFFFF),
-                        fontSize: 12.5,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontSize: 13,
+                        height: 1.4,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
-                LucideIcons.arrowRight,
-                color: Colors.white,
-                size: 20,
+              const SizedBox(width: 12),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  LucideIcons.arrowRight,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
             ],
           ),
@@ -630,52 +660,78 @@ class PatientDashboardHome extends StatelessWidget {
           40,
         ),
         children: [
-          // ---- header ----
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 28,
-                backgroundColor: _primary,
-                child: Icon(
-                  LucideIcons.flower2,
-                  color: Colors.white,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Welcome, $first',
-                      style: const TextStyle(
-                        color: _dark,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+          // ---- hero welcome header ----
+          Container(
+            padding: EdgeInsets.all(isWide ? 24 : 18),
+            decoration: BoxDecoration(
+              color: AtkPalette.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AtkPalette.outline),
+              boxShadow: AtkPalette.cardShadow(),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [_primary, AtkPalette.cyan],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _primary.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    _CategoryChip(
-                      label: category,
-                      icon: categoryIcon,
-                      onTap: () =>
-                          Navigator.pushNamed(context, '/path_selection'),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: const Icon(
+                    LucideIcons.flower2,
+                    color: Colors.white,
+                    size: 26,
+                  ),
                 ),
-              ),
-              if (isWide)
-                PatientProfileMenu(
-                  firstName: first,
-                  color: _primary,
-                  onLogout: onLogout,
-                  onOpenAccount: onOpenAccount,
-                  onProfileUpdated: onProfileUpdated,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Welcome, $first',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          color: AtkPalette.ink,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      _CategoryChip(
+                        label: category,
+                        icon: categoryIcon,
+                        onTap: () =>
+                            Navigator.pushNamed(context, '/path_selection'),
+                      ),
+                    ],
+                  ),
                 ),
-            ],
+                if (isWide)
+                  PatientProfileMenu(
+                    firstName: first,
+                    color: _primary,
+                    onLogout: onLogout,
+                    onOpenAccount: onOpenAccount,
+                    onProfileUpdated: onProfileUpdated,
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 22),
 
           // ---- stats ----
           LayoutBuilder(
@@ -728,40 +784,69 @@ class PatientDashboardHome extends StatelessWidget {
 
           // ---- quote ----
           Container(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0D283D3B),
-                  blurRadius: 20,
-                  offset: Offset(0, 10),
-                ),
-              ],
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AtkPalette.clinicalTint, AtkPalette.surface],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: _primary.withValues(alpha: 0.2),
+              ),
+              boxShadow: AtkPalette.cardShadow(_primary),
             ),
-            child: Column(
+            child: Row(
               children: [
-                const Icon(
-                  LucideIcons.quote,
-                  color: Color(0x66197278),
-                  size: 40,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '"$quote"',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: _dark,
-                    fontSize: 16,
-                    fontStyle: FontStyle.italic,
-                    height: 1.4,
+                Container(
+                  width: 4,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: _primary,
+                    borderRadius: BorderRadius.circular(4),
                   ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'DAILY REFLECTION',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: _primary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '"$quote"',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          color: AtkPalette.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          fontStyle: FontStyle.italic,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Icon(
+                  LucideIcons.quote,
+                  color: _primary.withValues(alpha: 0.28),
+                  size: 32,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 26),
 
           // ---- actions ----
           const Text(
@@ -847,26 +932,22 @@ class DashboardStatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
+        color: AtkPalette.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AtkPalette.outline),
+        boxShadow: AtkPalette.cardShadow(),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: color.withAlpha(26),
-              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: color.withValues(alpha: 0.16)),
             ),
             child: Icon(icon, color: color, size: 20),
           ),
@@ -874,9 +955,11 @@ class DashboardStatTile extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              color: color,
-              fontSize: 24,
+              fontFamily: 'Inter',
+              color: AtkPalette.ink,
+              fontSize: 26,
               fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 4),
@@ -885,11 +968,12 @@ class DashboardStatTile extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              height: 1.2,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              color: AtkPalette.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
             ),
           ),
         ],

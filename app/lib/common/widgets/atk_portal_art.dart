@@ -1,6 +1,5 @@
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/link.dart';
 
 enum AtkPortalIllustration { patient, doctor, admin, assessment, support }
 
@@ -21,53 +20,22 @@ class AtkPortalArt extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.18),
+      padding: EdgeInsets.all(size * 0.17),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(color: AtkPalette.outline.withValues(alpha: 0.9)),
+        boxShadow: [
+          BoxShadow(
+            color: AtkPalette.ink.withValues(alpha: 0.05),
+            blurRadius: size * 0.22,
+            offset: Offset(0, size * 0.08),
+          ),
+        ],
       ),
       child: Image.asset(
         'assets/icons/${illustration.name}.png',
         excludeFromSemantics: true,
-      ),
-    );
-  }
-}
-
-enum FlaticonArtist {
-  pickolab('Pickolab Studio', 'authors/pickolab-studio'),
-  assia('Assia Benkerroum', 'free-icon/medical-report_8852627'),
-  designView('Design View', 'free-icon/verified-shield_16416127');
-
-  const FlaticonArtist(this.displayName, this.sourcePath);
-
-  final String displayName;
-  final String sourcePath;
-}
-
-class FlaticonCredit extends StatelessWidget {
-  const FlaticonCredit({super.key, required this.artist});
-
-  final FlaticonArtist artist;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      widthFactor: 1,
-      child: Link(
-        uri: Uri.https('www.flaticon.com', '/${artist.sourcePath}'),
-        target: LinkTarget.blank,
-        builder: (context, followLink) => TextButton(
-          onPressed: followLink,
-          style: TextButton.styleFrom(
-            foregroundColor: AtkPalette.muted,
-            textStyle: const TextStyle(fontSize: 12),
-          ),
-          child: Text(
-            'Icons by ${artist.displayName} on Flaticon',
-            textAlign: TextAlign.center,
-          ),
-        ),
       ),
     );
   }

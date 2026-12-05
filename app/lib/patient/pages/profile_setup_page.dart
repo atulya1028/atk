@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:atk/common/theme/atk_palette.dart';
+import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
+import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:flutter/services.dart';
@@ -231,24 +234,44 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                 ),
               )
             : SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(20.0),
                 child: ResponsiveContent(
-                  maxWidth: 600,
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          widget.isEditing
-                              ? 'Update your personal information below.'
-                              : 'Please complete your profile to continue.',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                  maxWidth: 620,
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AtkPalette.surface,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AtkPalette.outline),
+                      boxShadow: AtkPalette.cardShadow(),
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Align(
+                            alignment: Alignment.centerLeft,
+                            child: AtkPillBadge(
+                              icon: LucideIcons.userCheck,
+                              label: 'PATIENT DEMOGRAPHICS',
+                              color: AtkPalette.brand,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 24),
+                          const SizedBox(height: 12),
+                          Text(
+                            widget.isEditing
+                                ? 'Update your personal information below.'
+                                : 'Please complete your profile to continue.',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AtkPalette.ink,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
                         TextFormField(
                           maxLength: 30,
                           enabled: !state.isSaving,
@@ -433,6 +456,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                     ),
                   ),
                 ),
+              ),
               ),
       ),
     );
