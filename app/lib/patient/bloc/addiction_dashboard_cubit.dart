@@ -25,6 +25,7 @@ class AddictionDashboardState {
     this.detailedScore,
     this.unlockScore = 30,
     this.progress = const SurveyProgressSummary(),
+    this.loadingStatus = false,
     this.openingSurvey = false,
     this.error,
     this.signedOut = false,
@@ -49,6 +50,7 @@ class AddictionDashboardState {
   final int? detailedScore;
   final int unlockScore;
   final SurveyProgressSummary progress;
+  final bool loadingStatus;
   final bool openingSurvey;
   final String? error;
   final bool signedOut;
@@ -75,6 +77,7 @@ class AddictionDashboardState {
     int? detailedScore,
     int? unlockScore,
     SurveyProgressSummary? progress,
+    bool? loadingStatus,
     bool? openingSurvey,
     String? error,
     bool clearError = false,
@@ -100,6 +103,7 @@ class AddictionDashboardState {
     detailedScore: detailedScore ?? this.detailedScore,
     unlockScore: unlockScore ?? this.unlockScore,
     progress: progress ?? this.progress,
+    loadingStatus: loadingStatus ?? this.loadingStatus,
     openingSurvey: openingSurvey ?? this.openingSurvey,
     error: clearError ? null : error ?? this.error,
     signedOut: signedOut ?? this.signedOut,
@@ -147,7 +151,11 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
     }
   }
 
+  int _statusRequest = 0;
+
   Future<void> loadSurveyStatus() async {
+    final request = ++_statusRequest;
+    emit(state.copyWith(loadingStatus: true, clearError: true));
     try {
       final statusFuture = ApiClient.surveyStatus();
       final accountFuture = ApiClient.getAccountProfile().catchError(
@@ -155,7 +163,7 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
       );
       final data = await statusFuture;
       final account = await accountFuture;
-      if (isClosed) return;
+      if (isClosed || request != _statusRequest) return;
       final initial = data['initial'] as Map<String, dynamic>?;
       final summary = SurveyProgressSummary.fromStatusJson(data);
       final stats = data['stats'] as Map<String, dynamic>?;
@@ -185,6 +193,7 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
         ),
       );
     } on ApiException catch (error) {
+      if (isClosed || request != _statusRequest) return;
       if (error.statusCode == 401) {
         await ApiClient.logout();
         if (!isClosed) emit(state.copyWith(signedOut: true));
@@ -192,8 +201,12 @@ class AddictionDashboardCubit extends Cubit<AddictionDashboardState> {
       }
       if (!isClosed) emit(state.copyWith(error: error.message));
     } catch (_) {
-      if (!isClosed) {
+      if (!isClosed && request == _statusRequest) {
         emit(state.copyWith(error: 'Could not load your survey status.'));
+      }
+    } finally {
+      if (!isClosed && request == _statusRequest) {
+        emit(state.copyWith(loadingStatus: false));
       }
     }
   }

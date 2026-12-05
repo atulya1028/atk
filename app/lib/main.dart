@@ -47,16 +47,45 @@ Future<void> main() async {
     platformRoute: WidgetsBinding.instance.platformDispatcher.defaultRouteName,
     webUri: browserUri,
   );
-  final startup = await SessionRouter.resolveStartupDestination(
-    requestedRoute: requestedRoute,
-  );
   runApp(
-    MyApp(
-      initialRoute: startup.route,
-      initialEmail: startup.email,
-      initialResetToken: SessionRouter.passwordResetToken(browserUri),
+    _StartupApp(
+      destination: SessionRouter.resolveStartupDestination(
+        requestedRoute: requestedRoute,
+      ).asStream(),
+      resetToken: SessionRouter.passwordResetToken(browserUri),
     ),
   );
+}
+
+class _StartupApp extends StatelessWidget {
+  const _StartupApp({required this.destination, required this.resetToken});
+
+  final Stream<SessionStartupDestination> destination;
+  final String? resetToken;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<SessionStartupDestination>(
+      stream: destination,
+      builder: (context, snapshot) {
+        final startup = snapshot.data;
+        if (startup != null || snapshot.hasError) {
+          return MyApp(
+            initialRoute: startup?.route ?? '/login',
+            initialEmail: startup?.email ?? '',
+            initialResetToken: resetToken,
+          );
+        }
+        return const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          initialRoute: '/',
+          home: Scaffold(
+            body: LottieLoadingView(message: 'Starting Novtek ATK…'),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -423,7 +452,7 @@ class _PortalSessionGate extends StatefulWidget {
 }
 
 class _PortalSessionGateState extends State<_PortalSessionGate> {
-  late final Future<bool> _authorized = _checkSession();
+  late final Stream<bool> _authorized = _checkSession().asStream();
 
   Future<bool> _checkSession() async {
     try {
@@ -435,8 +464,8 @@ class _PortalSessionGateState extends State<_PortalSessionGate> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<bool>(
-    future: _authorized,
+  Widget build(BuildContext context) => StreamBuilder<bool>(
+    stream: _authorized,
     builder: (context, snapshot) {
       if (snapshot.data == true) return widget.pageBuilder(context);
       if (snapshot.data == false && ModalRoute.isCurrentOf(context) == true) {

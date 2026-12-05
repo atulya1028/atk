@@ -257,12 +257,14 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
         onProfileUpdated: _loadName,
         actions: [
           if (state.loadingStatus)
-            const DashboardActionTile(
-              icon: LucideIcons.hourglass,
-              title: 'Checking Assessment Status…',
-              description: 'Verifying your Initial Assessment progress.',
-              color: AtkPalette.muted,
-              onTap: null,
+            const LottieLoadingView(
+              size: 44,
+              message: 'Checking assessment status…',
+            )
+          else if (state.openingAssessment)
+            const LottieLoadingView(
+              size: 44,
+              message: 'Opening assessment…',
             )
           else if (!state.progress.mentalUnlocked)
             DashboardActionTile(
@@ -276,20 +278,18 @@ class _MentalHealthPageState extends State<MentalHealthPage> {
           else
             DashboardActionTile(
               icon: LucideIcons.brain,
-              title: state.openingAssessment
-                  ? 'Opening assessment…'
-                  : switch (state.assessmentStatus) {
-                      'IN_PROGRESS' => 'Resume Mental Assessment',
-                      'COMPLETED' => 'Retake Mental Assessment',
-                      _ => 'Start Mental Assessment',
-                    },
+              title: switch (state.assessmentStatus) {
+                'IN_PROGRESS' => 'Resume Mental Assessment',
+                'COMPLETED' => 'Retake Mental Assessment',
+                _ => 'Start Mental Assessment',
+              },
               description: state.assessmentStatus == 'IN_PROGRESS'
                   ? 'Continue where you left off.'
                   : state.assessmentStatus == 'COMPLETED'
                       ? 'Completed • Score: ${state.score ?? 0} pts'
                       : 'Initial score ${state.progress.initialScore ?? state.progress.unlockScore} pts • Mental Assessment unlocked.',
               color: teal,
-              onTap: state.openingAssessment ? null : _openMentalAssessment,
+              onTap: _openMentalAssessment,
             ),
         ],
       ),

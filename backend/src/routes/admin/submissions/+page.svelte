@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LottieLoadingIndicator from '$lib/components/LottieLoadingIndicator.svelte';
 	import type { PageData } from './$types';
 	let { data } = $props<{ data: PageData }>();
 
@@ -523,8 +524,8 @@
 
 				<div class="flex-1 space-y-6 overflow-y-auto bg-slate-50/30 p-8">
 					{#if isLoading}
-						<div class="flex h-full flex-col items-center justify-center space-y-4">
-							<div class="h-8 w-8 animate-spin rounded-full border-3 border-indigo-600 border-t-transparent"></div>
+						<div role="status" class="flex h-full flex-col items-center justify-center space-y-4">
+							<LottieLoadingIndicator />
 							<p class="text-xs font-black tracking-[0.2em] text-slate-400 uppercase">
 								Loading Submission Records...
 							</p>

@@ -42,7 +42,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   _DashboardData? _latestData;
   int _requestId = 0;
 
-  int _selectedFilterIndex = 0; // 0: Area, 1: Critical, 2: All
+  int _selectedFilterIndex = 2; // 0: Area, 1: Critical, 2: All
 
   static const Color _primaryColor = AtkPalette.clinical;
   static const Color _secondaryColor = AtkPalette.clinicalInk;
@@ -564,17 +564,17 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
   }
 
   List<dynamic> _displayedPatients(_DashboardData data) {
-    if (_selectedFilterIndex == 0) {
-      return data.matchingPatients;
-    }
-    final allPatients = data.allPatients;
-    final criticalPatients = allPatients.where((p) => p['isCriticalRisk'] == true);
+    final patients =
+        _selectedFilterIndex == 0 ? data.matchingPatients : data.allPatients;
+    final criticalPatients = patients.where(
+      (patient) => patient['isCriticalRisk'] == true,
+    );
     if (_selectedFilterIndex == 1) {
       return criticalPatients.toList();
     }
     return [
       ...criticalPatients,
-      ...allPatients.where((p) => p['isCriticalRisk'] != true),
+      ...patients.where((patient) => patient['isCriticalRisk'] != true),
     ];
   }
 

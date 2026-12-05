@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/models/survey_progress.dart';
 import 'package:atk/patient/services/api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
+import '../../common/widgets/lottie_progress_widgets.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 
 class PathSelectionPage extends StatefulWidget {
@@ -18,38 +17,31 @@ class PathSelectionPage extends StatefulWidget {
 class _PathSelectionPageState extends State<PathSelectionPage> {
   static const _slate = AtkPalette.ink;
 
-  final _updates = StreamController<SurveyProgressSummary>.broadcast();
-  SurveyProgressSummary _progress = const SurveyProgressSummary();
+  late final Stream<SurveyProgressSummary> _progress = _loadProgress();
 
-  @override
-  void initState() {
-    super.initState();
-    _loadProgress();
-  }
-
-  Future<void> _loadProgress() async {
+  Stream<SurveyProgressSummary> _loadProgress() async* {
     try {
       final status = await ApiClient.surveyStatus();
-      if (!mounted) return;
-      _progress = SurveyProgressSummary.fromStatusJson(status);
-      _updates.add(_progress);
-    } on ApiException {
-      // Keeps locked default until Initial status is confirmed.
-    } catch (_) {}
-  }
-
-  @override
-  void dispose() {
-    _updates.close();
-    super.dispose();
+      yield SurveyProgressSummary.fromStatusJson(status);
+    } catch (_) {
+      // Keep the locked default if Initial Assessment status is unavailable.
+      yield const SurveyProgressSummary();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<SurveyProgressSummary>(
-      stream: _updates.stream,
-      initialData: _progress,
-      builder: (context, snapshot) => _buildPage(context, snapshot.requireData),
+      stream: _progress,
+      builder: (context, snapshot) {
+        final progress = snapshot.data;
+        if (progress == null) {
+          return const Scaffold(
+            body: LottieLoadingView(message: 'Loading assessment options…'),
+          );
+        }
+        return _buildPage(context, progress);
+      },
     );
   }
 

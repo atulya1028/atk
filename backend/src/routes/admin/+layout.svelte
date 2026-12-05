@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LottieLoadingIndicator from '$lib/components/LottieLoadingIndicator.svelte';
 	import { page } from '$app/state';
 	import type { LayoutData } from './$types';
 
@@ -586,8 +587,8 @@
 			<!-- Modal Body -->
 			<div class="flex-1 overflow-y-auto p-6 space-y-6">
 				{#if isLoadingAwsStatus}
-					<div class="flex h-64 flex-col items-center justify-center space-y-3">
-						<div class="h-8 w-8 animate-spin rounded-full border-3 border-indigo-600 border-t-transparent"></div>
+					<div role="status" class="flex h-64 flex-col items-center justify-center space-y-3">
+						<LottieLoadingIndicator />
 						<p class="text-xs font-bold text-slate-500">Querying AWS RDS, SES and telemetry endpoints...</p>
 					</div>
 				{:else if awsStatusData}

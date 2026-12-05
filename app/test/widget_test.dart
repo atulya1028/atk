@@ -6,6 +6,7 @@ import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
@@ -298,6 +299,7 @@ void main() {
   testWidgets('protected navigation requires the owning portal session', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({
       'atk_access_token': 'header.eyJyb2xlIjoidXNlciJ9.signature',
     });

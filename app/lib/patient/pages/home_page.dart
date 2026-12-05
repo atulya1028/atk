@@ -98,8 +98,13 @@ class HomePage extends StatelessWidget {
         child: IndexedStack(
           index: state.selectedTab,
           children: [
-            _dashboard(context, state),
-            _progressTab(context, state),
+            if (state.loading) ...[
+              const LottieLoadingView(message: 'Loading your dashboard…'),
+              const LottieLoadingView(message: 'Loading your progress…'),
+            ] else ...[
+              _dashboard(context, state),
+              _progressTab(context, state),
+            ],
             ProfileScreen(
               onLogout: () => _logout(context),
               onProfileUpdated: () =>

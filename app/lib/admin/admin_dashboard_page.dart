@@ -107,6 +107,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   final String _currentCategory = ''; // Overview shows all paths together.
   final String _analyticsCategory = 'ALL';
   String _surveyEditorCategory = 'ADDICTION';
+  bool _isLoadingSurveyEditor = false;
+  bool _surveyEditorLoadFailed = false;
 
   bool _isLoading = true;
   bool _isRefreshing = false;
@@ -136,10 +138,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   // Survey Editor selection
   String? _selectedSectionKey;
   String _questionSearch = '';
-
-  // AWS Diagnostics state
-  Map<String, dynamic> _diagnosticsData = {};
-  String? _diagnosticsError;
 
   int get _riskThreshold {
     final settings = _surveyEditor['settings'];
@@ -346,6 +344,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   Future<void> _loadSurveyEditor() async {
     final request = ++_surveyEditorRequest;
+    _updateState(() {
+      _isLoadingSurveyEditor = true;
+      _surveyEditorLoadFailed = false;
+    });
     try {
       final data = await AdminService.getSurveyEditor(category: _surveyEditorCategory);
       if (mounted && request == _surveyEditorRequest) {
@@ -367,12 +369,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       Navigator.of(context).pushNamedAndRemoveUntil('/admin', (_) => false);
     } catch (e) {
       if (mounted && request == _surveyEditorRequest) {
+        _updateState(() => _surveyEditorLoadFailed = true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to load survey editor: ${e.toString().replaceFirst('Exception: ', '')}'),
             backgroundColor: _rose600,
           ),
         );
+      }
+    } finally {
+      if (mounted && request == _surveyEditorRequest) {
+        _updateState(() => _isLoadingSurveyEditor = false);
       }
     }
   }
@@ -399,276 +406,280 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   // AWS DIAGNOSTICS MODAL
   // =========================================================================
   Future<void> _openAwsDiagnosticsModal() async {
-    _diagnosticsError = null;
-    try {
-      final diag = await AdminService.getDiagnostics();
-      if (mounted) _updateState(() => _diagnosticsData = diag);
-    } catch (e) {
-      if (mounted) {
-        _updateState(() {
-          _diagnosticsData = <String, dynamic>{};
-          _diagnosticsError = e.toString().replaceFirst('Exception: ', '');
-        });
-      }
-    }
-
-    if (!mounted) return;
-
+    final diagnostics = AdminService.getDiagnostics().asStream();
     await showSelectableDialog(
       context: context,
-      builder: (ctx) {
-        bool isSendingTestEmail = false;
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final hasError = _diagnosticsError != null;
-            final db = (_diagnosticsData['database'] as Map<String, dynamic>?) ?? {};
-            final aws = (_diagnosticsData['aws'] as Map<String, dynamic>?) ?? {};
-            final sys = (_diagnosticsData['system'] as Map<String, dynamic>?) ?? {};
-            final mem = (sys['memoryMb'] as Map<String, dynamic>?) ?? {};
-            final metrics = (_diagnosticsData['metrics'] as Map<String, dynamic>?) ?? {};
-            final latency = hasError ? 'Unavailable' : (db['latencyMs'] ?? 'N/A').toString();
-            final sesStatus = hasError ? 'Unavailable' : (aws['status'] ?? 'Configured').toString();
-            final uptime = hasError ? 'Unavailable' : (sys['uptimeFormatted'] ?? 'N/A').toString();
-            final nodeVer = hasError ? 'Unavailable' : (sys['nodeVersion'] ?? 'N/A').toString();
-            final heapUsed = mem['heapUsed']?.toString() ?? 'N/A';
-            final heapTotal = mem['heapTotal']?.toString() ?? 'N/A';
+      builder: (context) => StreamBuilder<Map<String, dynamic>>(
+        stream: diagnostics,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData && !snapshot.hasError) {
+            return const Dialog(
+              child: LottieLoadingView(message: 'Loading cloud diagnostics…'),
+            );
+          }
+          return _buildDiagnosticsDialog(
+            snapshot.data ?? const {},
+            snapshot.error?.toString().replaceFirst('Exception: ', ''),
+          );
+        },
+      ),
+    );
+  }
 
-            return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildDiagnosticsDialog(
+    Map<String, dynamic> diagnostics,
+    String? error,
+  ) {
+    bool isSendingTestEmail = false;
+    return StatefulBuilder(
+      builder: (ctx, setModalState) {
+        final hasError = error != null;
+        final db = (diagnostics['database'] as Map<String, dynamic>?) ?? {};
+        final aws = (diagnostics['aws'] as Map<String, dynamic>?) ?? {};
+        final sys = (diagnostics['system'] as Map<String, dynamic>?) ?? {};
+        final mem = (sys['memoryMb'] as Map<String, dynamic>?) ?? {};
+        final metrics = (diagnostics['metrics'] as Map<String, dynamic>?) ?? {};
+        final latency = hasError ? 'Unavailable' : (db['latencyMs'] ?? 'N/A').toString();
+        final sesStatus = hasError ? 'Unavailable' : (aws['status'] ?? 'Configured').toString();
+        final uptime = hasError ? 'Unavailable' : (sys['uptimeFormatted'] ?? 'N/A').toString();
+        final nodeVer = hasError ? 'Unavailable' : (sys['nodeVersion'] ?? 'N/A').toString();
+        final heapUsed = mem['heapUsed']?.toString() ?? 'N/A';
+        final heapTotal = mem['heapTotal']?.toString() ?? 'N/A';
+
+        return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: hasError ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(12)),
-                              child: Icon(
-                                hasError ? LucideIcons.cloudOff : LucideIcons.cloudCheck,
-                                color: hasError ? _rose600 : _indigo600,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('AWS & Cloud Health Diagnostics', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _adminPrimary)),
-                                  Text('Live telemetry for PostgreSQL, SES Gateway & Node Host', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(LucideIcons.x),
-                              onPressed: () => Navigator.of(ctx).pop(),
-                            ),
-                          ],
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: hasError ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(12)),
+                          child: Icon(
+                            hasError ? LucideIcons.cloudOff : LucideIcons.cloudCheck,
+                            color: hasError ? _rose600 : _indigo600,
+                            size: 24,
+                          ),
                         ),
-                        const SizedBox(height: 16),
-                        if (hasError) ...[
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('AWS & Cloud Health Diagnostics', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _adminPrimary)),
+                              Text('Live telemetry for PostgreSQL, SES Gateway & Node Host', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(LucideIcons.x),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (hasError) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: _rose50,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _rose600.withValues(alpha: 0.3)),
+                        ),
+                        child: Text(
+                          'Diagnostics unavailable: $error',
+                          style: const TextStyle(color: _rose600, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+
+                    // PostgreSQL Latency
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(LucideIcons.database, color: hasError ? _rose600 : _emerald600, size: 28),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('PostgreSQL Database Engine', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                Text('Latency ping test (SELECT 1 round-trip)', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                              ],
+                            ),
+                          ),
                           Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: _rose50,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: _rose600.withValues(alpha: 0.3)),
-                            ),
-                            child: Text(
-                              'Diagnostics unavailable: $_diagnosticsError',
-                              style: const TextStyle(color: _rose600, fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: hasError ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(8)),
+                            child: Text(latency, style: TextStyle(fontWeight: FontWeight.bold, color: hasError ? _rose600 : _emerald600, fontSize: 13)),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
-                        // PostgreSQL Latency
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Row(
+                    // SES / SMTP
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Icon(LucideIcons.database, color: hasError ? _rose600 : _emerald600, size: 28),
+                              const Icon(LucideIcons.mailCheck, color: _indigo600, size: 26),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('PostgreSQL Database Engine', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                    Text('Latency ping test (SELECT 1 round-trip)', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                    const Text('Amazon SES / SMTP Gateway', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                    Text('Gateway Status: $sesStatus', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                                   ],
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(color: hasError ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(8)),
-                                child: Text(latency, style: TextStyle(fontWeight: FontWeight.bold, color: hasError ? _rose600 : _emerald600, fontSize: 13)),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        // SES / SMTP
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(LucideIcons.mailCheck, color: _indigo600, size: 26),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text('Amazon SES / SMTP Gateway', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                        Text('Gateway Status: $sesStatus', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                                      ],
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(color: hasError ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
-                                    child: Text(
-                                      hasError ? 'ERROR' : 'ONLINE',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: hasError ? _rose600 : _emerald600),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  icon: isSendingTestEmail
-                                      ? const LottieLoadingIndicator(size: 16, color: _indigo600)
-                                      : const Icon(LucideIcons.send, size: 14),
-                                  label: Text(isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: _indigo600,
-                                    overlayColor: Colors.transparent,
-                                    side: const BorderSide(color: _indigo600),
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
-                                  ),
-                                  onPressed: isSendingTestEmail
-                                      ? null
-                                      : () async {
-                                          setModalState(() => isSendingTestEmail = true);
-                                          try {
-                                            await AdminService.sendTestEmail();
-                                            if (ctx.mounted) {
-                                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                                const SnackBar(content: Text('Test verification alert email dispatched successfully!')),
-                                              );
-                                            }
-                                          } catch (e) {
-                                            if (ctx.mounted) {
-                                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                                SnackBar(content: Text('Test email: ${e.toString()}'), backgroundColor: _rose600),
-                                              );
-                                            }
-                                          } finally {
-                                            if (ctx.mounted) {
-                                              setModalState(() => isSendingTestEmail = false);
-                                            }
-                                          }
-                                        },
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(color: hasError ? _rose50 : _emerald50, borderRadius: BorderRadius.circular(6)),
+                                child: Text(
+                                  hasError ? 'ERROR' : 'ONLINE',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: hasError ? _rose600 : _emerald600),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Container / Host Telemetry
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Container & System Telemetry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                width: double.infinity,
-                                child: Wrap(
-                                  spacing: 12,
-                                  runSpacing: 4,
-                                  alignment: WrapAlignment.spaceBetween,
-                                  children: [
-                                    Text('Memory Heap: $heapUsed MB / $heapTotal MB', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                    Text('Uptime: $uptime', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                  ],
-                                ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              icon: isSendingTestEmail
+                                  ? const LottieLoadingIndicator(size: 16, color: _indigo600)
+                                  : const Icon(LucideIcons.send, size: 14),
+                              label: Text(isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _indigo600,
+                                overlayColor: Colors.transparent,
+                                side: const BorderSide(color: _indigo600),
+                                padding: const EdgeInsets.symmetric(vertical: 8),
                               ),
-                              const SizedBox(height: 4),
-                              SizedBox(
-                                width: double.infinity,
-                                child: Wrap(
-                                  spacing: 12,
-                                  runSpacing: 4,
-                                  alignment: WrapAlignment.spaceBetween,
-                                  children: [
-                                    Text('Node Engine: $nodeVer', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                    Text('Environment: ${sys['environment'] ?? 'unknown'}', style: const TextStyle(fontSize: 12, color: _indigo600, fontWeight: FontWeight.bold)),
-                                  ],
-                                ),
-                              ),
-                            ],
+                              onPressed: isSendingTestEmail
+                                  ? null
+                                  : () async {
+                                      setModalState(() => isSendingTestEmail = true);
+                                      try {
+                                        await AdminService.sendTestEmail();
+                                        if (ctx.mounted) {
+                                          ScaffoldMessenger.of(ctx).showSnackBar(
+                                            const SnackBar(content: Text('Test verification alert email dispatched successfully!')),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (ctx.mounted) {
+                                          ScaffoldMessenger.of(ctx).showSnackBar(
+                                            SnackBar(content: Text('Test email: ${e.toString()}'), backgroundColor: _rose600),
+                                          );
+                                        }
+                                      } finally {
+                                        if (ctx.mounted) {
+                                          setModalState(() => isSendingTestEmail = false);
+                                        }
+                                      }
+                                    },
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
-                        // Totals
-                        _responsiveKpiGrid(
-                          cardWidth: 130,
-                          mainAxisExtent: 68,
-                          children: [
-                            _buildMiniCounter('Total Users', '${metrics['totalUsers'] ?? _patients.length}'),
-                            _buildMiniCounter('Submissions', '${metrics['totalSubmissions'] ?? _submissions.length}'),
-                            _buildMiniCounter('Critical Cases', '${metrics['criticalSubmissions'] ?? 0}'),
-                            _buildMiniCounter('Doctors', '${metrics['totalDoctors'] ?? _doctors.length}'),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            style: FilledButton.styleFrom(backgroundColor: _adminPrimary, overlayColor: Colors.transparent),
-                            child: const Text('Close Diagnostics'),
+                    // Container / Host Telemetry
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Container & System Telemetry', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
+                              alignment: WrapAlignment.spaceBetween,
+                              children: [
+                                Text('Memory Heap: $heapUsed MB / $heapTotal MB', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                Text('Uptime: $uptime', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                              ],
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
+                              alignment: WrapAlignment.spaceBetween,
+                              children: [
+                                Text('Node Engine: $nodeVer', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                Text('Environment: ${sys['environment'] ?? 'unknown'}', style: const TextStyle(fontSize: 12, color: _indigo600, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Totals
+                    _responsiveKpiGrid(
+                      cardWidth: 130,
+                      mainAxisExtent: 68,
+                      children: [
+                        _buildMiniCounter('Total Users', '${metrics['totalUsers'] ?? _patients.length}'),
+                        _buildMiniCounter('Submissions', '${metrics['totalSubmissions'] ?? _submissions.length}'),
+                        _buildMiniCounter('Critical Cases', '${metrics['criticalSubmissions'] ?? 0}'),
+                        _buildMiniCounter('Doctors', '${metrics['totalDoctors'] ?? _doctors.length}'),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 20),
+
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        style: FilledButton.styleFrom(backgroundColor: _adminPrimary, overlayColor: Colors.transparent),
+                        child: const Text('Close Diagnostics'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -822,6 +833,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   }
 
   Future<void> _purgeLogs() async {
+    const action = 'purge-logs';
+    if (_busyActionIds.contains(action)) return;
     final confirmed = await showSelectableDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -838,7 +851,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed == true && mounted && !_busyActionIds.contains(action)) {
+      _updateState(() => _busyActionIds.add(action));
       try {
         await AdminService.purgeLogs();
         if (!mounted) return;
@@ -847,6 +861,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: ${e.toString()}'), backgroundColor: _rose600));
+      } finally {
+        _updateState(() => _busyActionIds.remove(action));
       }
     }
   }
@@ -4585,6 +4601,39 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   // TAB 5: SURVEY EDITOR & PROTOCOL LOGIC (EZY-ZIP MATCH)
   // =========================================================================
   Widget _buildSurveyEditorTab() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _responsiveSectionHeader(
+          title: 'SURVEY EDITOR & PROTOCOL LOGIC',
+          subtitle: 'CONFIGURABLE SCORING THRESHOLDS, SECTIONS, QUESTION BANK & DISPLAY LOGIC',
+          trailing: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _buildEditorCategoryPill('Addiction Path', 'ADDICTION'),
+              _buildEditorCategoryPill('Mental Health Path', 'MENTAL'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        if (_isLoadingSurveyEditor)
+          const LottieLoadingView(message: 'Loading survey editor…')
+        else if (_surveyEditorLoadFailed)
+          Center(
+            child: OutlinedButton(
+              onPressed: _loadSurveyEditor,
+              child: const Text('Retry loading survey editor'),
+            ),
+          )
+        else
+          _buildSurveyEditorDetails(),
+      ],
+    );
+  }
+
+  Widget _buildSurveyEditorDetails() {
     final settings = (_surveyEditor['settings'] as Map<String, dynamic>?) ?? {};
     final sections = (_surveyEditor['sections'] as List<dynamic>?) ?? [];
     final activeSection = sections.firstWhere(
@@ -4604,20 +4653,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _responsiveSectionHeader(
-          title: 'SURVEY EDITOR & PROTOCOL LOGIC',
-          subtitle: 'CONFIGURABLE SCORING THRESHOLDS, SECTIONS, QUESTION BANK & DISPLAY LOGIC',
-          trailing: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _buildEditorCategoryPill('Addiction Path', 'ADDICTION'),
-              _buildEditorCategoryPill('Mental Health Path', 'MENTAL'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
         // Threshold Cards Row
         _responsivePanels(
           breakpoint: 760,
@@ -5270,8 +5305,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
               ),
               OutlinedButton.icon(
-                onPressed: _purgeLogs,
-                icon: const Icon(LucideIcons.brushCleaning, size: 16, color: _rose600),
+                onPressed: _busyActionIds.contains('purge-logs') ? null : _purgeLogs,
+                icon: _busyActionIds.contains('purge-logs')
+                    ? const LottieLoadingIndicator(
+                        size: 16,
+                        color: _rose600,
+                        semanticsLabel: 'Purging logs',
+                      )
+                    : const Icon(LucideIcons.brushCleaning, size: 16, color: _rose600),
                 label: const Text('Purge Logs', style: TextStyle(color: _rose600)),
                 style: OutlinedButton.styleFrom(side: const BorderSide(color: _rose600), overlayColor: Colors.transparent),
               ),

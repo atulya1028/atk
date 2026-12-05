@@ -191,6 +191,16 @@ class _AddictionAssignmentPageState extends State<AddictionAssignmentPage> {
   );
 
   List<Widget> _assessmentActions(AddictionDashboardState state) {
+    if (state.openingSurvey || state.loadingStatus) {
+      return [
+        LottieLoadingView(
+          size: 44,
+          message: state.loadingStatus
+              ? 'Loading assessment status…'
+              : 'Opening assessment…',
+        ),
+      ];
+    }
     return [
       DashboardActionTile(
         icon: LucideIcons.clipboardCheck,

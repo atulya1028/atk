@@ -233,7 +233,17 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                       },
                     ),
                   ),
-                  if (canGoBack || canGoForward)
+                  if (state.busy)
+                    const SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: LottieLoadingIndicator(
+                          semanticsLabel: 'Saving answer',
+                        ),
+                      ),
+                    )
+                  else if (canGoBack || canGoForward)
                     SafeArea(
                       top: false,
                       child: Padding(
