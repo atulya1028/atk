@@ -40,11 +40,6 @@ if (production) {
   if (!origins.length) {
     throw new Error("Set APP_ORIGINS explicitly in production");
   }
-  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
-    throw new Error(
-      "ADMIN_EMAIL and ADMIN_PASSWORD are required in production",
-    );
-  }
 }
 
 export const isAllowedOrigin = (origin) => {
