@@ -37,7 +37,8 @@ class AtkPortalArt extends StatelessWidget {
 enum FlaticonArtist {
   pickolab('Pickolab Studio', 'authors/pickolab-studio'),
   assia('Assia Benkerroum', 'free-icon/medical-report_8852627'),
-  designView('Design View', 'free-icon/verified-shield_16416127');
+  designView('Design View', 'free-icon/verified-shield_16416127'),
+  roundicons('Roundicons', 'free-icon/left-arrow_467173');
 
   const FlaticonArtist(this.displayName, this.sourcePath);
 
@@ -53,6 +54,7 @@ class FlaticonCredit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
+      widthFactor: 1,
       child: Link(
         uri: Uri.https('www.flaticon.com', '/${artist.sourcePath}'),
         target: LinkTarget.blank,

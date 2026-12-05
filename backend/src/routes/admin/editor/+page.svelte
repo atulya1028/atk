@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
 	import { enhance, deserialize } from '$app/forms';
@@ -642,12 +643,9 @@
 			>
 				<span>+ Section</span>
 			</button>
-			<a
-				href="/admin"
-				class="mt-3 flex items-center justify-center gap-1 text-xs text-slate-400 hover:text-slate-600"
-			>
-				&larr; Dashboard
-			</a>
+			<div class="mt-3">
+				<BackLink href="/admin" label="Back to dashboard" />
+			</div>
 		</div>
 	</aside>
 

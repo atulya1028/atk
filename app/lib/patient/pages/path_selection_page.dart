@@ -103,7 +103,6 @@ class _PathSelectionPageState extends State<PathSelectionPage> {
                         const BackNavigationButton(
                           fallbackRoute: '/home',
                           onDark: true,
-                          labelOnWide: true,
                         ),
                         const SizedBox(height: 12),
                         const NovtekBrandLockup(

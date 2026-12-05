@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import type { PageData } from './$types';
 
 	let { data } = $props<{ data: PageData }>();
@@ -58,15 +59,9 @@
 		<!-- Header -->
 		<div class="flex items-start justify-between border-b border-slate-200 bg-white p-8 rounded-xl shadow-xs">
 			<div>
-				<a
-					href="/admin/submissions"
-					class="mb-3 inline-flex items-center gap-2 text-xs font-bold text-indigo-600 transition-colors hover:text-indigo-700"
-				>
-					<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-					</svg>
-					Back to Submissions
-				</a>
+				<div class="mb-3">
+					<BackLink href="/admin/submissions" label="Back to submissions" />
+				</div>
 				<h1 class="text-3xl font-black tracking-tight text-slate-900">Submission Technical Dossier</h1>
 				<div class="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-500">
 					<span class="font-bold text-slate-900">{submission.user?.name || submission.user?.email || 'Guest Participant'}</span>

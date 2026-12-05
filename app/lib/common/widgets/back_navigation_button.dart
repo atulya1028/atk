@@ -1,4 +1,3 @@
-import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A consistent back control for portal headers and nested screens.
@@ -9,7 +8,6 @@ class BackNavigationButton extends StatelessWidget {
     this.onPressed,
     this.tooltip = 'Back',
     this.onDark = false,
-    this.labelOnWide = false,
     this.enabled = true,
   });
 
@@ -17,7 +15,6 @@ class BackNavigationButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final String tooltip;
   final bool onDark;
-  final bool labelOnWide;
   final bool enabled;
 
   void _goBack(BuildContext context) {
@@ -35,24 +32,6 @@ class BackNavigationButton extends StatelessWidget {
     final background = onDark ? const Color(0x20FFFFFF) : const Color(0xFFEDF2F9);
     final action = enabled ? onPressed ?? () => _goBack(context) : null;
 
-    if (labelOnWide && MediaQuery.sizeOf(context).width >= 640) {
-      return Tooltip(
-        message: tooltip,
-        child: TextButton.icon(
-          onPressed: action,
-          style: TextButton.styleFrom(
-            foregroundColor: foreground,
-            backgroundColor: background,
-            minimumSize: const Size(44, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            shape: const StadiumBorder(),
-          ),
-          icon: const Icon(LucideIcons.arrowLeft, size: 19),
-          label: Text(tooltip, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      );
-    }
-
     return IconButton(
       tooltip: tooltip,
       onPressed: action,
@@ -60,10 +39,15 @@ class BackNavigationButton extends StatelessWidget {
         foregroundColor: foreground,
         backgroundColor: background,
         fixedSize: const Size(44, 44),
-        iconSize: 21,
         shape: const CircleBorder(),
       ),
-      icon: const Icon(LucideIcons.arrowLeft),
+      icon: Image.asset(
+        'assets/icons/back.png',
+        width: 24,
+        height: 24,
+        color: enabled ? foreground : foreground.withValues(alpha: 0.4),
+        excludeFromSemantics: true,
+      ),
     );
   }
 }

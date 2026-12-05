@@ -1,6 +1,5 @@
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
-import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
@@ -31,7 +30,10 @@ class CheckInSummaryPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         leading: const Center(
-          child: BackNavigationButton(fallbackRoute: '/home'),
+          child: BackNavigationButton(
+            fallbackRoute: '/home',
+            tooltip: 'Back to check-in',
+          ),
         ),
         title: Text(category),
       ),
@@ -64,13 +66,6 @@ class CheckInSummaryPage extends StatelessWidget {
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
-              ResponsiveAction(
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Back to check-in'),
-                ),
-              ),
             ],
           ),
         ),

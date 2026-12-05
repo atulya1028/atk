@@ -242,23 +242,9 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             if (canGoBack)
-                              Flexible(
-                                child: OutlinedButton.icon(
-                                  onPressed: cubit.previousPage,
-                                  icon: const Icon(
-                                    LucideIcons.arrowLeft,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Previous'),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: _teal,
-                                    overlayColor: Colors.transparent,
-                                    side: const BorderSide(color: _optionBorder),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                ),
+                              BackNavigationButton(
+                                onPressed: cubit.previousPage,
+                                tooltip: 'Previous question',
                               )
                             else
                               const SizedBox.shrink(),

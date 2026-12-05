@@ -254,7 +254,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Second Prompt'), findsOneWidget);
 
-        await tester.tap(find.text('Previous'));
+        await tester.tap(find.byTooltip('Previous question'));
         await tester.pump(const Duration(milliseconds: 50));
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();

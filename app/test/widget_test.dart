@@ -170,6 +170,10 @@ void main() {
     expect(patient.dx, lessThan(doctor.dx));
 
     final header = find.text('SIGN IN');
+    expect(
+      tester.getCenter(find.byTooltip('Back')).dx,
+      lessThan(tester.getCenter(header).dx),
+    );
     final heading = find.text('Choose your portal');
     final headerPosition = tester.getTopLeft(header);
     final headingPosition = tester.getTopLeft(heading);
@@ -197,7 +201,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Doctor Login'), findsOneWidget);
-      expect(find.text('Back'), size.width >= 640 ? findsOneWidget : findsNothing);
+      expect(find.text('Back'), findsNothing);
       final back = find.byTooltip('Back');
       expect(back, findsOneWidget);
       expect(back.hitTestable(), findsOneWidget);

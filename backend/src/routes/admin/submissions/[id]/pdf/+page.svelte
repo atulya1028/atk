@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '$lib/components/BackLink.svelte';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 
@@ -57,12 +58,7 @@
 	<!-- Print Navigation Bar (Hidden when printing) -->
 	<div class="max-w-4xl mx-auto mb-6 flex items-center justify-between rounded-xl bg-white p-4 shadow-sm border border-slate-200 print:hidden">
 		<div class="flex items-center gap-3">
-			<a
-				href={`/admin/submissions/${submission.id}`}
-				class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-			>
-				&larr; Back to Dossier
-			</a>
+			<BackLink href={`/admin/submissions/${submission.id}`} label="Back to dossier" />
 			<span class="text-xs text-slate-400">|</span>
 			<span class="text-xs font-bold text-slate-700">Clinical Summary Report: Submission #{submission.id}</span>
 		</div>

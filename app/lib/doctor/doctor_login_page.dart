@@ -358,7 +358,6 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
             child: BackNavigationButton(
               fallbackRoute: '/login',
               onDark: true,
-              labelOnWide: !compact,
               enabled: !isLoading,
             ),
           ),

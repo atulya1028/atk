@@ -166,7 +166,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   alignment: Alignment.centerLeft,
                   child: BackNavigationButton(
                     fallbackRoute: '/home',
-                    labelOnWide: true,
                   ),
                 ),
               ),
