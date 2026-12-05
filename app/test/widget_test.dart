@@ -28,6 +28,7 @@ void main() {
     await tester.tap(find.byTooltip('Slide 3 of 3'));
     await tester.pumpAndSettle();
     expect(find.text('Get support when you need it'), findsOneWidget);
+    expect(find.text('Icons by Pickolab Studio on Flaticon'), findsOneWidget);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your portal'), findsOneWidget);
@@ -35,6 +36,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Continue your journey to wellness'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byType(BackNavigationButton)),
+      const Offset(20, 20),
+    );
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your portal'), findsOneWidget);
@@ -58,7 +63,7 @@ void main() {
         AssetImage('assets/icons/doctor.png'),
       ]),
     );
-    expect(find.text('Icons by Pickolab Studio on Flaticon'), findsOneWidget);
+    expect(find.text('Icons by Pickolab Studio on Flaticon'), findsNothing);
     expect(find.byKey(const ValueKey('patient_email_field')), findsNothing);
   });
 
@@ -112,7 +117,8 @@ void main() {
     await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextButton, 'Sign in as a doctor'), findsNothing);
-    await tester.tap(find.widgetWithText(TextButton, 'Choose a portal'));
+    expect(find.text('Choose a portal'), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     final title = find.text('Choose your portal');
     expect(title, findsOneWidget);
@@ -172,8 +178,8 @@ void main() {
 
     final header = find.text('SIGN IN');
     expect(
-      tester.getTopLeft(find.byType(BackNavigationButton)).dx,
-      20,
+      tester.getTopLeft(find.byType(BackNavigationButton)),
+      const Offset(20, 20),
     );
     final heading = find.text('Choose your portal');
     final headerPosition = tester.getTopLeft(header);
@@ -206,7 +212,10 @@ void main() {
       final back = find.byTooltip('Back');
       expect(back, findsOneWidget);
       expect(back.hitTestable(), findsOneWidget);
-      expect(tester.getTopLeft(find.byType(BackNavigationButton)).dx, 20);
+      expect(
+        tester.getTopLeft(find.byType(BackNavigationButton)),
+        const Offset(20, 20),
+      );
       expect(tester.takeException(), isNull);
       await tester.tap(back);
       await tester.pumpAndSettle();

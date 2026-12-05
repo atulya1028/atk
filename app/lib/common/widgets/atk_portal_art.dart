@@ -47,7 +47,7 @@ enum FlaticonArtist {
 }
 
 class FlaticonCredit extends StatelessWidget {
-  const FlaticonCredit({super.key, this.artist = FlaticonArtist.pickolab});
+  const FlaticonCredit({super.key, required this.artist});
 
   final FlaticonArtist artist;
 

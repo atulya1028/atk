@@ -293,7 +293,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
               children: [
                 if (viewport.maxHeight >= 150)
                   SizedBox(
-                    height: compact ? 56 : (viewport.maxHeight * 0.25).clamp(124.0, 210.0),
+                    height: compact ? 72 : (viewport.maxHeight * 0.25).clamp(124.0, 210.0),
                     child: _buildHeader(compact, state.isLoading),
                   ),
                 Expanded(
@@ -321,8 +321,6 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                                 ),
                               ),
                             _buildForm(state),
-                            const SizedBox(height: 12),
-                            const FlaticonCredit(),
                           ],
                         ),
                       ),
@@ -338,31 +336,28 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
   }
 
   Widget _buildHeader(bool compact, bool isLoading) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, compact ? 6 : 12, 20, compact ? 6 : 20),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Center(
-            child: compact
-                ? const NovtekLogoIcon(size: 36)
-                : const CircleAvatar(
-                    radius: 36,
-                    backgroundColor: Color(0x1FFFFFFF),
-                    child: NovtekLogoIcon(size: 48),
-                  ),
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Center(
+          child: compact
+              ? const NovtekLogoIcon(size: 36)
+              : const CircleAvatar(
+                  radius: 36,
+                  backgroundColor: Color(0x1FFFFFFF),
+                  child: NovtekLogoIcon(size: 48),
+                ),
+        ),
+        Positioned(
+          top: 20,
+          left: 20,
+          child: BackNavigationButton(
+            fallbackRoute: '/login',
+            onDark: true,
+            enabled: !isLoading,
           ),
-          Positioned(
-            left: 0,
-            top: 0,
-            child: BackNavigationButton(
-              fallbackRoute: '/login',
-              onDark: true,
-              enabled: !isLoading,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

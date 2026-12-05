@@ -201,52 +201,23 @@ class _LoginPageState extends State<LoginPage> {
                 if (constraints.maxHeight >= 150)
                   SizedBox(
                     height: compact
-                        ? 56
-                        : (constraints.maxHeight * 0.24).clamp(112.0, 200.0),
+                        ? 72
+                        : (constraints.maxHeight * 0.24).clamp(136.0, 200.0),
                     child: Padding(
-                      padding: compact
-                          ? const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 6,
-                            )
-                          : const EdgeInsets.fromLTRB(20, 8, 20, 10),
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
                       child: Column(
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              SizedBox(
-                                width: 44,
-                                height: 44,
-                                child: BackNavigationButton(
-                                  fallbackRoute: '/login',
-                                  onDark: true,
-                                  enabled: !state.loading,
-                                ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: BackNavigationButton(
+                                fallbackRoute: '/login',
+                                onDark: true,
+                                enabled: !state.loading,
                               ),
-                              Flexible(
-                                child: TextButton(
-                                  onPressed: state.loading
-                                      ? null
-                                      : () => Navigator.of(context)
-                                          .pushReplacementNamed('/login'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    minimumSize: Size.zero,
-                                    maximumSize: const Size(double.infinity, 44),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: const Text(
-                                    'Choose a portal',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                           if (!compact) const Spacer(),
                           if (!compact)
@@ -609,8 +580,6 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              const FlaticonCredit(),
                             ],
                           ),
                         ),

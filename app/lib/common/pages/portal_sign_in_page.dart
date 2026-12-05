@@ -70,14 +70,8 @@ class PortalSignInPage extends StatelessWidget {
                                 children: [patient, SizedBox(height: 12), doctor],
                               ),
                             const SizedBox(height: 12),
-                            const Wrap(
-                              alignment: WrapAlignment.center,
-                              children: [
-                                FlaticonCredit(),
-                                FlaticonCredit(
-                                  artist: FlaticonArtist.roundicons,
-                                ),
-                              ],
+                            const FlaticonCredit(
+                              artist: FlaticonArtist.roundicons,
                             ),
                           ],
                         ),
@@ -121,6 +115,7 @@ class PortalSignInPage extends StatelessWidget {
             ),
           ),
           const Positioned(
+            top: 20,
             left: 20,
             child: BackNavigationButton(fallbackRoute: '/intro'),
           ),
