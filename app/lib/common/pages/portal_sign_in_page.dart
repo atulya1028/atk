@@ -73,8 +73,6 @@ class PortalSignInPage extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [patient, SizedBox(height: 14), doctor],
                               ),
-                            const SizedBox(height: 20),
-                            const _SecurityFooter(),
                           ],
                         ),
                       ),
@@ -258,63 +256,6 @@ class _PortalHeading extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _SecurityFooter extends StatelessWidget {
-  const _SecurityFooter();
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 18,
-      runSpacing: 8,
-      children: const [
-        _TrustItem(
-          icon: LucideIcons.lockKeyhole,
-          label: 'Encrypted Sessions',
-        ),
-        _TrustItem(
-          icon: LucideIcons.shieldCheck,
-          label: 'HIPAA / GDPR Ready',
-        ),
-        _TrustItem(
-          icon: LucideIcons.activity,
-          label: 'Real-Time Clinical Sync',
-        ),
-      ],
-    );
-  }
-}
-
-class _TrustItem extends StatelessWidget {
-  const _TrustItem({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13.5, color: AtkPalette.muted),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AtkPalette.muted,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
