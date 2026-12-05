@@ -31,6 +31,7 @@ import {
 import {
   buildPatientHistoryItem,
   derivePatientSubmissionStatus,
+  hasAffirmativeSelfHarmResponse,
   hasPassedInitialThreshold,
   hasSubstanceUseAnswer,
   invalidateQuestionsCache,
@@ -46,6 +47,12 @@ import {
   surveyTypes,
   visibleQuestionsForAnswers,
 } from "./services/scoring.js";
+import {
+  formatCriticalAlertEmail,
+  formatFollowUpEmail,
+  isNewCriticalEscalation,
+  isNewCriticalDetailedCompletion,
+} from "./services/survey_email.js";
 
 const app = express();
 
@@ -653,7 +660,7 @@ app.post(
         .status(503)
         .json({
           error:
-            "Email sign-in is not configured yet. Add the SMTP settings to backend/.env.",
+            "Email sign-in is temporarily unavailable.",
         });
     const { email, role, purpose } = parsed.data;
 
@@ -1290,7 +1297,7 @@ app.post(
         .status(503)
         .json({
           error:
-            "Email sign-in is not configured yet. Add the SMTP settings to backend/.env.",
+            "Email sign-in is temporarily unavailable.",
         });
     const { email, role, otp } = parsed.data;
     const refreshToken = crypto.randomBytes(48).toString("base64url");
@@ -1761,6 +1768,8 @@ app.post(
       if (submission.completedAt) {
         return {
           status: 200,
+          newlyCompleted: false,
+          surveyType: submission.type,
           body: {
             score: submission.score,
             unlockScore,
@@ -1790,12 +1799,32 @@ app.post(
           ? pruneHiddenAnswers(questions, answers, { gender })
           : answers;
       const score = surveyScore(submission.type, cleanAnswers, visibleQuestions);
+      const selfHarmRisk = hasAffirmativeSelfHarmResponse(
+        visibleQuestions,
+        cleanAnswers,
+      );
+      const persistedAnswers = { ...cleanAnswers };
+      if (selfHarmRisk) {
+        const existingTriage =
+          persistedAnswers._triage &&
+          typeof persistedAnswers._triage === "object" &&
+          !Array.isArray(persistedAnswers._triage)
+            ? persistedAnswers._triage
+            : {};
+        persistedAnswers._triage = {
+          ...existingTriage,
+          selfHarmRisk: true,
+        };
+      }
       await tx.surveySubmission.update({
         where: { id: submission.id },
-        data: { answers: cleanAnswers, score, completedAt: new Date() },
+        data: { answers: persistedAnswers, score, completedAt: new Date() },
       });
       return {
         status: 200,
+        newlyCompleted: true,
+        surveyType: submission.type,
+        selfHarmRisk,
         body: {
           score,
           unlockScore,
@@ -1806,6 +1835,86 @@ app.post(
     if (outcome.status !== 200) {
       return res.status(outcome.status).json({ error: outcome.error });
     }
+
+    if (
+      mailer &&
+      isNewCriticalEscalation({
+        newlyCompleted: outcome.newlyCompleted,
+        score: outcome.body.score,
+        criticalValue: settings.criticalValue,
+        selfHarmRisk: outcome.selfHarmRisk,
+      })
+    ) {
+      const alertRecipient =
+        process.env.ADMIN_ALERT_EMAIL || "admin-alerts@novtekconsulting.in";
+      void prisma.user
+        .findUnique({
+          where: { id: req.user.sub },
+          select: {
+            email: true,
+            patient: { select: { fullName: true } },
+          },
+        })
+        .then((account) =>
+          mailer.sendMail({
+            from: process.env.OTP_FROM_EMAIL,
+            to: alertRecipient,
+            ...formatCriticalAlertEmail({
+              submissionId: req.params.id,
+              surveyType: outcome.surveyType,
+              score: outcome.body.score,
+              criticalValue: settings.criticalValue,
+              selfHarmRisk: outcome.selfHarmRisk,
+              completedAt: new Date().toISOString(),
+              patientName: account?.patient?.fullName,
+              patientEmail: account?.email,
+            }),
+          }),
+        )
+        .then(() => console.info("Critical clinician alert sent."))
+        .catch((error) => {
+          console.error("Critical clinician alert failed.", {
+            code: error?.code,
+          });
+        });
+    }
+
+    if (
+      mailer &&
+      isNewCriticalDetailedCompletion({
+        newlyCompleted: outcome.newlyCompleted,
+        surveyType: outcome.surveyType,
+        score: outcome.body.score,
+        criticalValue: settings.criticalValue,
+      })
+    ) {
+      const email = formatFollowUpEmail(settings.followUpEmail);
+      void prisma.user
+        .findUnique({
+          where: { id: req.user.sub },
+          select: { email: true },
+        })
+        .then((account) => {
+          if (!account?.email) {
+            console.warn("Critical follow-up email skipped: participant email unavailable.");
+            return null;
+          }
+          return mailer.sendMail({
+            from: process.env.OTP_FROM_EMAIL,
+            to: account.email,
+            ...email,
+          });
+        })
+        .then((result) => {
+          if (result) console.info("Critical follow-up email sent.");
+        })
+        .catch((error) => {
+          console.error("Critical follow-up email failed.", {
+            code: error?.code,
+          });
+        });
+    }
+
     res.json(outcome.body);
   }),
 );
@@ -2143,6 +2252,7 @@ app.get(
             id: true,
             type: true,
             score: true,
+            answers: true,
             completedAt: true,
             createdAt: true,
           },
@@ -2152,6 +2262,7 @@ app.get(
       orderBy: { createdAt: "desc" },
     });
 
+    const catalog = await loadSurveyQuestionCatalog();
     const riskThreshold = settings.threshold;
     const matchingPatients = [];
     const allPatients = [];
@@ -2169,7 +2280,18 @@ app.get(
         }
         const score = sub.score ?? 0;
         if (score > maxScore) maxScore = score;
-        if (score >= riskThreshold) {
+        const answers =
+          sub.answers && typeof sub.answers === "object" && !Array.isArray(sub.answers)
+            ? sub.answers
+            : {};
+        const { _triage, ...cleanAnswers } = answers;
+        const selfHarmRisk =
+          _triage?.selfHarmRisk === true ||
+          hasAffirmativeSelfHarmResponse(
+            catalog[sub.type] || [],
+            cleanAnswers,
+          );
+        if (score >= riskThreshold || selfHarmRisk) {
           isCriticalRisk = true;
         }
       }
@@ -2186,7 +2308,7 @@ app.get(
         age: patientData?.ageGroup || "",
         gender: patientData?.gender || "",
         pinCode: pinCode || "No postcode",
-        isCriticalRisk,
+        isCriticalRisk: score >= riskThreshold || selfHarmRisk,
         maxScore,
         surveyCategory: category,
         assessmentCount: subs.length,
@@ -2200,7 +2322,29 @@ app.get(
           phoneNumber: patientData?.phoneNumber || u.phoneNumber || "",
           occupation: patientData?.occupation || "",
           maritalStatus: patientData?.maritalStatus || "",
-          submissions: subs,
+          submissions: subs.map((sub) => {
+            const answers =
+              sub.answers &&
+              typeof sub.answers === "object" &&
+              !Array.isArray(sub.answers)
+                ? sub.answers
+                : {};
+            const { _triage, ...cleanAnswers } = answers;
+            return {
+              id: sub.id,
+              type: sub.type,
+              score: sub.score,
+              completedAt: sub.completedAt,
+              createdAt: sub.createdAt,
+              isCriticalRisk:
+                (sub.score ?? 0) >= riskThreshold ||
+                _triage?.selfHarmRisk === true ||
+                hasAffirmativeSelfHarmResponse(
+                  catalog[sub.type] || [],
+                  cleanAnswers,
+                ),
+            };
+          }),
         });
       }
     }
@@ -2612,7 +2756,21 @@ app.get(
       const pin = (sub.user?.patient?.postcode || "").trim().toUpperCase() || "Unknown";
       if (!statsPinMap[pin]) statsPinMap[pin] = { total: 0, critical: 0 };
       statsPinMap[pin].total++;
-      if ((sub.score ?? 0) >= riskThreshold) statsPinMap[pin].critical++;
+      const rawAnswers =
+        sub.answers && typeof sub.answers === "object" && !Array.isArray(sub.answers)
+          ? sub.answers
+          : {};
+      const { _triage, ...cleanAnswers } = rawAnswers;
+      if (
+        (sub.score ?? 0) >= riskThreshold ||
+        _triage?.selfHarmRisk === true ||
+        hasAffirmativeSelfHarmResponse(
+          statsCatalog[sub.type] || [],
+          cleanAnswers,
+        )
+      ) {
+        statsPinMap[pin].critical++;
+      }
     }
     const topStatHotspots = Object.entries(statsPinMap)
       .map(([pincode, d]) => ({
@@ -2678,7 +2836,13 @@ app.get(
             postcode: s.user?.patient?.postcode || "",
             ageGroup: s.user?.patient?.ageGroup || "",
             gender: s.user?.patient?.gender || "",
-            isCriticalRisk: (s.score ?? 0) >= riskThreshold,
+            isCriticalRisk:
+              (s.score ?? 0) >= riskThreshold ||
+              _triage?.selfHarmRisk === true ||
+              hasAffirmativeSelfHarmResponse(
+                statsCatalog[s.type] || [],
+                cleanAns,
+              ),
             answers: cleanAns,
             questionAnswers: resolveQuestionAnswers(cleanAns, statsCatalog[s.type] || []),
           };
@@ -2732,9 +2896,7 @@ app.get(
     ]);
     const riskThreshold = settings.threshold;
 
-    res.json({
-      success: true,
-      submissions: subs.map((s) => {
+    const mappedSubmissions = subs.map((s) => {
         const rawAnswers = s.answers && typeof s.answers === "object" && !Array.isArray(s.answers) ? s.answers : {};
         const { _triage, ...cleanAnswers } = rawAnswers;
         return {
@@ -2745,7 +2907,13 @@ app.get(
           postcode: s.user?.patient?.postcode || "",
           type: s.type,
           score: s.score ?? 0,
-          isCriticalRisk: (s.score ?? 0) >= riskThreshold,
+          isCriticalRisk:
+            (s.score ?? 0) >= riskThreshold ||
+            _triage?.selfHarmRisk === true ||
+            hasAffirmativeSelfHarmResponse(
+              catalog[s.type] || [],
+              cleanAnswers,
+            ),
           status: s.completedAt ? "COMPLETED" : "IN_PROGRESS",
           triage: _triage ?? null,
           triageStatus: _triage?.triageStatus ?? "NEW",
@@ -2754,8 +2922,15 @@ app.get(
           answers: cleanAnswers,
           questionAnswers: resolveQuestionAnswers(cleanAnswers, catalog[s.type] || []),
         };
-      }),
+      });
+
+    mappedSubmissions.sort((a, b) => {
+      if (a.isCriticalRisk !== b.isCriticalRisk) return a.isCriticalRisk ? -1 : 1;
+      if (a.score !== b.score) return b.score - a.score;
+      return new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime();
     });
+
+    res.json({ success: true, submissions: mappedSubmissions });
   }),
 );
 
@@ -3113,8 +3288,14 @@ app.get(
             : {};
         const { _triage, ...cleanAnswers } = rawAnswers;
         const score = sub.score ?? 0;
+        const selfHarmRisk =
+          _triage?.selfHarmRisk === true ||
+          hasAffirmativeSelfHarmResponse(
+            catalog[sub.type] || [],
+            cleanAnswers,
+          );
         if (score > maxScore) maxScore = score;
-        if (score >= riskThreshold) isCriticalRisk = true;
+        if (score >= riskThreshold || selfHarmRisk) isCriticalRisk = true;
         return {
           id: sub.id,
           userId: patRecord.userId,
@@ -3542,7 +3723,14 @@ app.put(
     if (!sub) return res.status(404).json({ error: "Submission not found." });
 
     const answersObj = typeof sub.answers === "object" && sub.answers !== null ? { ...sub.answers } : {};
+    const existingTriage =
+      answersObj._triage &&
+      typeof answersObj._triage === "object" &&
+      !Array.isArray(answersObj._triage)
+        ? answersObj._triage
+        : {};
     answersObj._triage = {
+      ...existingTriage,
       triageStatus: parsed.data.triageStatus,
       assignedDoctorId: parsed.data.assignedDoctorId || null,
       clinicalNotes: parsed.data.clinicalNotes || "",
@@ -3728,6 +3916,33 @@ app.post(
   }),
 );
 
+app.delete(
+  "/admin/survey-editor/question",
+  authenticateAdmin,
+  asyncRoute(async (req, res) => {
+    const parsed = z.object({
+      surveyType: z.enum(["INITIAL", "DETAILED", "MENTAL"]),
+      questionId: z.string().trim().min(1).max(60),
+    }).safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Invalid question deletion request." });
+    }
+
+    const deleted = await prisma.surveyQuestion.deleteMany({
+      where: {
+        surveyType: parsed.data.surveyType,
+        questionId: parsed.data.questionId,
+      },
+    });
+    if (deleted.count === 0) {
+      return res.status(404).json({ error: "Question not found." });
+    }
+
+    invalidateQuestionsCache(parsed.data.surveyType);
+    res.json({ success: true });
+  }),
+);
+
 app.get(
   "/admin/submissions/export",
   authenticateAdmin,
@@ -3906,10 +4121,7 @@ const server = app.listen(port, process.env.HOST, () => {
       event: "server_started",
       port,
       environment: process.env.NODE_ENV || "development",
-      // Canonical AWS EC2 endpoint (local URL disabled):
-      // url: `http://localhost:${port}/`,
-      url: "https://novtekatk.51.20.4.247.nip.io/",
-      healthUrl: "https://novtekatk.51.20.4.247.nip.io/health/live",
+      readinessPath: "/health/ready",
     }),
   );
 });

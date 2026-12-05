@@ -1691,17 +1691,38 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   List<dynamic> get _categoryFilteredSubmissions {
     final completed = _submissions.where(_isCompletedSubmission);
+    late final List<dynamic> filtered;
     if (_currentCategory == 'ADDICTION') {
-      return completed
+      filtered = completed
           .where((s) => s['type'] == 'INITIAL' || s['type'] == 'DETAILED')
           .toList();
-    }
-    if (_currentCategory == 'MENTAL') {
-      return completed
+    } else if (_currentCategory == 'MENTAL') {
+      filtered = completed
           .where((s) => (s['type'] ?? '').toString().contains('MENTAL'))
           .toList();
+    } else {
+      filtered = completed.toList();
     }
-    return completed.toList();
+
+    filtered.sort((a, b) {
+      final aMap = a as Map<String, dynamic>;
+      final bMap = b as Map<String, dynamic>;
+      final aScore = (aMap['score'] as num?)?.toInt() ?? 0;
+      final bScore = (bMap['score'] as num?)?.toInt() ?? 0;
+      final aCritical =
+          (aMap['type'] ?? '').toString() == 'DETAILED' &&
+          aScore >= _criticalThreshold;
+      final bCritical =
+          (bMap['type'] ?? '').toString() == 'DETAILED' &&
+          bScore >= _criticalThreshold;
+
+      if (aCritical != bCritical) return aCritical ? -1 : 1;
+      if (aScore != bScore) return bScore.compareTo(aScore);
+      return (bMap['createdAt'] ?? '').toString().compareTo(
+        (aMap['createdAt'] ?? '').toString(),
+      );
+    });
+    return filtered;
   }
 
   Future<void> _openAddAdminDialog() async {
@@ -2591,7 +2612,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               final sub = filtered[i] as Map<String, dynamic>;
               final id = (sub['id'] ?? '').toString();
               final score = (sub['score'] as num?)?.toInt() ?? 0;
-              final isCritical = score >= _riskThreshold;
+              final isCritical =
+                  sub['isCriticalRisk'] == true || score >= _riskThreshold;
               final rawSubPin = (sub['postcode'] ?? '').toString().trim();
 
               return Container(
@@ -2803,7 +2825,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     if (pincode.isEmpty) pincode = 'N/A';
     final stage = (sub['type'] ?? sub['stage'] ?? sub['surveyType'] ?? 'INITIAL').toString();
     final score = sub['score'] ?? 0;
-    final isCritical = (score is num && score >= _riskThreshold);
+    final isCritical =
+        sub['isCriticalRisk'] == true ||
+        (score is num && score >= _riskThreshold);
 
     showSelectableDialog(
       context: context,
@@ -4755,6 +4779,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                   ],
                                 ),
                               ),
+                              IconButton(
+                                tooltip: 'Delete question',
+                                style: IconButton.styleFrom(
+                                  overlayColor: Colors.transparent,
+                                ),
+                                icon: const Icon(
+                                  LucideIcons.trash2,
+                                  size: 18,
+                                  color: _rose600,
+                                ),
+                                onPressed: () => _confirmDeleteQuestion(
+                                  q,
+                                  activeSection['name']?.toString(),
+                                ),
+                              ),
                             ],
                           ),
                         );
@@ -5007,6 +5046,62 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
     subjCtrl.dispose();
     bodyCtrl.dispose();
+  }
+
+  Future<void> _confirmDeleteQuestion(
+    Map<String, dynamic> question,
+    String? sectionName,
+  ) async {
+    final text = (question['text'] ?? 'this question').toString();
+    final confirmed = await showSelectableDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Delete question',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Delete "$text" from ${sectionName ?? 'this section'}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: _rose600,
+              overlayColor: Colors.transparent,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await AdminService.deleteQuestion(
+        surveyType: _surveyEditorCategory == 'MENTAL' ? 'MENTAL' : 'INITIAL',
+        questionId: (question['questionId'] ?? question['id'] ?? '').toString(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Question deleted successfully.')),
+      );
+      await _loadSurveyEditor();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Failed to delete question: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: _rose600,
+        ),
+      );
+    }
   }
 
   Future<void> _openAddQuestionDialog(String? sectionName) async {

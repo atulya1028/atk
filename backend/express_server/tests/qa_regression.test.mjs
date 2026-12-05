@@ -6,7 +6,15 @@ process.env.JWT_SECRET ??= "0123456789abcdef0123456789abcdef";
 
 const { restoreInitialAnswers } = await import("../survey_question_bank.js");
 const {
+  formatFollowUpEmail,
+  formatCriticalAlertEmail,
+  isNewCriticalEscalation,
+  isNewCriticalDetailedCompletion,
+} = await import("../services/survey_email.js");
+const {
   calculateOptionScore,
+  ensureSelfHarmScreeningQuestions,
+  hasAffirmativeSelfHarmResponse,
   hasPassedInitialThreshold,
   parseAndValidateSpecializations,
   parseSpecializationsList,
@@ -14,6 +22,113 @@ const {
   surveyScore,
   visibleQuestionsForAnswers,
 } = await import("../services/scoring.js");
+
+test("critical follow-up email is limited to newly completed detailed surveys at threshold", () => {
+  const isCritical = (overrides = {}) =>
+    isNewCriticalDetailedCompletion({
+      newlyCompleted: true,
+      surveyType: "DETAILED",
+      score: 50,
+      criticalValue: 50,
+      ...overrides,
+    });
+
+  assert.equal(isCritical(), true);
+  assert.equal(isCritical({ score: 49 }), false);
+  assert.equal(isCritical({ surveyType: "INITIAL" }), false);
+  assert.equal(isCritical({ newlyCompleted: false }), false);
+});
+
+test("self-harm screening questions are added only when the catalog lacks them", () => {
+  const baseline = [{ id: "1", text: "Age", options: [] }];
+  const questions = ensureSelfHarmScreeningQuestions(baseline);
+
+  assert.equal(questions.length, 3);
+  assert.equal(questions[1].options[1].score, 0);
+  assert.deepEqual(ensureSelfHarmScreeningQuestions(questions), questions);
+  assert.equal(ensureSelfHarmScreeningQuestions([]).length, 0);
+});
+
+test("self-harm affirmative answers are detected and the follow-up is conditional", () => {
+  const questions = ensureSelfHarmScreeningQuestions([
+    { id: "1", text: "Age", options: [] },
+  ]);
+  const firstQuestion = questions[1];
+  const followUpQuestion = questions[2];
+
+  assert.deepEqual(
+    visibleQuestionsForAnswers(questions, { [firstQuestion.id]: 0 }).map(
+      (question) => question.id,
+    ),
+    ["1", firstQuestion.id],
+  );
+  assert.equal(
+    hasAffirmativeSelfHarmResponse(questions, { [firstQuestion.id]: 0 }),
+    false,
+  );
+  assert.equal(
+    hasAffirmativeSelfHarmResponse(questions, {
+      [firstQuestion.id]: 1,
+      [followUpQuestion.id]: 1,
+    }),
+    true,
+  );
+  assert.equal(
+    surveyScore("INITIAL", { [firstQuestion.id]: 1 }, [firstQuestion]),
+    0,
+  );
+});
+
+test("critical clinician alert is limited to new threshold or self-harm cases", () => {
+  const shouldAlert = (overrides = {}) =>
+    isNewCriticalEscalation({
+      newlyCompleted: true,
+      score: 49,
+      criticalValue: 50,
+      selfHarmRisk: false,
+      ...overrides,
+    });
+
+  assert.equal(shouldAlert(), false);
+  assert.equal(shouldAlert({ score: 50 }), true);
+  assert.equal(shouldAlert({ selfHarmRisk: true }), true);
+  assert.equal(shouldAlert({ newlyCompleted: false, selfHarmRisk: true }), false);
+  assert.match(
+    formatCriticalAlertEmail({
+      submissionId: "submission-1",
+      surveyType: "INITIAL",
+      score: 0,
+      criticalValue: 50,
+      selfHarmRisk: true,
+      completedAt: "2026-12-05T00:00:00.000Z",
+      patientName: "Participant",
+      patientEmail: "patient@example.test",
+    }).text,
+    /Affirmative self-harm response/,
+  );
+});
+
+test("follow-up email format supports plain text and HTML templates", () => {
+  assert.deepEqual(
+    formatFollowUpEmail({ subject: "  Care follow-up  ", body: "Line 1\nLine 2" }),
+    {
+      subject: "Care follow-up",
+      text: "Line 1\nLine 2",
+      html: "<div style=\"white-space: pre-wrap\">Line 1\nLine 2</div>",
+    },
+  );
+  assert.deepEqual(
+    formatFollowUpEmail({
+      subject: "HTML",
+      body: "<p>Thank you &amp; take care.</p>",
+    }),
+    {
+      subject: "HTML",
+      text: "Thank you & take care.",
+      html: "<p>Thank you &amp; take care.</p>",
+    },
+  );
+});
 
 test("restoreInitialAnswers migrates retired question IDs to retained IDs", () => {
   const restored = restoreInitialAnswers({

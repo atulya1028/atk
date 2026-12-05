@@ -18,6 +18,70 @@ export const detailedSurveyQuestions = [
   ),
 }));
 
+const SELF_HARM_QUESTION_PATTERN =
+/\bself[\s_-]?harm\b|\bsuicid\w*\b|\bbetter off dead\b|\b(?:hurt|harm)(?:ing)? (?:yourself|myself)\b/i;
+const AFFIRMATIVE_SELF_HARM_ANSWERS = new Set([
+"yes",
+"y",
+"true",
+"affirmative",
+"sometimes",
+"often",
+"always",
+"daily",
+"several days",
+"more than half the days",
+"nearly every day",
+"most days",
+]);
+
+const isSelfHarmQuestion = (question) =>
+SELF_HARM_QUESTION_PATTERN.test(
+  `${question?.id ?? ""} ${question?.slug ?? ""} ${question?.text ?? ""}`,
+);
+
+export const ensureSelfHarmScreeningQuestions = (questions) => {
+if (!questions.length || questions.some(isSelfHarmQuestion)) return questions;
+
+const options = [
+  { label: "No", score: 0 },
+  { label: "Yes", score: 0 },
+];
+return [
+  ...questions,
+  {
+    id: "safety_self_harm_thoughts",
+    text: "In the past 2 weeks, have you had thoughts that you would be better off dead or of hurting yourself?",
+    kind: "choice",
+    options,
+    section: "Safety Screening",
+    sectionSlug: "safety_screening",
+    sectionOrder: 11,
+    logic: "Always show",
+  },
+  {
+    id: "safety_suicidality_intent",
+    text: "Do you currently have any intent or plan to harm yourself?",
+    kind: "choice",
+    options,
+    section: "Safety Screening",
+    sectionSlug: "safety_screening",
+    sectionOrder: 11,
+    logic: "Self-harm thoughts = Yes",
+  },
+];
+};
+
+export const hasAffirmativeSelfHarmResponse = (questions, answers = {}) =>
+questions.some((question) => {
+  if (!isSelfHarmQuestion(question)) return false;
+  const answer = getSelectedOptionLabel(
+    question,
+    answers[question.id] ?? answers[String(question.id)],
+  );
+  return AFFIRMATIVE_SELF_HARM_ANSWERS.has(answer);
+});
+
 // Read question definitions live from PostgreSQL on every request so direct DB
 // inserts, edits, and deletes reflect immediately, while still deduplicating
 // simultaneous in-flight queries per survey type.
@@ -67,7 +131,7 @@ export const questionsForType = async (type) => {
         prompts.add(prompt);
         return true;
       });
-    return list;
+    return type === "INITIAL" ? ensureSelfHarmScreeningQuestions(list) : list;
   })().finally(() => {
     _questionInFlight.delete(cacheKey);
   });
@@ -105,6 +169,11 @@ export const isAnswerValid = (question, value) => {
 };
 
 const LOGIC_RULES = [
+  {
+    pattern: /self-harm thoughts\s*=\s*yes/i,
+    questionId: "safety_self_harm_thoughts",
+    expected: "yes",
+  },
   {
     pattern: /past substance use\?\s*=\s*yes/i,
     questionId: "36",

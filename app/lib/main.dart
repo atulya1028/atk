@@ -115,8 +115,14 @@ class MyApp extends StatelessWidget {
         pageTransitionsTheme: noTransitions,
         iconTheme: const IconThemeData(size: 22, color: AtkPalette.ink),
         textTheme: const TextTheme(
-          headlineMedium: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.45),
-          headlineSmall: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.2),
+          headlineMedium: TextStyle(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.45,
+          ),
+          headlineSmall: TextStyle(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+          ),
           titleLarge: TextStyle(fontWeight: FontWeight.w700),
         ),
         colorScheme: ColorScheme.fromSeed(
@@ -170,46 +176,55 @@ class MyApp extends StatelessWidget {
             borderRadius: BorderRadius.all(Radius.circular(14)),
             borderSide: BorderSide(color: AtkPalette.brand, width: 2),
           ),
-          labelStyle: const TextStyle(color: AtkPalette.muted, fontFamily: 'Inter'),
-          floatingLabelStyle: const TextStyle(color: AtkPalette.brand, fontFamily: 'Inter', fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(
+            color: AtkPalette.muted,
+            fontFamily: 'Inter',
+          ),
+          floatingLabelStyle: const TextStyle(
+            color: AtkPalette.brand,
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w600,
+          ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            elevation: 0,
-            backgroundColor: AtkPalette.brand,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(double.infinity, 54),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            textStyle: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ).copyWith(
-            overlayColor: noOverlay,
-            elevation: const WidgetStatePropertyAll<double?>(0),
-            splashFactory: NoSplash.splashFactory,
-          ),
+          style:
+              ElevatedButton.styleFrom(
+                elevation: 0,
+                backgroundColor: AtkPalette.brand,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 54),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ).copyWith(
+                overlayColor: noOverlay,
+                elevation: const WidgetStatePropertyAll<double?>(0),
+                splashFactory: NoSplash.splashFactory,
+              ),
         ),
         filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            elevation: 0,
-            backgroundColor: AtkPalette.brand,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            textStyle: const TextStyle(
-              fontFamily: 'Inter',
-              fontWeight: FontWeight.w700,
-            ),
-          ).copyWith(
-            overlayColor: noOverlay,
-            elevation: const WidgetStatePropertyAll<double?>(0),
-            splashFactory: NoSplash.splashFactory,
-          ),
+          style:
+              FilledButton.styleFrom(
+                elevation: 0,
+                backgroundColor: AtkPalette.brand,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w700,
+                ),
+              ).copyWith(
+                overlayColor: noOverlay,
+                elevation: const WidgetStatePropertyAll<double?>(0),
+                splashFactory: NoSplash.splashFactory,
+              ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: const ButtonStyle(
@@ -239,7 +254,9 @@ class MyApp extends StatelessWidget {
         radioTheme: const RadioThemeData(overlayColor: noOverlay),
         switchTheme: const SwitchThemeData(overlayColor: noOverlay),
         tabBarTheme: const TabBarThemeData(overlayColor: noOverlay),
-        navigationBarTheme: const NavigationBarThemeData(overlayColor: noOverlay),
+        navigationBarTheme: const NavigationBarThemeData(
+          overlayColor: noOverlay,
+        ),
         popupMenuTheme: const PopupMenuThemeData(
           color: Colors.white,
           surfaceTintColor: Colors.transparent,
@@ -275,11 +292,13 @@ class MyApp extends StatelessWidget {
         ),
       ),
 
-          initialRoute: initialRoute,
-          onGenerateInitialRoutes: (routeName) => <Route<dynamic>>[
-            _buildRoute(RouteSettings(name: routeName, arguments: initialResetToken)),
-          ],
-          onGenerateRoute: _buildRoute,
+      initialRoute: initialRoute,
+      onGenerateInitialRoutes: (routeName) => <Route<dynamic>>[
+        _buildRoute(
+          RouteSettings(name: routeName, arguments: initialResetToken),
+        ),
+      ],
+      onGenerateRoute: _buildRoute,
     );
   }
 
@@ -387,10 +406,7 @@ class MyApp extends StatelessWidget {
       builder: (context) {
         final login = SessionRouter.loginForProtectedRoute(path);
         if (login == null) return pageBuilder(context);
-        return _PortalSessionGate(
-          login: login,
-          pageBuilder: pageBuilder,
-        );
+        return _PortalSessionGate(login: login, pageBuilder: pageBuilder);
       },
     );
   }
@@ -431,7 +447,9 @@ class _PortalSessionGateState extends State<_PortalSessionGate> {
         });
       }
       return const Scaffold(
-        body: Center(child: LottieLoadingIndicator(semanticsLabel: 'Checking sign-in')),
+        body: Center(
+          child: LottieLoadingIndicator(semanticsLabel: 'Checking sign-in'),
+        ),
       );
     },
   );
