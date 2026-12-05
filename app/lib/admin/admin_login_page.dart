@@ -1,6 +1,8 @@
-import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'dart:async';
 
+import 'package:atk/common/widgets/forgot_password_button.dart';
+import 'package:atk/common/services/session_router.dart';
+import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -271,6 +273,11 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                           ),
                         ),
                       ),
+                    ),
+                    ForgotPasswordButton(
+                      portal: PortalScope.admin,
+                      emailController: _identifier,
+                      enabled: !state.loading,
                     ),
                     if (state.error case final error?) ...[
                       const SizedBox(height: 12),

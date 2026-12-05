@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:atk/common/widgets/back_navigation_button.dart';
@@ -6,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   testWidgets('welcome opens the portal picker and patient login can return', (
@@ -123,6 +126,60 @@ void main() {
     final title = find.text('Choose your portal');
     expect(title, findsOneWidget);
     expect(ModalRoute.of(tester.element(title))?.settings.name, '/login');
+  });
+
+  testWidgets('each portal sends and confirms a reset through its own API', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    addTearDown(tester.view.reset);
+    for (final portal in ['patient', 'doctor', 'admin']) {
+      final requests = <http.Request>[];
+      await http.runWithClient(
+        () async {
+          await tester.pumpWidget(
+            MyApp(key: UniqueKey(), initialRoute: '/$portal/login'),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Forgot password?'));
+          await tester.pumpAndSettle();
+
+          final dialog = find.byType(AlertDialog);
+          Finder field(String label) => find.descendant(
+            of: dialog,
+            matching: find.widgetWithText(TextFormField, label),
+          );
+          await tester.enterText(field('Account email'), 'account@example.test');
+          await tester.tap(find.widgetWithText(FilledButton, 'Send code'));
+          await tester.pumpAndSettle();
+          await tester.enterText(field('Reset code'), '012345');
+          await tester.enterText(field('New password'), 'new-safe-password');
+          await tester.enterText(field('Confirm new password'), 'new-safe-password');
+          await tester.ensureVisible(find.widgetWithText(FilledButton, 'Reset password'));
+          await tester.tap(find.widgetWithText(FilledButton, 'Reset password'));
+          await tester.pumpAndSettle();
+
+          expect(dialog, findsNothing);
+          expect(find.text('Password reset. Sign in with your new password.'), findsOneWidget);
+        },
+        () => MockClient((request) async {
+          requests.add(request);
+          return request.url.path.endsWith('/request-password-reset')
+              ? http.Response('{}', 200)
+              : http.Response('', 204);
+        }),
+      );
+      expect(requests.map((request) => request.url.path), [
+        '/auth/$portal/request-password-reset',
+        '/auth/$portal/reset-password',
+      ]);
+      expect(jsonDecode(requests.last.body), {
+        'email': 'account@example.test',
+        'otp': '012345',
+        'password': 'new-safe-password',
+      });
+    }
   });
 
   testWidgets('system Back returns from login to welcome', (tester) async {

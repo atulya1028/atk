@@ -53,8 +53,9 @@ export function verifyOtpCodeHash(email, role, code, storedHash) {
 }
 
 /** Hashes a plaintext password with a per-user random salt via scrypt. */
-export async function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString("hex");
+export async function hashPassword(password, { isReset = false } = {}) {
+  const randomSalt = crypto.randomBytes(16).toString("hex");
+  const salt = isReset ? `reset:${randomSalt}` : randomSalt;
   const derived = await scryptAsync(password, salt, SCRYPT_KEYLEN, SCRYPT_PARAMS);
   return `scrypt$${salt}$${Buffer.from(derived).toString("hex")}`;
 }
@@ -72,6 +73,19 @@ export async function verifyPassword(password, storedHash) {
     await scryptAsync(password, salt, SCRYPT_KEYLEN, SCRYPT_PARAMS),
   );
   return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+}
+
+// Existing tokens remain valid until this account completes a password reset.
+export function passwordVersion(passwordHash) {
+  return passwordHash?.startsWith("scrypt$reset:") ? hashToken(passwordHash) : undefined;
+}
+
+export function issueAccessToken(user) {
+  return jwt.sign(
+    { sub: user.id, role: user.role, passwordVersion: passwordVersion(user.passwordHash) },
+    process.env.JWT_SECRET,
+    { issuer: "atk-api", audience: "atk-app" },
+  );
 }
 
 /**
@@ -140,12 +154,16 @@ async function verifyAndLoadUser(req, res, requiredRole) {
   }
   const user = await prisma.user.findUnique({
     where: { id: payload.sub },
-    select: { id: true, role: true, email: true },
+    select: { id: true, role: true, email: true, passwordHash: true },
   });
   if (!user) {
     res
       .status(401)
       .json({ error: "Your session is no longer valid. Please sign in again." });
+    return null;
+  }
+  if (payload.passwordVersion !== passwordVersion(user.passwordHash)) {
+    res.status(401).json({ error: "Your password has changed. Please sign in again." });
     return null;
   }
   if (requiredRole && user.role !== requiredRole) {

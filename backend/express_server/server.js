@@ -5,7 +5,6 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "./db.js";
 import { isInitialQuestion, restoreInitialAnswers } from "./survey_question_bank.js";
@@ -23,6 +22,8 @@ import {
   hashOtpCode,
   hashPassword,
   hashToken,
+  issueAccessToken,
+  passwordVersion,
   requireRole,
   verifyOtpCodeHash,
   verifyPassword,
@@ -615,6 +616,9 @@ app.post(
     if (user?.role !== "admin") {
       return res.status(503).json({ error: "Master password sign-in is not configured." });
     }
+    if (passwordVersion(user.passwordHash)) {
+      return res.status(401).json({ error: "Sign in with your administrator email and current password." });
+    }
     await prisma.admin.upsert({
       where: { userId: user.id },
       update: {},
@@ -624,11 +628,7 @@ app.post(
         email: user.email || email,
       },
     });
-    const accessToken = jwt.sign(
-      { sub: user.id, role: user.role },
-      process.env.JWT_SECRET,
-      { issuer: "atk-api", audience: "atk-app" },
-    );
+    const accessToken = issueAccessToken(user);
     res.json({ accessToken, user: { id: user.id, email: user.email, role: user.role } });
   }),
 );
@@ -679,9 +679,24 @@ app.post(
   }),
 );
 
-async function sendEmailOtp(res, { email, role, isRegistered = false, adminCreation = false }) {
-  const subject = adminCreation ? "Your ATK administrator verification code" : "Your ATK sign-in code";
-  const codePurpose = adminCreation ? "administrator verification" : "verification";
+const passwordResetScope = (role) => `password-reset:${role}`;
+const passwordResetSent = {
+  message: "If an account uses this email in this portal, a password reset code will be sent.",
+};
+
+async function sendEmailOtp(res, {
+  email,
+  role,
+  isRegistered = false,
+  adminCreation = false,
+  passwordReset = false,
+}) {
+  const codePurpose = passwordReset
+    ? "password reset"
+    : adminCreation ? "administrator verification" : "verification";
+  const subject = passwordReset
+    ? "Your ATK password reset code"
+    : adminCreation ? "Your ATK administrator verification code" : "Your ATK sign-in code";
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
   const codeHash = hashOtpCode(email, role, code);
   const outcome = await prisma.$transaction(async (tx) => {
@@ -729,6 +744,7 @@ async function sendEmailOtp(res, { email, role, isRegistered = false, adminCreat
     return { sent: true, challengeId: createdChallenge.id };
   }, TX_OPTS);
   if (outcome.limited) {
+    if (passwordReset) return;
     if (outcome.limited === "hour") {
       return res.status(429).json({
         error: `Maximum OTP limit (5 per hour) reached for this email. Limit resets in ${outcome.minutesRemaining} minute${outcome.minutesRemaining > 1 ? "s" : ""}.`,
@@ -769,6 +785,7 @@ async function sendEmailOtp(res, { email, role, isRegistered = false, adminCreat
         data: { consumedAt: new Date(), expiresAt: new Date(0) },
       });
     }
+    if (passwordReset) return;
     return res
       .status(502)
       .json({
@@ -783,6 +800,7 @@ async function sendEmailOtp(res, { email, role, isRegistered = false, adminCreat
       isRegistered,
     }),
   );
+  if (passwordReset) return;
   if (!adminCreation && process.env.NODE_ENV !== "production") {
     console.info(
       `\x1b[36m[DEV OTP PREVIEW]\x1b[0m Verification code for ${email} (${role}): \x1b[1m\x1b[32m${code}\x1b[0m`,
@@ -839,11 +857,7 @@ async function verifyOtpChallenge(
 
 /** Issues an access token, persists the refresh token, and checks profile completion. */
 async function issueSessionPayload(tx, user, refreshToken) {
-  const accessToken = jwt.sign(
-    { sub: user.id, role: user.role },
-    process.env.JWT_SECRET,
-    { issuer: "atk-api", audience: "atk-app" },
-  );
+  const accessToken = issueAccessToken(user);
   await tx.refreshToken.create({
     data: {
       userId: user.id,
@@ -1054,10 +1068,12 @@ app.post(
       ) {
         valid = true;
         const backfilledHash = await hashPassword(password);
-        await prisma.user.update({
-          where: { id: user.id },
+        const updated = await prisma.user.updateMany({
+          where: { id: user.id, passwordHash: null },
           data: { passwordHash: backfilledHash },
         });
+        valid = updated.count === 1;
+        if (valid) user.passwordHash = backfilledHash;
       }
     } else {
       return res.status(401).json({
@@ -1074,11 +1090,104 @@ app.post(
       });
     }
     const refreshToken = crypto.randomBytes(48).toString("base64url");
-    const outcome = await prisma.$transaction(
-      (tx) => issueSessionPayload(tx, user, refreshToken),
-      TX_OPTS,
-    );
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${user.email ?? user.id}))) SELECT 1::int AS locked FROM lock`;
+      const current = await tx.user.findUnique({ where: { id: user.id } });
+      if (!current || current.role !== user.role || current.passwordHash !== user.passwordHash) {
+        return null;
+      }
+      return issueSessionPayload(tx, current, refreshToken);
+    }, TX_OPTS);
+    if (!outcome) return res.status(401).json({ error: "Please sign in with your current password." });
     res.json({ ...outcome, refreshToken });
+  }),
+);
+
+function passwordResetPaths(action) {
+  return Object.keys(portalRoles).map((portal) => `/auth/${portal}/${action}`);
+}
+
+const passwordResetRequest = sendSchema.pick({ email: true, role: true });
+const passwordResetConfirmation = passwordResetRequest.extend({
+  otp: z.string().trim().regex(/^\d{6}$/, "Enter the six-digit email code."),
+  password: passwordSchema,
+});
+
+app.post(
+  passwordResetPaths("request-password-reset"),
+  bindPortalRole,
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 15,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many requests. Try again in a few minutes." },
+  }),
+  asyncRoute(async (req, res) => {
+    const parsed = passwordResetRequest.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Enter a valid email address." });
+    }
+    if (!mailer) {
+      return res.status(503).json({ error: "Password reset email is temporarily unavailable." });
+    }
+
+    const { email, role } = parsed.data;
+    // Acknowledge the request before checking account eligibility or sending mail.
+    res.json(passwordResetSent);
+    try {
+      const account = await prisma.user.findUnique({
+        where: { email },
+        select: { role: true },
+      });
+      if (account?.role === role) {
+        await sendEmailOtp(res, { email, role: passwordResetScope(role), passwordReset: true });
+      }
+    } catch (error) {
+      console.error(JSON.stringify({ event: "password_reset_delivery_failed", code: error.code }));
+    }
+  }),
+);
+
+app.post(
+  passwordResetPaths("reset-password"),
+  bindPortalRole,
+  asyncRoute(async (req, res) => {
+    const parsed = passwordResetConfirmation.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message ?? "Check your email, code, and new password.",
+      });
+    }
+
+    const { email, role, otp, password } = parsed.data;
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
+      const now = new Date();
+      const account = await tx.user.findUnique({ where: { email }, select: { id: true, role: true } });
+      if (account?.role !== role) return { error: "invalid_code" };
+      const check = await verifyOtpChallenge(tx, {
+        email, role: passwordResetScope(role), otp, now,
+      });
+      if (check.error) return check;
+
+      const passwordHash = await hashPassword(password, { isReset: true });
+      await tx.user.update({
+        where: { id: account.id },
+        data: { passwordHash },
+      });
+      await tx.otpChallenge.update({
+        where: { id: check.challenge.id },
+        data: { consumedAt: now },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: account.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      return { reset: true };
+    }, TX_OPTS);
+    if (outcome.error) return respondOtpError(res, outcome);
+    return res.status(204).end();
   }),
 );
 
@@ -1213,12 +1322,18 @@ app.post(
     const refreshToken = crypto.randomBytes(48).toString("base64url");
     const outcome = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${oldTokenHash}))) SELECT 1::int AS locked FROM lock`;
+      const sessionOwner = await tx.refreshToken.findUnique({
+        where: { tokenHash: oldTokenHash },
+        select: { user: { select: { id: true, email: true } } },
+      });
+      if (!sessionOwner) return { error: true };
+      const accountLock = sessionOwner.user.email ?? sessionOwner.user.id;
+      await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${accountLock}))) SELECT 1::int AS locked FROM lock`;
       const session = await tx.refreshToken.findUnique({
         where: { tokenHash: oldTokenHash },
-        include: { user: { select: { role: true } } },
+        include: { user: { select: { id: true, role: true, passwordHash: true } } },
       });
-      if (!session || session.revokedAt)
-        return { error: true };
+      if (!session || session.revokedAt) return { error: true };
       if (expectedRole && session.user.role !== expectedRole)
         return { forbidden: true };
       await tx.refreshToken.update({
@@ -1232,11 +1347,7 @@ app.post(
           expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
         },
       });
-      const accessToken = jwt.sign(
-        { sub: session.userId, role: session.user.role },
-        process.env.JWT_SECRET,
-        { issuer: "atk-api", audience: "atk-app" },
-      );
+      const accessToken = issueAccessToken(session.user);
       return { accessToken };
     }, TX_OPTS);
     if (outcome.forbidden)

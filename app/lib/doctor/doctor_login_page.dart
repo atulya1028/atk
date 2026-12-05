@@ -1,6 +1,8 @@
-import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'dart:async';
 
+import 'package:atk/common/widgets/forgot_password_button.dart';
+import 'package:atk/common/services/session_router.dart';
+import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:flutter/services.dart';
@@ -475,6 +477,12 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                 return null;
               },
             ),
+            if (!state.isRegisterMode)
+              ForgotPasswordButton(
+                portal: PortalScope.doctor,
+                emailController: _emailController,
+                enabled: !state.isLoading,
+              ),
             if (state.isRegisterMode) ...[
               const SizedBox(height: 14),
               TextFormField(

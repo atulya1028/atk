@@ -97,6 +97,26 @@ test("scrypt password hashing verifies matching password and rejects wrong/malfo
   assert.equal(await verifyPassword("StrongPass123!", "invalid-hash"), false);
 });
 
+test("password resets change the signed session version while legacy accounts remain compatible", async () => {
+  const { default: jwt } = await import("jsonwebtoken");
+  const { hashPassword, issueAccessToken, passwordVersion, verifyPassword } =
+    await import("../middleware/auth.js");
+  const user = { id: "user-1", role: "user", passwordHash: await hashPassword("PreviousPassword!") };
+  const oldToken = jwt.decode(issueAccessToken(user));
+  assert.equal(oldToken.passwordVersion, undefined);
+  assert.equal(passwordVersion(user.passwordHash), undefined);
+
+  user.passwordHash = await hashPassword("UpdatedPassword!", { isReset: true });
+  const nextVersion = passwordVersion(user.passwordHash);
+  assert.equal(await verifyPassword("UpdatedPassword!", user.passwordHash), true);
+  assert.equal(await verifyPassword("PreviousPassword!", user.passwordHash), false);
+  assert.notEqual(oldToken.passwordVersion, nextVersion);
+  assert.equal(jwt.decode(issueAccessToken(user)).passwordVersion, nextVersion);
+
+  user.passwordHash = await hashPassword("UpdatedPassword!", { isReset: true });
+  assert.notEqual(passwordVersion(user.passwordHash), nextVersion);
+});
+
 test("persistent JWTs without exp and ignoreExpiration verification do not time out", async () => {
   const { default: jwt } = await import("jsonwebtoken");
   const secret = process.env.JWT_SECRET;
