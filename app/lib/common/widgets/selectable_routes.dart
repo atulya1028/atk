@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Provides a selection area for each route so Select all and Copy work across
-/// the entire screen (including immediately on load and after button clicks)
-/// while keeping focused text inputs scoped to their own field.
+/// the entire screen (including immediately on load, after switching tabs, and
+/// after closing dialogs) while keeping focused text inputs scoped to their field.
 class SelectablePageRoute<T> extends MaterialPageRoute<T> {
   SelectablePageRoute({
     super.settings,
@@ -33,16 +33,32 @@ class _RouteSelection extends StatefulWidget {
 }
 
 class _RouteSelectionState extends State<_RouteSelection> {
-  // Selection can hold focus for immediate Ctrl/Cmd+A & C without adding a Tab stop.
+  // Selection holds focus for immediate Ctrl/Cmd+A & C without adding a Tab stop.
   final _focusNode = FocusNode(skipTraversal: true);
   final _selectionKey = GlobalKey<SelectionAreaState>();
   SelectedContent? _selectedContent;
+  bool _focusCheckScheduled = false;
 
   @override
   void initState() {
     super.initState();
+    FocusManager.instance.addListener(_scheduleFocusSync);
+    _scheduleFocusSync();
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_scheduleFocusSync);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _scheduleFocusSync() {
+    if (_focusCheckScheduled) return;
+    _focusCheckScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      _focusCheckScheduled = false;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final scope = FocusScope.of(context);
       final primary = FocusManager.instance.primaryFocus;
       final alreadyInThisRoute =
@@ -53,12 +69,6 @@ class _RouteSelectionState extends State<_RouteSelection> {
         _focusNode.requestFocus();
       }
     });
-  }
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
   }
 
   EditableTextState? _focusedEditableText() {

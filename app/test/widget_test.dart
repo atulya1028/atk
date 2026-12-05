@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:atk/admin/admin_service.dart';
 import 'package:atk/common/services/session_router.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/common/widgets/selectable_routes.dart';
@@ -164,6 +165,89 @@ void main() {
     expect(copied, contains('Admin Portal'));
     expect(copied, contains('EMAIL OR USERNAME'));
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('admin panel supports select all and copy across tabs, search, and modals', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    addTearDown(AdminService.signOut);
+    FlutterSecureStorage.setMockInitialValues({
+      'atk_admin_token': 'header.eyJyb2xlIjoiYWRtaW4ifQ.signature',
+    });
+
+    String? copied;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    Future<void> selectAllAndCopy() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const MyApp(initialRoute: '/admin-dashboard'));
+        await tester.pumpAndSettle();
+
+        // 1. Overview tab immediate Select All + Copy
+        await selectAllAndCopy();
+        expect(copied, contains('Clinical Command Dashboard'));
+        expect(copied, contains('REGISTERED USERS'));
+
+        // 2. Switch to Submissions tab & focus search input -> copies ONLY search text
+        await tester.tap(find.text('Submissions (1)'));
+        await tester.pumpAndSettle();
+        copied = null;
+        await tester.enterText(find.byType(TextField).first, 'Patient Alpha');
+        await selectAllAndCopy();
+        expect(copied, 'Patient Alpha');
+
+        // 3. Switch from focused search box to Doctors tab -> immediate Select All + Copy still works!
+        await tester.tap(find.text('Doctors (1)'));
+        await tester.pumpAndSettle();
+        copied = null;
+        await selectAllAndCopy();
+        expect(copied, contains('CLINICIANS & DOCTORS'));
+        expect(copied, contains('Clinician One'));
+
+        // 4. Open AWS & Cloud Health modal -> copies modal content, then close -> page copy resumes!
+        await tester.tap(find.text('AWS & Cloud Health'));
+        await tester.pumpAndSettle();
+        copied = null;
+        await selectAllAndCopy();
+        expect(copied, contains('Close Diagnostics'));
+
+        await tester.tap(find.text('Close Diagnostics'));
+        await tester.pumpAndSettle();
+        copied = null;
+        await selectAllAndCopy();
+        expect(copied, contains('Clinician One'));
+      },
+      () => MockClient((request) async {
+        final json = switch (request.url.path) {
+          '/admin/profile' => '{"admin":{"fullName":"Admin Tester","email":"admin@test.invalid"}}',
+          '/admin/stats' => '{"stats":{"totalUsers":12,"registeredPatientsCount":10,"registeredDoctorsCount":1,"registeredAdminsCount":1}}',
+          '/admin/submissions' => '{"submissions":[{"id":"s1","patientName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017","type":"INITIAL","score":42,"completedAt":"2026-12-01","answers":{"Q1":"Often"}}]}',
+          '/admin/doctors' => '{"doctors":[{"id":"d1","fullName":"Clinician One","email":"doc@clinic.org","specialization":"Psychiatry","servicePincode":"302017","assignedPatientsCount":3}]}',
+          '/admin/patients' => '{"patients":[{"userId":"p1","fullName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017"}]}',
+          '/admin/logs' => '{"logs":[{"action":"LOGIN","createdAt":"2026-12-01","details":"Signed in"}]}',
+          _ => '{}',
+        };
+        return http.Response(json, 200);
+      }),
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('direct patient login links to the shared chooser', (tester) async {
     await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
