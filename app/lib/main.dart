@@ -161,6 +161,11 @@ class MyApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: AtkPalette.canvas,
         dividerColor: AtkPalette.outline,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: AtkPalette.brand,
+          selectionColor: AtkPalette.brand.withValues(alpha: 0.24),
+          selectionHandleColor: AtkPalette.brand,
+        ),
         appBarTheme: const AppBarTheme(
           elevation: 0,
           scrolledUnderElevation: 0,

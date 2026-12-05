@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:atk/common/services/session_router.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
+import 'package:atk/common/widgets/selectable_routes.dart';
 import 'package:atk/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -92,6 +93,20 @@ void main() {
 
     await tester.pumpWidget(const MyApp(initialRoute: '/login'));
     await tester.pumpAndSettle();
+    // Works immediately on page load without clicking text first.
+    await selectAllAndCopy();
+    expect(copied, contains('Choose your portal'));
+    expect(copied, contains('Patient'));
+    expect(copied, contains('Doctor'));
+
+    // Also works after clicking page text and after focusing a non-text button.
+    copied = null;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await selectAllAndCopy();
+    expect(copied, contains('Choose your portal'));
+
+    copied = null;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     final title = tester.getCenter(find.text('Choose your portal'));
     await mouse.down(title);
@@ -106,14 +121,49 @@ void main() {
     await tester.pumpAndSettle();
     final email = find.byKey(const ValueKey('patient_email_field'));
     await tester.enterText(email, 'patient@example.com');
-    final editor = tester.state<EditableTextState>(
-      find.descendant(of: email, matching: find.byType(EditableText)),
-    );
-    editor.selectAll(SelectionChangedCause.toolbar);
-    editor.copySelection(SelectionChangedCause.toolbar);
-    await tester.pump();
+    await selectAllAndCopy();
     expect(copied, 'patient@example.com');
+
+    // Works inside modal dialogs independently from the underlying route.
+    copied = null;
+    final ctx = tester.element(find.byType(Scaffold).first);
+    showSelectableDialog<void>(
+      context: ctx,
+      builder: (_) => const AlertDialog(
+        title: Text('Dialog Copy Heading'),
+        content: Text('Scoped modal text'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await selectAllAndCopy();
+    expect(copied, contains('Dialog Copy Heading'));
+    expect(copied, contains('Scoped modal text'));
+    expect(copied, isNot(contains('Continue your journey to wellness')));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('macOS Cmd+A and Cmd+C work immediately across routes', (
+    tester,
+  ) async {
+    String? copied;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const MyApp(initialRoute: '/admin'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(copied, contains('Admin Portal'));
+    expect(copied, contains('EMAIL OR USERNAME'));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('direct patient login links to the shared chooser', (tester) async {
     await tester.pumpWidget(const MyApp(initialRoute: '/patient/login'));
