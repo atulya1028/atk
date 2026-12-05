@@ -383,9 +383,19 @@ void main() {
     await http.runWithClient(
       () async {
         final startup = await SessionRouter.resolveStartupDestination();
+        expect(startup.route, '/intro');
+        await tester.pumpWidget(MyApp(initialRoute: startup.route));
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome to NovTek ATK'), findsOneWidget);
+        expect(find.byType(HomePage), findsNothing);
+
+        final patient = await SessionRouter.resolveStartupDestination(
+          requestedRoute: '/patient/home',
+        );
         await tester.pumpWidget(MyApp(
-          initialRoute: startup.route,
-          initialEmail: startup.email,
+          key: UniqueKey(),
+          initialRoute: patient.route,
+          initialEmail: patient.email,
         ));
         await tester.pumpAndSettle();
         expect(find.text('Welcome to NovTek ATK'), findsNothing);
@@ -452,15 +462,20 @@ void main() {
     final adminJwt = makeJwt({'sub': 'a-1', 'role': 'admin'});
     await AppStorage.write(key: 'atk_admin_token', value: adminJwt);
     // The root opens the intro when only Admin is signed in.
-    // `/admin` restores the Admin session.
+    // The explicit sign-in page stays available with a saved Admin session.
     expect((await SessionRouter.resolveStartupDestination()).route, '/intro');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/dashboard')).route, '/admin-dashboard');
 
     await http.runWithClient(
       () async {
         await tester.pumpWidget(MyApp(key: UniqueKey(), initialRoute: '/admin'));
         await tester.pumpAndSettle();
-        expect(find.text('Welcome to NovTek ATK'), findsNothing);
+        expect(find.byType(AdminLoginPage), findsOneWidget);
+        expect(find.byType(AdminDashboardPage), findsNothing);
+
+        await tester.pumpWidget(MyApp(key: UniqueKey(), initialRoute: '/admin/dashboard'));
+        await tester.pumpAndSettle();
         expect(find.byType(AdminDashboardPage), findsOneWidget);
       },
       () => MockClient((request) async {
@@ -1676,7 +1691,8 @@ void main() {
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/home')).route, '/patient/login');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/intro')).route, '/intro');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor');
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/dashboard')).route, '/admin-dashboard');
 
     final patientFromAdmin = await SessionRouter.resolveStartupDestination(requestedRoute: '/patient');
     await tester.pumpWidget(
@@ -1696,14 +1712,27 @@ void main() {
     await AppStorage.write(key: 'atk_doctor_token', value: makeToken('doctor'));
     await AppStorage.write(key: 'atk_doctor_profile_complete', value: 'true');
 
-    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin-dashboard');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route, '/admin');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/dashboard')).route, '/admin-dashboard');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/doctor')).route, '/doctor-dashboard');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/patient')).route, '/home');
     expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/login')).route, '/login');
 
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/')).route, '/intro');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/intro')).route, '/intro');
+    expect((await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/login')).route, '/admin');
+
     // 4. Web URI path / fragment helper normalization.
     expect(
       SessionRouter.normalizePath('https://novtekatk.51.20.4.247.nip.io'),
+      '/',
+    );
+    expect(
+      SessionRouter.selectInitialBrowserRoute(
+        isWeb: true,
+        platformRoute: '/patient/home',
+        webUri: Uri.parse('https://novtekatk.51.20.4.247.nip.io/'),
+      ),
       '/',
     );
     const fallbackRoutes = {
@@ -2439,7 +2468,7 @@ void main() {
       '/mental_health',
     );
     expect(
-      (await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route,
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/dashboard')).route,
       '/admin-dashboard',
     );
 
@@ -2458,7 +2487,7 @@ void main() {
       '/addiction',
     );
     expect(
-      (await SessionRouter.resolveStartupDestination(requestedRoute: '/admin')).route,
+      (await SessionRouter.resolveStartupDestination(requestedRoute: '/admin/dashboard')).route,
       '/admin-dashboard',
     );
 

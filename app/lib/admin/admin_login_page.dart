@@ -48,21 +48,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _restoreSession();
-    });
-  }
-
-  Future<void> _restoreSession() async {
-    try {
-      final signedIn = await AdminService.isLoggedIn();
-      if (mounted && signedIn && !_loading) _openDashboard();
-    } catch (_) {}
-  }
-
-  @override
   void dispose() {
     _updates.close();
     _identifier.dispose();

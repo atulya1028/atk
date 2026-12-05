@@ -163,26 +163,27 @@ class SessionRouter {
     required String platformRoute,
     Uri? webUri,
   }) {
-    final normalizedPlatform = normalizePath(platformRoute);
-    if (!isWeb || webUri == null) return normalizedPlatform;
+    if (!isWeb || webUri == null) return normalizePath(platformRoute);
     final webPath = normalizePath(webUri.path);
     if (webPath != '/') return webPath;
     if (webUri.fragment.startsWith('/')) {
       return normalizePath(webUri.fragment);
     }
-    return normalizedPlatform;
+    return webPath;
   }
 
   static Future<SessionStartupDestination> resolveStartupDestination({
     String? requestedRoute,
   }) async {
     final path = internalPath(normalizePath(requestedRoute));
+    if (path == '/' || path == '/intro') {
+      return const SessionStartupDestination(route: '/intro');
+    }
     final portal = portalForPath(path);
     try {
-      if (path == '/') return await _resolvePatientDestination(path);
       switch (portal) {
         case PortalScope.admin:
-          return await _resolveAdminDestination();
+          return await _resolveAdminDestination(path);
         case PortalScope.doctor:
           return await _resolveDoctorDestination(path);
         case PortalScope.patient:
@@ -191,9 +192,6 @@ class SessionRouter {
           return const SessionStartupDestination(route: '/login');
       }
     } catch (_) {
-      if (path == '/' || path == '/intro') {
-        return const SessionStartupDestination(route: '/intro');
-      }
       return switch (portal) {
         PortalScope.admin => const SessionStartupDestination(route: '/admin'),
         PortalScope.doctor => const SessionStartupDestination(route: '/doctor'),
@@ -203,8 +201,10 @@ class SessionRouter {
     }
   }
 
-  static Future<SessionStartupDestination> _resolveAdminDestination() async {
-    if (await AdminService.isLoggedIn()) {
+  static Future<SessionStartupDestination> _resolveAdminDestination(
+    String path,
+  ) async {
+    if (path != '/admin' && await AdminService.isLoggedIn()) {
       return const SessionStartupDestination(route: '/admin-dashboard');
     }
     return const SessionStartupDestination(route: '/admin');
@@ -229,9 +229,7 @@ class SessionRouter {
   ) async {
     final patientRoute = await ApiClient.resolveAuthenticatedRoute();
     if (patientRoute == null) {
-      return SessionStartupDestination(
-        route: path == '/' || path == '/intro' ? '/intro' : '/patient/login',
-      );
+      return const SessionStartupDestination(route: '/patient/login');
     }
     final email = await ApiClient.savedEmail();
     if (_patientEntryPaths.contains(path) || !_patientPaths.contains(path)) {

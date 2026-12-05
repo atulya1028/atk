@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:atk/patient/bloc/intro_cubit.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 
-import '../../common/services/session_router.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 
 /// Swipeable welcome screens with a centered illustration, text, progress dots,
@@ -23,28 +22,6 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
   static const _cyan = Color(0xFF06B6D4);
 
   final PageController _controller = PageController();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _restorePersistedSession();
-    });
-  }
-
-  Future<void> _restorePersistedSession() async {
-    final routeName = ModalRoute.of(context)?.settings.name;
-    final dest = await SessionRouter.resolveStartupDestination(
-      requestedRoute: routeName,
-    );
-    if (!mounted || dest.route == '/' || dest.route == '/intro') return;
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      dest.route,
-      (_) => false,
-      arguments: dest.email,
-    );
-  }
 
   static const _slides = <_Slide>[
     _Slide(
