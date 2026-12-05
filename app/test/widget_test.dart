@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:lucide_flutter/lucide_flutter.dart';
 
 void main() {
   testWidgets('welcome opens the portal picker and patient login can return', (
@@ -49,8 +48,15 @@ void main() {
     expect(find.text('Choose your portal'), findsOneWidget);
     expect(find.text('Patient'), findsOneWidget);
     expect(find.text('Doctor'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.heartPulse), findsOneWidget);
-    expect(find.byIcon(LucideIcons.stethoscope), findsOneWidget);
+    final portalArtwork = tester.widgetList<Image>(find.byType(Image));
+    expect(
+      portalArtwork.map((widget) => widget.image),
+      containsAll(const [
+        AssetImage('assets/icons/patient.png'),
+        AssetImage('assets/icons/doctor.png'),
+      ]),
+    );
+    expect(find.text('Icons by Pickolab Studio on Flaticon'), findsOneWidget);
     expect(find.byKey(const ValueKey('patient_email_field')), findsNothing);
   });
 

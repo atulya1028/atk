@@ -1,4 +1,4 @@
-import 'package:atk/common/widgets/atk_icon_badge.dart';
+import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +14,7 @@ class PortalSignInPage extends StatelessWidget {
     const patient = _PortalCard(
       title: 'Patient',
       description: 'Take assessments and track your progress.',
-      icon: LucideIcons.heartPulse,
+      illustration: AtkPortalIllustration.patient,
       accent: Color(0xFF0F766E),
       tint: AtkPalette.clinicalTint,
       route: '/patient/login',
@@ -22,7 +22,7 @@ class PortalSignInPage extends StatelessWidget {
     const doctor = _PortalCard(
       title: 'Doctor',
       description: 'Review your patient dashboard and critical cases.',
-      icon: LucideIcons.stethoscope,
+      illustration: AtkPortalIllustration.doctor,
       accent: AtkPalette.brand,
       tint: AtkPalette.brandTint,
       route: '/doctor/login',
@@ -69,6 +69,8 @@ class PortalSignInPage extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [patient, SizedBox(height: 12), doctor],
                               ),
+                            const SizedBox(height: 12),
+                            const FlaticonCredit(),
                           ],
                         ),
                       ),
@@ -194,7 +196,7 @@ class _PortalCard extends StatefulWidget {
   const _PortalCard({
     required this.title,
     required this.description,
-    required this.icon,
+    required this.illustration,
     required this.accent,
     required this.tint,
     required this.route,
@@ -202,7 +204,7 @@ class _PortalCard extends StatefulWidget {
 
   final String title;
   final String description;
-  final IconData icon;
+  final AtkPortalIllustration illustration;
   final Color accent;
   final Color tint;
   final String route;
@@ -262,9 +264,8 @@ class _PortalCardState extends State<_PortalCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AtkIconBadge(
-                      icon: widget.icon,
-                      color: widget.accent,
+                    AtkPortalArt(
+                      illustration: widget.illustration,
                       size: 50,
                       backgroundColor: active ? AtkPalette.surface : widget.tint,
                     ),

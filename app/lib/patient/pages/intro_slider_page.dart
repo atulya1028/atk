@@ -1,5 +1,5 @@
 import 'package:atk/common/theme/atk_palette.dart';
-import 'package:lucide_flutter/lucide_flutter.dart';
+import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -48,18 +48,19 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
 
   static const _slides = <_Slide>[
     _Slide(
-      useLogo: true,
       title: 'Welcome to NovTek ATK',
       text:
           'Your companion on the journey to a healthier, addiction free life.',
     ),
     _Slide(
-      icon: LucideIcons.clipboardCheck,
+      illustration: AtkPortalIllustration.assessment,
+      artist: FlaticonArtist.assia,
       title: 'Take Surveys',
       text: 'Answer simple, confidential surveys to track your progress and get insights.',
     ),
     _Slide(
-      icon: LucideIcons.shieldPlus,
+      illustration: AtkPortalIllustration.support,
+      artist: FlaticonArtist.pickolab,
       title: 'Get support when you need it',
       text: 'Access resources and support to help you stay on track and motivated.',
     ),
@@ -227,7 +228,7 @@ class _SlideView extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (slide.useLogo)
+          if (slide.illustration == null)
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -244,25 +245,7 @@ class _SlideView extends StatelessWidget {
               child: const NovtekLogoIcon(size: 88),
             )
           else
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_indigo, Color(0xFF6366F1)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: _indigo.withValues(alpha: 0.28),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Icon(slide.icon, size: 56, color: Colors.white),
-            ),
+            AtkPortalArt(illustration: slide.illustration!, size: 128),
           const SizedBox(height: 36),
           Text(
             slide.title,
@@ -281,6 +264,10 @@ class _SlideView extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(color: _muted, fontSize: 15, height: 1.55),
           ),
+          if (slide.artist case final artist?) ...[
+            const SizedBox(height: 12),
+            FlaticonCredit(artist: artist),
+          ],
         ],
       ),
     );
@@ -288,13 +275,13 @@ class _SlideView extends StatelessWidget {
 }
 
 class _Slide {
-  final IconData? icon;
-  final bool useLogo;
+  final AtkPortalIllustration? illustration;
+  final FlaticonArtist? artist;
   final String title;
   final String text;
   const _Slide({
-    this.icon,
-    this.useLogo = false,
+    this.illustration,
+    this.artist,
     required this.title,
     required this.text,
   });

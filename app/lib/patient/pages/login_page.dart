@@ -1,3 +1,4 @@
+import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:atk/patient/widgets/responsive_action.dart';
@@ -311,6 +312,12 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 textAlign: TextAlign.center,
                               ),
+                              const SizedBox(height: 12),
+                              const Center(
+                                child: AtkPortalArt(
+                                  illustration: AtkPortalIllustration.patient,
+                                ),
+                              ),
                               const SizedBox(height: 18),
                               TextFormField(
                                 key: const ValueKey('patient_email_field'),
@@ -602,6 +609,8 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(height: 12),
+                              const FlaticonCredit(),
                             ],
                           ),
                         ),

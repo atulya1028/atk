@@ -1,3 +1,4 @@
+import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'dart:async';
 
 import 'package:atk/common/theme/atk_palette.dart';
@@ -320,6 +321,8 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                                 ),
                               ),
                             _buildForm(state),
+                            const SizedBox(height: 12),
+                            const FlaticonCredit(),
                           ],
                         ),
                       ),
@@ -400,6 +403,10 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Center(
+              child: AtkPortalArt(illustration: AtkPortalIllustration.doctor),
+            ),
+            const SizedBox(height: 12),
             Text(
               state.isRegisterMode ? 'Doctor Register' : 'Doctor Login',
               textAlign: TextAlign.center,

@@ -1,4 +1,4 @@
-import 'package:atk/common/widgets/atk_icon_badge.dart';
+import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'dart:async';
 
 import 'package:atk/common/theme/atk_palette.dart';
@@ -158,9 +158,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Center(
-                      child: AtkIconBadge(
-                        icon: LucideIcons.shieldCheck,
-                        color: _purple,
+                      child: AtkPortalArt(
+                        illustration: AtkPortalIllustration.admin,
                         size: 64,
                         backgroundColor: AtkPalette.brandTint,
                       ),
@@ -342,6 +341,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                               ],
                             ),
                     ),
+                    const SizedBox(height: 12),
+                    const FlaticonCredit(artist: FlaticonArtist.designView),
                   ],
                 ),
               ),
