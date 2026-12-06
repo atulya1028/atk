@@ -53,6 +53,10 @@ import {
   isNewCriticalEscalation,
   isNewCriticalDetailedCompletion,
 } from "./services/survey_email.js";
+import {
+  filterWorkingRecipients,
+  validateWorkingEmail,
+} from "./services/email_validator.js";
 
 const app = express();
 
@@ -663,6 +667,10 @@ app.post(
             "Email sign-in is temporarily unavailable.",
         });
     const { email, role, purpose } = parsed.data;
+    const emailCheck = await validateWorkingEmail(email);
+    if (!emailCheck.ok) {
+      return res.status(400).json({ error: emailCheck.error });
+    }
 
     // Check if account already exists
     const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -691,6 +699,38 @@ const passwordResetSent = {
   message: "If an account uses this email in this portal, a password reset link will be sent.",
 };
 
+async function sendVerifiedMail(mailOptions) {
+  if (!mailer) {
+    const err = new Error("Email transport is not configured.");
+    err.code = "MAILER_UNAVAILABLE";
+    throw err;
+  }
+  const { valid, blocked } = await filterWorkingRecipients(mailOptions.to);
+  if (blocked.length > 0) {
+    console.warn(
+      JSON.stringify({
+        event: "email_blocked_non_working_recipient",
+        blocked: blocked.map((entry) => ({
+          domain: entry.email.split("@")[1] || "unknown",
+          reason: entry.reason,
+        })),
+      }),
+    );
+  }
+  if (valid.length === 0) {
+    const err = new Error(
+      blocked[0]?.error ||
+        "Temporary or non-working email addresses are not allowed.",
+    );
+    err.code = "NON_WORKING_EMAIL";
+    throw err;
+  }
+  return mailer.sendMail({
+    ...mailOptions,
+    to: valid.join(", "),
+  });
+}
+
 async function sendEmailOtp(res, {
   email,
   role,
@@ -698,6 +738,11 @@ async function sendEmailOtp(res, {
   adminCreation = false,
   resetPortal,
 }) {
+  const emailCheck = await validateWorkingEmail(email);
+  if (!emailCheck.ok) {
+    if (resetPortal) return;
+    return res.status(400).json({ error: emailCheck.error });
+  }
   const codePurpose = adminCreation ? "administrator verification" : "verification";
   const subject = resetPortal
     ? "Reset your NovTek ATK password"
@@ -768,7 +813,7 @@ async function sendEmailOtp(res, {
     const link = resetPortal
       ? `https://novtekatk.51.20.4.247.nip.io/${resetPortal}/reset-password#token=${outcome.challengeId}.${code}`
       : null;
-    await mailer.sendMail({
+    await sendVerifiedMail({
       from: process.env.OTP_FROM_EMAIL,
       to: email,
       subject,
@@ -1154,6 +1199,8 @@ app.post(
     // Acknowledge the request before checking account eligibility or sending mail.
     res.json(passwordResetSent);
     try {
+      const emailCheck = await validateWorkingEmail(email);
+      if (!emailCheck.ok) return;
       const account = await prisma.user.findUnique({
         where: { email },
         select: { role: true },
@@ -1240,6 +1287,10 @@ app.post(
       });
     }
     const { email, password, otp, role } = parsed.data;
+    const emailCheck = await validateWorkingEmail(email);
+    if (!emailCheck.ok) {
+      return res.status(400).json({ error: emailCheck.error });
+    }
     const passwordHash = await hashPassword(password);
     const refreshToken = crypto.randomBytes(48).toString("base64url");
     const outcome = await prisma.$transaction(async (tx) => {
@@ -1300,6 +1351,10 @@ app.post(
             "Email sign-in is temporarily unavailable.",
         });
     const { email, role, otp } = parsed.data;
+    const emailCheck = await validateWorkingEmail(email);
+    if (!emailCheck.ok) {
+      return res.status(400).json({ error: emailCheck.error });
+    }
     const refreshToken = crypto.randomBytes(48).toString("base64url");
     const outcome = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(${email}))) SELECT 1::int AS locked FROM lock`;
@@ -1756,7 +1811,10 @@ async function resolveAdminAlertRecipients() {
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
   if (configured.length > 0) {
-    return configured.join(", ");
+    const { valid } = await filterWorkingRecipients(configured);
+    if (valid.length > 0) {
+      return valid.join(", ");
+    }
   }
 
   try {
@@ -1772,7 +1830,10 @@ async function resolveAdminAlertRecipients() {
       ),
     ];
     if (adminEmails.length > 0) {
-      return adminEmails.join(", ");
+      const { valid } = await filterWorkingRecipients(adminEmails);
+      if (valid.length > 0) {
+        return valid.join(", ");
+      }
     }
   } catch {
     // Fall through to configured sender email if DB lookup fails.
@@ -1786,7 +1847,9 @@ async function resolveAdminAlertRecipients() {
   )
     .trim()
     .toLowerCase();
-  return fallback || null;
+  if (!fallback) return null;
+  const { valid } = await filterWorkingRecipients(fallback);
+  return valid.length > 0 ? valid.join(", ") : null;
 }
 
 app.post(
@@ -1901,7 +1964,7 @@ app.post(
             );
             return null;
           }
-          return mailer.sendMail({
+          return sendVerifiedMail({
             from: process.env.OTP_FROM_EMAIL,
             to: alertRecipient,
             ...formatCriticalAlertEmail({
@@ -1946,7 +2009,7 @@ app.post(
             console.warn("Critical follow-up email skipped: participant email unavailable.");
             return null;
           }
-          return mailer.sendMail({
+          return sendVerifiedMail({
             from: process.env.OTP_FROM_EMAIL,
             to: account.email,
             ...email,
@@ -2483,6 +2546,10 @@ app.post(
       return res.status(503).json({ error: "Email verification is currently unavailable." });
     }
     const email = parsed.data;
+    const emailCheck = await validateWorkingEmail(email);
+    if (!emailCheck.ok) {
+      return res.status(400).json({ error: emailCheck.error });
+    }
     if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {
       return res.status(409).json({ error: "This email already has an account." });
     }
@@ -2508,6 +2575,10 @@ app.post(
       });
     }
     const { fullName, email, password, otp, phoneNumber } = parsed.data;
+    const emailCheck = await validateWorkingEmail(email);
+    if (!emailCheck.ok) {
+      return res.status(400).json({ error: emailCheck.error });
+    }
     const passwordHash = await hashPassword(password);
     const cleanPhone = typeof phoneNumber === "string" && phoneNumber.trim()
       ? phoneNumber.trim()
@@ -3114,6 +3185,10 @@ app.post(
       return res.status(400).json({ error: "Invalid phone number." });
 
     const cleanEmail = rawEmail.data;
+    const emailCheck = await validateWorkingEmail(cleanEmail);
+    if (!emailCheck.ok) {
+      return res.status(400).json({ error: emailCheck.error });
+    }
     const existingUser = await prisma.user.findUnique({
       where: { email: cleanEmail },
     });
@@ -3721,7 +3796,7 @@ app.post(
     }
     try {
       if (emailEnabled && mailer) {
-        const info = await mailer.sendMail({
+        const info = await sendVerifiedMail({
           from:
             process.env.OTP_FROM_EMAIL ||
             process.env.SMTP_USER ||

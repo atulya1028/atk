@@ -490,3 +490,96 @@ test("findMatchingAdminUser resolves exact email, username prefix, and fullName 
   assert.equal(findMatchingAdminUser(admins, "unknown@novtek.com").user, null);
   assert.equal(findMatchingAdminUser(admins, "nobody").user, null);
 });
+
+test("working-email validator blocks temporary/disposable/dead emails and allows real working mailboxes", async () => {
+  const {
+    checkEmailSync,
+    filterWorkingRecipients,
+    validateWorkingEmail,
+  } = await import("../services/email_validator.js");
+
+  for (const tempEmail of [
+    "kolah56538@bankours.com",
+    "vetija5535@dcodesign.com",
+    "fehehi4061@epaiy.com",
+    "xafaciy290@aluminico.com",
+    "user@mailinator.com",
+    "user@sub.mailinator.com",
+    "user@yopmail.com",
+    "user@guerrillamail.com",
+    "user@10minutemail.com",
+    "user@temp-mail.org",
+    "user@example.com",
+    "user@fake.invalid",
+  ]) {
+    const verdict = checkEmailSync(tempEmail);
+    assert.equal(verdict.ok, false, `Expected ${tempEmail} to be rejected`);
+  }
+
+  for (const goodEmail of [
+    "atulyaagrawaljaipur@gmail.com",
+    "atulyaagrawal28@yahoo.com",
+    "doctor@outlook.com",
+    "care@zohomail.in",
+  ]) {
+    const verdict = await validateWorkingEmail(goodEmail);
+    assert.equal(verdict.ok, true, `Expected ${goodEmail} to be allowed`);
+  }
+
+  const ipBlocked = await validateWorkingEmail("fresh@brandnew-temp-domain.xyz", {
+    resolver: {
+      resolveMx: async () => [{ exchange: "mail.brandnew-temp-domain.xyz", priority: 10 }],
+      resolve4: async () => ["159.203.157.224"],
+    },
+  });
+  assert.equal(ipBlocked.ok, false);
+  assert.equal(ipBlocked.reason, "disposable_mx_ip");
+
+  const mxHostBlocked = await validateWorkingEmail("fresh@custom-burner.org", {
+    resolver: {
+      resolveMx: async () => [{ exchange: "mx1.temp-mail.org", priority: 10 }],
+      resolve4: async () => ["198.51.100.10"],
+    },
+  });
+  assert.equal(mxHostBlocked.ok, false);
+  assert.equal(mxHostBlocked.reason, "disposable_mx_host");
+
+  const deadDomain = await validateWorkingEmail("user@nonexistent-typo-domain.org", {
+    resolver: {
+      resolveMx: async () => {
+        const err = new Error("ENOTFOUND");
+        err.code = "ENOTFOUND";
+        throw err;
+      },
+      resolve4: async () => [],
+    },
+  });
+  assert.equal(deadDomain.ok, false);
+  assert.equal(deadDomain.reason, "dns_lookup_failed");
+
+  const loopbackMx = await validateWorkingEmail("user@bogus-mx.org", {
+    resolver: {
+      resolveMx: async () => [{ exchange: "mail.bogus-mx.org", priority: 10 }],
+      resolve4: async () => ["127.0.0.1"],
+    },
+  });
+  assert.equal(loopbackMx.ok, false);
+  assert.equal(loopbackMx.reason, "private_mx_ip");
+
+  const corpDomain = await validateWorkingEmail("dr.sharma@hospital-care.org", {
+    resolver: {
+      resolveMx: async () => [{ exchange: "aspmx.l.google.com", priority: 1 }],
+      resolve4: async () => ["142.250.153.26"],
+    },
+  });
+  assert.equal(corpDomain.ok, true);
+
+  const filtered = await filterWorkingRecipients(
+    "kolah56538@bankours.com, atulyaagrawaljaipur@gmail.com, bad@yopmail.com, atulyaagrawal28@yahoo.com",
+  );
+  assert.deepEqual(filtered.valid, [
+    "atulyaagrawaljaipur@gmail.com",
+    "atulyaagrawal28@yahoo.com",
+  ]);
+  assert.equal(filtered.blocked.length, 2);
+});
