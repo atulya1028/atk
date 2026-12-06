@@ -8,6 +8,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../common/widgets/novtek_brand_widgets.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class PathSelectionPage extends StatefulWidget {
   const PathSelectionPage({super.key});
@@ -177,7 +178,7 @@ class _PathSelectionPageState extends State<PathSelectionPage> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                AtkCopyableIcon(
                                   LucideIcons.shieldCheck,
                                   size: 14,
                                   color: Colors.white.withValues(alpha: 0.8),
@@ -320,7 +321,7 @@ class _PathCard extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            child: Icon(
+                            child: AtkCopyableIcon(
                               isLocked ? LucideIcons.lockKeyhole : icon,
                               color: Colors.white,
                               size: 28,
@@ -414,7 +415,7 @@ class _PathCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Icon(
+                            AtkCopyableIcon(
                               LucideIcons.arrowRight,
                               size: 16,
                               color: activeAccent,

@@ -1,6 +1,7 @@
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 /// Standard clinical specializations offered for multi-choice selection.
 const List<String> kDoctorSpecializations = [
@@ -145,7 +146,7 @@ class DoctorSpecializationPicker extends StatelessWidget {
             const SizedBox(width: 8),
             OutlinedButton.icon(
               onPressed: enabled ? _addCustom : null,
-              icon: const Icon(LucideIcons.plus, size: 16),
+              icon: const AtkCopyableIcon(LucideIcons.plus, size: 16),
               label: const Text('Add'),
             ),
           ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atk/common/services/session_router.dart';
 import 'package:atk/common/theme/atk_palette.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 import 'package:atk/common/widgets/atk_portal_art.dart';
 import 'package:atk/common/widgets/forgot_password_button.dart';
 import 'package:atk/common/widgets/novtek_brand_widgets.dart';
@@ -239,7 +240,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                       }
                                     },
                                     decoration: InputDecoration(
-                                      prefixIcon: const Icon(
+                                      prefixIcon: const AtkCopyableIcon(
                                         LucideIcons.userRound,
                                         size: 18,
                                         color: _muted,
@@ -292,7 +293,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                     },
                                     onSubmitted: (_) => _submit(),
                                     decoration: InputDecoration(
-                                      prefixIcon: const Icon(
+                                      prefixIcon: const AtkCopyableIcon(
                                         LucideIcons.lockKeyhole,
                                         size: 18,
                                         color: _muted,
@@ -315,7 +316,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                         style: IconButton.styleFrom(
                                           overlayColor: Colors.transparent,
                                         ),
-                                        icon: Icon(
+                                        icon: AtkCopyableIcon(
                                           state.obscurePassword
                                               ? LucideIcons.eye
                                               : LucideIcons.eyeOff,
@@ -361,7 +362,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                           children: [
                                             const Padding(
                                               padding: EdgeInsets.only(top: 1),
-                                              child: Icon(
+                                              child: AtkCopyableIcon(
                                                 LucideIcons.circleAlert,
                                                 size: 16,
                                                 color: AtkPalette.critical,
@@ -430,7 +431,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                                 ),
                                               ),
                                               SizedBox(width: 6),
-                                              Icon(
+                                              AtkCopyableIcon(
                                                 LucideIcons.arrowRight,
                                                 size: 17,
                                               ),

@@ -9,6 +9,7 @@ import 'package:atk/patient/widgets/submit_wellbeing_check_in.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 /// Selectable radio-style card used across wellbeing check-in screens.
 class WellbeingOptionTile extends StatelessWidget {
@@ -55,7 +56,7 @@ class WellbeingOptionTile extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(
+              AtkCopyableIcon(
                 selected ? LucideIcons.circleDot : LucideIcons.circle,
                 color: selected ? accentColor : Colors.grey,
               ),
@@ -221,7 +222,7 @@ class WellbeingCheckInScaffold extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(disclaimerIcon, color: teal),
+                          AtkCopyableIcon(disclaimerIcon, color: teal),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(

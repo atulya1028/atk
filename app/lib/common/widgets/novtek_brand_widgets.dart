@@ -1,4 +1,5 @@
 import 'package:atk/common/theme/atk_palette.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Refined geometric clinical mark for Novtek ATK.
@@ -19,65 +20,68 @@ class NovtekLogoIcon extends StatelessWidget {
     final crossThickness = size * 0.20;
     final crossRadius = crossThickness / 2;
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AtkPalette.brand,
-            AtkPalette.cyan,
-            AtkPalette.emerald,
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: (isDark ? AtkPalette.cyan : AtkPalette.brand)
-                .withValues(alpha: isDark ? 0.34 : 0.24),
-            blurRadius: size * 0.32,
-            offset: Offset(0, size * 0.10),
-          ),
-        ],
-        border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.26 : 0.18),
-          width: 1,
-        ),
-      ),
-      child: Center(
-        child: SizedBox(
-          width: crossLength,
-          height: crossLength,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: crossLength,
-                height: crossThickness,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(crossRadius),
-                ),
-              ),
-              Container(
-                width: crossThickness,
-                height: crossLength,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(crossRadius),
-                ),
-              ),
-              Container(
-                width: size * 0.095,
-                height: size * 0.095,
-                decoration: const BoxDecoration(
-                  color: AtkPalette.cyan,
-                  shape: BoxShape.circle,
-                ),
-              ),
+    return AtkCopyableGlyph(
+      symbol: '✚',
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AtkPalette.brand,
+              AtkPalette.cyan,
+              AtkPalette.emerald,
             ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: (isDark ? AtkPalette.cyan : AtkPalette.brand)
+                  .withValues(alpha: isDark ? 0.34 : 0.24),
+              blurRadius: size * 0.32,
+              offset: Offset(0, size * 0.10),
+            ),
+          ],
+          border: Border.all(
+            color: Colors.white.withValues(alpha: isDark ? 0.26 : 0.18),
+            width: 1,
+          ),
+        ),
+        child: Center(
+          child: SizedBox(
+            width: crossLength,
+            height: crossLength,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: crossLength,
+                  height: crossThickness,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(crossRadius),
+                  ),
+                ),
+                Container(
+                  width: crossThickness,
+                  height: crossLength,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(crossRadius),
+                  ),
+                ),
+                Container(
+                  width: size * 0.095,
+                  height: size * 0.095,
+                  decoration: const BoxDecoration(
+                    color: AtkPalette.cyan,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -212,7 +216,7 @@ class AtkPillBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: fg),
+            AtkCopyableIcon(icon, size: 13, color: fg),
             const SizedBox(width: 6),
           ],
           Flexible(

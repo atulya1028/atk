@@ -1,6 +1,7 @@
 import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 /// A consistent circular back control for portal headers and nested screens.
 class BackNavigationButton extends StatelessWidget {
@@ -48,7 +49,7 @@ class BackNavigationButton extends StatelessWidget {
         fixedSize: const Size(44, 44),
         shape: CircleBorder(side: BorderSide(color: border)),
       ),
-      icon: const Icon(LucideIcons.chevronLeft, size: 22),
+      icon: const AtkCopyableIcon(LucideIcons.chevronLeft, size: 22),
     );
   }
 }

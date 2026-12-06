@@ -13,6 +13,7 @@ import '../../common/widgets/live_sync_observer.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
 import 'profile_setup_page.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 typedef _ProfileViewState = ({
   bool isLoading,
@@ -213,7 +214,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           radius: 36,
                                           backgroundColor:
                                               AtkPalette.brandTint,
-                                          child: Icon(
+                                          child: AtkCopyableIcon(
                                             LucideIcons.userRound,
                                             size: 34,
                                             color: primaryColor,
@@ -340,7 +341,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       color: AtkPalette.critical,
                                       semanticsLabel: 'Signing out',
                                     )
-                                  : const Icon(LucideIcons.logOut, size: 19),
+                                  : const AtkCopyableIcon(LucideIcons.logOut, size: 19),
                               label: Text(
                                 loggingOut ? 'Logging out…' : 'Logout',
                               ),
@@ -416,7 +417,7 @@ class _ProfileListTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: color.withValues(alpha: 0.16)),
                 ),
-                child: Icon(icon, color: color, size: 21),
+                child: AtkCopyableIcon(icon, color: color, size: 21),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -443,7 +444,7 @@ class _ProfileListTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              const AtkCopyableIcon(
                 LucideIcons.chevronRight,
                 color: AtkPalette.subtle,
                 size: 18,

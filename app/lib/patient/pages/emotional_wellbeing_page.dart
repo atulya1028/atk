@@ -8,6 +8,7 @@ import 'package:atk/patient/bloc/wellbeing_cubit.dart';
 import 'package:atk/common/widgets/lottie_progress_widgets.dart';
 import 'package:atk/common/widgets/novtek_brand_widgets.dart';
 import 'package:atk/patient/widgets/submit_wellbeing_check_in.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class EmotionalWellbeingPage extends StatelessWidget {
   const EmotionalWellbeingPage({super.key});
@@ -141,7 +142,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                     color: Colors.white.withValues(alpha: 0.7),
                                     borderRadius: BorderRadius.circular(15),
                                   ),
-                                  child: Icon(
+                                  child: AtkCopyableIcon(
                                     LucideIcons.heart,
                                     color: teal,
                                     size: 25,
@@ -292,7 +293,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                             Positioned(
                                               top: 4,
                                               right: 4,
-                                              child: Icon(
+                                              child: AtkCopyableIcon(
                                                 LucideIcons.circleCheck,
                                                 color: teal,
                                                 size: 13,
@@ -368,7 +369,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                           ),
                                         ),
                                       ),
-                                      Icon(
+                                      AtkCopyableIcon(
                                         selected
                                             ? LucideIcons.circleDot
                                             : LucideIcons.circle,
@@ -427,7 +428,7 @@ class EmotionalWellbeingPage extends StatelessWidget {
                                           ),
                                         ),
                                         SizedBox(width: 8),
-                                        Icon(LucideIcons.arrowRight, size: 18),
+                                        AtkCopyableIcon(LucideIcons.arrowRight, size: 18),
                                       ],
                                     ),
                             ),

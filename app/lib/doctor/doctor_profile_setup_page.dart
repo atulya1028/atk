@@ -10,6 +10,7 @@ import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_content.dart';
 import 'doctor_service.dart';
 import 'doctor_specialization_picker.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class DoctorProfileSetupPage extends StatefulWidget {
   const DoctorProfileSetupPage({
@@ -157,7 +158,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
         const SnackBar(
           content: Row(
             children: [
-              Icon(LucideIcons.circleCheck, color: Colors.white, size: 20),
+              AtkCopyableIcon(LucideIcons.circleCheck, color: Colors.white, size: 20),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -267,7 +268,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                               color: Colors.white.withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: const AtkCopyableIcon(
                               LucideIcons.briefcaseMedical,
                               color: Colors.white,
                               size: 26,
@@ -310,7 +311,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(LucideIcons.badgeCheck, color: Colors.lightGreenAccent, size: 16),
+                              const AtkCopyableIcon(LucideIcons.badgeCheck, color: Colors.lightGreenAccent, size: 16),
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
@@ -348,7 +349,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
                     hintText: 'e.g. Jane Smith (add Dr. manually if desired)',
-                    prefixIcon: Icon(LucideIcons.userRound, color: _primaryColor),
+                    prefixIcon: AtkCopyableIcon(LucideIcons.userRound, color: _primaryColor),
                   ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s\.\'-]")),
@@ -416,7 +417,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
                     hintText: 'e.g. 9876543210 (10 to 15 digits)',
-                    prefixIcon: Icon(LucideIcons.phone, color: _primaryColor),
+                    prefixIcon: AtkCopyableIcon(LucideIcons.phone, color: _primaryColor),
                   ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[\d+\-\s]')),
@@ -483,7 +484,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                         textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
                           hintText: 'e.g. 302017 or SW1A1AA',
-                          prefixIcon: const Icon(LucideIcons.mapPin, color: _primaryColor),
+                          prefixIcon: const AtkCopyableIcon(LucideIcons.mapPin, color: _primaryColor),
                           counterText: '',
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -511,7 +512,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                           ),
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                         ),
-                        icon: const Icon(LucideIcons.plus, size: 20),
+                        icon: const AtkCopyableIcon(LucideIcons.plus, size: 20),
                         label: const Text('Add'),
                       ),
                     ),
@@ -544,7 +545,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                     ),
                     child: Row(
                       children: [
-                        Icon(LucideIcons.info, color: Colors.amber.shade800, size: 20),
+                        AtkCopyableIcon(LucideIcons.info, color: Colors.amber.shade800, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -573,7 +574,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                           avatar: const CircleAvatar(
                             backgroundColor: _primaryColor,
                             radius: 10,
-                            child: Icon(LucideIcons.mapPin, size: 12, color: Colors.white),
+                            child: AtkCopyableIcon(LucideIcons.mapPin, size: 12, color: Colors.white),
                           ),
                           label: Text(
                             pin,
@@ -583,7 +584,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                               color: _secondaryColor,
                             ),
                           ),
-                          deleteIcon: const Icon(LucideIcons.x, size: 16),
+                          deleteIcon: const AtkCopyableIcon(LucideIcons.x, size: 16),
                           deleteIconColor: Colors.red.shade600,
                           onDeleted: () => _removePincode(index),
                           backgroundColor: _primaryColor.withValues(alpha: 0.08),
@@ -620,7 +621,7 @@ class _DoctorProfileSetupPageState extends State<DoctorProfileSetupPage> {
                               ),
                             ),
                             SizedBox(width: 8),
-                            Icon(LucideIcons.arrowRight, size: 20),
+                            AtkCopyableIcon(LucideIcons.arrowRight, size: 20),
                           ],
                         ),
                 ),

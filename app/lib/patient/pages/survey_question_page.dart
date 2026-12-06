@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../common/widgets/lottie_progress_widgets.dart';
 import 'survey_questions.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 /// Survey flow: one API-provided question per page, resuming at the first
 /// unanswered question.
@@ -336,7 +337,7 @@ class _SurveyQuestionPageState extends State<SurveyQuestionPage> {
                                     Flexible(
                                       child: FilledButton.icon(
                                         onPressed: cubit.nextPage,
-                                        icon: const Icon(
+                                        icon: const AtkCopyableIcon(
                                           LucideIcons.arrowRight,
                                           size: 18,
                                         ),
@@ -447,7 +448,7 @@ class _ChoiceStep extends StatelessWidget {
                                       ),
                                     ),
                                     child: selected == option
-                                        ? const Icon(
+                                        ? const AtkCopyableIcon(
                                             LucideIcons.check,
                                             size: 12,
                                             color: Colors.white,

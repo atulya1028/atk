@@ -12,6 +12,7 @@ import 'package:atk/patient/services/api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class _RecoveryState {
   const _RecoveryState({
@@ -327,7 +328,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
             autofillHints: const [AutofillHints.newPassword],
             decoration: const InputDecoration(
               labelText: 'New password',
-              prefixIcon: Icon(LucideIcons.lock, size: 18),
+              prefixIcon: AtkCopyableIcon(LucideIcons.lock, size: 18),
             ),
             validator: (value) {
               final length = value?.length ?? 0;
@@ -343,7 +344,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
             obscureText: true,
             decoration: const InputDecoration(
               labelText: 'Confirm new password',
-              prefixIcon: Icon(LucideIcons.shieldCheck, size: 18),
+              prefixIcon: AtkCopyableIcon(LucideIcons.shieldCheck, size: 18),
             ),
             validator: (value) => value != null && value == _password.text
                 ? null
@@ -357,7 +358,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
             autofillHints: const [AutofillHints.email],
             decoration: const InputDecoration(
               labelText: 'Account email',
-              prefixIcon: Icon(LucideIcons.mail, size: 18),
+              prefixIcon: AtkCopyableIcon(LucideIcons.mail, size: 18),
             ),
             validator: (value) => _emailPattern.hasMatch(value?.trim() ?? '')
                 ? null
@@ -379,7 +380,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(top: 1),
-                    child: Icon(
+                    child: AtkCopyableIcon(
                       LucideIcons.circleAlert,
                       size: 16,
                       color: AtkPalette.critical,

@@ -6,6 +6,7 @@ import 'package:atk/common/services/session_router.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/common/widgets/selectable_routes.dart';
 import 'package:atk/main.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,9 +165,29 @@ void main() {
     await tester.pump();
     expect(copied, contains('Admin Portal'));
     expect(copied, contains('EMAIL OR USERNAME'));
+    expect(copied, contains('🛡️'));
+    expect(copied, contains('✚'));
+
+    // Obscured password field must never be copied or cut.
+    copied = null;
+    await tester.enterText(
+      find.byKey(const ValueKey('admin_password_field')),
+      'SuperSecret123!',
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(copied, isNull);
+    final pwField = tester.widget<TextField>(
+      find.byKey(const ValueKey('admin_password_field')),
+    );
+    expect(pwField.controller?.text, 'SuperSecret123!');
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets('admin panel supports select all and copy across tabs, search, and modals', (
+  testWidgets('admin panel supports select all, copy, cut, paste, right-click menu, and icons across all tabs and modals', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -177,11 +198,15 @@ void main() {
       'atk_admin_token': 'header.eyJyb2xlIjoiYWRtaW4ifQ.signature',
     });
 
-    String? copied;
+    String? clipboardText;
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') {
-        copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        clipboardText = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      } else if (call.method == 'Clipboard.getData') {
+        return <String, dynamic>{'text': clipboardText ?? ''};
+      } else if (call.method == 'Clipboard.hasStrings') {
+        return <String, dynamic>{'value': (clipboardText ?? '').isNotEmpty};
       }
       return null;
     });
@@ -200,39 +225,157 @@ void main() {
         await tester.pumpWidget(const MyApp(initialRoute: '/admin-dashboard'));
         await tester.pumpAndSettle();
 
-        // 1. Overview tab immediate Select All + Copy
+        // 1. Overview tab immediate Select All + Copy includes text AND icons
         await selectAllAndCopy();
-        expect(copied, contains('Clinical Command Dashboard'));
-        expect(copied, contains('REGISTERED USERS'));
+        expect(clipboardText, contains('Clinical Command Dashboard'));
+        expect(clipboardText, contains('REGISTERED USERS'));
+        expect(clipboardText, contains('🛡️'));
+        expect(clipboardText, contains('👥'));
+        expect(clipboardText, contains('✚'));
 
-        // 2. Switch to Submissions tab & focus search input -> copies ONLY search text
+        // 2. Right-click anywhere on Admin Dashboard opens menu with Copy/Select all/Copy all
+        clipboardText = null;
+        await tester.tapAt(
+          tester.getCenter(find.text('REGISTERED USERS')),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('atk_selection_context_menu')), findsOneWidget);
+        expect(find.text('Select all'), findsOneWidget);
+        expect(find.text('Copy all'), findsOneWidget);
+        await tester.tap(find.text('Copy all'));
+        await tester.pumpAndSettle();
+        expect(clipboardText, contains('CRITICAL RISK CASES'));
+        expect(clipboardText, contains('⚠️'));
+
+        // 3. One-tap AppBar Copy button copies page text & icons cleanly
+        clipboardText = null;
+        await tester.tap(find.byKey(const ValueKey('admin_copy_all_button')));
+        await tester.pumpAndSettle();
+        expect(clipboardText, contains('Clinical Command Dashboard'));
+        expect(clipboardText, contains('🩺'));
+
+        // 4. Submissions tab: search TextField supports Select All, Copy, Cut, and Paste (with icons!)
         await tester.tap(find.text('Submissions (1)'));
         await tester.pumpAndSettle();
-        copied = null;
-        await tester.enterText(find.byType(TextField).first, 'Patient Alpha');
+        clipboardText = null;
+        final subSearch = find.byType(TextField).first;
+        await tester.enterText(subSearch, 'Patient Alpha ⚠️');
         await selectAllAndCopy();
-        expect(copied, 'Patient Alpha');
+        expect(clipboardText, 'Patient Alpha ⚠️');
 
-        // 3. Switch from focused search box to Doctors tab -> immediate Select All + Copy still works!
+        // Cut removes selected text and stores it on clipboard
+        clipboardText = null;
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(clipboardText, 'Patient Alpha ⚠️');
+        expect(tester.widget<TextField>(subSearch).controller?.text, isEmpty);
+
+        // Right-click directly inside search input uses native EditableText menu (Paste)
+        clipboardText = 'Alpha 🩺 302017';
+        await tester.tapAt(
+          tester.getCenter(subSearch),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Paste'), findsOneWidget);
+        await tester.tap(find.text('Paste'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(subSearch).controller?.text, 'Alpha 🩺 302017');
+
+        // Right-click nearby while input is focused also offers Paste in our floating menu
+        await tester.enterText(subSearch, '');
+        clipboardText = 'Beta ⚠️ 302018';
+        await tester.tapAt(
+          tester.getCenter(find.text('SUBMISSIONS & TRIAGE')),
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('atk_selection_context_menu')), findsOneWidget);
+        expect(find.text('Paste'), findsOneWidget);
+        await tester.tap(find.text('Paste'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(subSearch).controller?.text, 'Beta ⚠️ 302018');
+
+        // 5. Doctors tab: immediate Select All + Copy + Edit Clinician read-only email copy!
         await tester.tap(find.text('Doctors (1)'));
         await tester.pumpAndSettle();
-        copied = null;
+        clipboardText = null;
         await selectAllAndCopy();
-        expect(copied, contains('CLINICIANS & DOCTORS'));
-        expect(copied, contains('Clinician One'));
+        expect(clipboardText, contains('CLINICIANS & DOCTORS'));
+        expect(clipboardText, contains('Clinician One'));
+        expect(clipboardText, contains('✉️'));
+        expect(clipboardText, contains('📍'));
 
-        // 4. Open AWS & Cloud Health modal -> copies modal content, then close -> page copy resumes!
+        // Open Edit Clinician dialog -> existing email field is readOnly (selectable & copyable!)
+        await tester.tap(find.byTooltip('Edit Clinician Profile'));
+        await tester.pumpAndSettle();
+        final emailField = find.widgetWithText(TextField, 'doc@clinic.org');
+        expect(emailField, findsOneWidget);
+        expect(tester.widget<TextField>(emailField).enabled, isNot(false));
+        expect(tester.widget<TextField>(emailField).readOnly, isTrue);
+        await tester.tap(emailField);
+        await tester.pump();
+        clipboardText = null;
+        await selectAllAndCopy();
+        expect(clipboardText, 'doc@clinic.org');
+        await tester.ensureVisible(find.text('Cancel'));
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // 6. Participants tab -> copies text + gender icons
+        await tester.tap(find.text('Participants (1)'));
+        await tester.pumpAndSettle();
+        clipboardText = null;
+        await selectAllAndCopy();
+        expect(clipboardText, contains('PARTICIPANT DIRECTORY'));
+        expect(clipboardText, contains('Patient Alpha'));
+        expect(clipboardText, contains('♂️'));
+        expect(clipboardText, contains('♀️'));
+
+        // 7. Analytics & Trends tab -> copies text + icons
+        await tester.tap(find.text('Analytics & Trends'));
+        await tester.pumpAndSettle();
+        clipboardText = null;
+        await selectAllAndCopy();
+        expect(clipboardText, contains('CLINICAL ANALYTICS & TRENDS'));
+        expect(clipboardText, contains('📈'));
+
+        // 8. Survey Editor tab -> copies questions + icons
+        await tester.tap(find.text('Survey Editor'));
+        await tester.pumpAndSettle();
+        clipboardText = null;
+        await selectAllAndCopy();
+        expect(clipboardText, contains('SURVEY EDITOR & PROTOCOL LOGIC'));
+        expect(clipboardText, contains('Sample Screening Question'));
+
+        // 9. Audit Logs tab -> copies audit trail rows + icons
+        await tester.tap(find.text('Audit Logs (1)'));
+        await tester.pumpAndSettle();
+        clipboardText = null;
+        await selectAllAndCopy();
+        expect(clipboardText, contains('SYSTEM AUDIT & SECURITY LOGS'));
+        expect(clipboardText, contains('Signed in'));
+        expect(clipboardText, contains('📖'));
+
+        // 10. Open AWS & Cloud Health modal -> modal Copy button copies scoped modal text + icons,
+        //     then closing modal restores background page selection & copy!
         await tester.tap(find.text('AWS & Cloud Health'));
         await tester.pumpAndSettle();
-        copied = null;
-        await selectAllAndCopy();
-        expect(copied, contains('Close Diagnostics'));
+        clipboardText = null;
+        await tester.tap(find.byTooltip('Copy diagnostics'));
+        await tester.pumpAndSettle();
+        expect(clipboardText, contains('AWS & Cloud Health Diagnostics'));
+        expect(clipboardText, contains('🗄️'));
+        expect(clipboardText, isNot(contains('SYSTEM AUDIT & SECURITY LOGS')));
 
         await tester.tap(find.text('Close Diagnostics'));
         await tester.pumpAndSettle();
-        copied = null;
+        clipboardText = null;
         await selectAllAndCopy();
-        expect(copied, contains('Clinician One'));
+        expect(clipboardText, contains('SYSTEM AUDIT & SECURITY LOGS'));
       },
       () => MockClient((request) async {
         final json = switch (request.url.path) {
@@ -240,7 +383,8 @@ void main() {
           '/admin/stats' => '{"stats":{"totalUsers":12,"registeredPatientsCount":10,"registeredDoctorsCount":1,"registeredAdminsCount":1}}',
           '/admin/submissions' => '{"submissions":[{"id":"s1","patientName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017","type":"INITIAL","score":42,"completedAt":"2026-12-01","answers":{"Q1":"Often"}}]}',
           '/admin/doctors' => '{"doctors":[{"id":"d1","fullName":"Clinician One","email":"doc@clinic.org","specialization":"Psychiatry","servicePincode":"302017","assignedPatientsCount":3}]}',
-          '/admin/patients' => '{"patients":[{"userId":"p1","fullName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017"}]}',
+          '/admin/patients' => '{"patients":[{"userId":"p1","fullName":"Patient Alpha","email":"alpha@test.invalid","postcode":"302017","gender":"Male"}]}',
+          '/admin/survey-editor' => '{"settings":{"threshold":30,"criticalValue":50},"sections":[{"slug":"screening","name":"Risk Screening","stage":"STAGE 2","questions":[{"id":"q1","text":"Sample Screening Question","kind":"choice"}]}]}',
           '/admin/logs' => '{"logs":[{"action":"LOGIN","createdAt":"2026-12-01","details":"Signed in"}]}',
           _ => '{}',
         };

@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../common/widgets/lottie_progress_widgets.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 /// Patient email and password sign-in with OTP-verified registration.
 class LoginPage extends StatefulWidget {
@@ -385,7 +386,7 @@ class _LoginPageState extends State<LoginPage> {
                                         onPressed: () => context
                                             .read<LoginCubit>()
                                             .togglePasswordVisibility(),
-                                        icon: Icon(
+                                        icon: AtkCopyableIcon(
                                           state.obscurePassword
                                               ? LucideIcons.eyeOff
                                               : LucideIcons.eye,
@@ -430,7 +431,7 @@ class _LoginPageState extends State<LoginPage> {
                                           onPressed: () => context
                                               .read<LoginCubit>()
                                               .toggleConfirmPasswordVisibility(),
-                                          icon: Icon(
+                                          icon: AtkCopyableIcon(
                                             state.obscureConfirmPassword
                                                 ? LucideIcons.eyeOff
                                                 : LucideIcons.eye,
@@ -565,7 +566,7 @@ class _LoginPageState extends State<LoginPage> {
                                         ),
                                         child: const Row(
                                           children: [
-                                            Icon(
+                                            AtkCopyableIcon(
                                               LucideIcons.circleCheck,
                                               size: 15,
                                               color: AtkPalette.success,
@@ -605,7 +606,7 @@ class _LoginPageState extends State<LoginPage> {
                                         children: [
                                           const Padding(
                                             padding: EdgeInsets.only(top: 1),
-                                            child: Icon(
+                                            child: AtkCopyableIcon(
                                               LucideIcons.circleAlert,
                                               size: 16,
                                               color: _danger,
@@ -723,7 +724,7 @@ class _LoginPageState extends State<LoginPage> {
     Widget? suffixIcon,
   }) {
     return InputDecoration(
-      prefixIcon: Icon(icon, size: 19, color: _muted),
+      prefixIcon: AtkCopyableIcon(icon, size: 19, color: _muted),
       suffixIcon: suffixIcon,
       hintText: hint,
       filled: true,

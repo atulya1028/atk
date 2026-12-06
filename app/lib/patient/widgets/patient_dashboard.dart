@@ -6,6 +6,7 @@ import 'package:atk/patient/pages/profile_setup_page.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/selectable_routes.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 const double kPatientWideBreakpoint = 760;
 
@@ -44,7 +45,7 @@ class PatientProfileMenu extends StatelessWidget {
           value: 'logout',
           child: Row(
             children: [
-              Icon(LucideIcons.logOut, size: 19, color: Color(0xFFE34F4F)),
+              AtkCopyableIcon(LucideIcons.logOut, size: 19, color: Color(0xFFE34F4F)),
               SizedBox(width: 10),
               Text(
                 'Log out',
@@ -96,7 +97,7 @@ class PatientProfileMenu extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(
+            const AtkCopyableIcon(
               LucideIcons.chevronDown,
               size: 16,
               color: AtkPalette.muted,
@@ -131,7 +132,7 @@ class PatientMobileAppBar extends StatelessWidget
       centerTitle: false,
       leading: Builder(
         builder: (ctx) => IconButton(
-          icon: const Icon(LucideIcons.menu),
+          icon: const AtkCopyableIcon(LucideIcons.menu),
           tooltip: 'Open navigation menu',
           onPressed: () => Scaffold.of(ctx).openDrawer(),
         ),
@@ -284,7 +285,7 @@ class PatientMobileDrawer extends StatelessWidget {
                       dense: isShort,
                       selected: tab == i,
                       selectedTileColor: color.withValues(alpha: 0.08),
-                      leading: Icon(
+                      leading: AtkCopyableIcon(
                         _tabs[i].icon,
                         color: tab == i ? color : AtkPalette.muted,
                       ),
@@ -305,7 +306,7 @@ class PatientMobileDrawer extends StatelessWidget {
                   Divider(height: isShort ? 12 : 24),
                   ListTile(
                     dense: isShort,
-                    leading: Icon(LucideIcons.arrowLeftRight, color: color),
+                    leading: AtkCopyableIcon(LucideIcons.arrowLeftRight, color: color),
                     title: const Text('Switch Path'),
                     onTap: () {
                       Navigator.pop(context);
@@ -314,7 +315,7 @@ class PatientMobileDrawer extends StatelessWidget {
                   ),
                   ListTile(
                     dense: isShort,
-                    leading: Icon(LucideIcons.userRound, color: color),
+                    leading: AtkCopyableIcon(LucideIcons.userRound, color: color),
                     title: const Text('Edit Profile'),
                     onTap: () async {
                       final navigator = Navigator.of(context);
@@ -335,7 +336,7 @@ class PatientMobileDrawer extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               dense: isShort,
-              leading: const Icon(
+              leading: const AtkCopyableIcon(
                 LucideIcons.logOut,
                 color: Color(0xFFE34F4F),
               ),
@@ -437,15 +438,15 @@ class PatientDashboard extends StatelessWidget {
                   ),
                   items: const [
                     BottomNavigationBarItem(
-                      icon: Icon(LucideIcons.house),
+                      icon: AtkCopyableIcon(LucideIcons.house),
                       label: 'Home',
                     ),
                     BottomNavigationBarItem(
-                      icon: Icon(LucideIcons.list),
+                      icon: AtkCopyableIcon(LucideIcons.list),
                       label: 'View Progress',
                     ),
                     BottomNavigationBarItem(
-                      icon: Icon(LucideIcons.contactRound),
+                      icon: AtkCopyableIcon(LucideIcons.contactRound),
                       label: 'Account',
                     ),
                   ],
@@ -502,7 +503,7 @@ class DashboardActionTile extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.22),
                   ),
                 ),
-                child: Icon(icon, color: Colors.white, size: 22),
+                child: AtkCopyableIcon(icon, color: Colors.white, size: 22),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -540,7 +541,7 @@ class DashboardActionTile extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: const AtkCopyableIcon(
                   LucideIcons.arrowRight,
                   color: Colors.white,
                   size: 18,
@@ -689,7 +690,7 @@ class PatientDashboardHome extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: const Icon(
+                  child: const AtkCopyableIcon(
                     LucideIcons.flower2,
                     color: Colors.white,
                     size: 26,
@@ -838,7 +839,7 @@ class PatientDashboardHome extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Icon(
+                AtkCopyableIcon(
                   LucideIcons.quote,
                   color: _primary.withValues(alpha: 0.28),
                   size: 32,
@@ -893,7 +894,7 @@ class _CategoryChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: AtkPalette.clinical),
+              AtkCopyableIcon(icon, size: 14, color: AtkPalette.clinical),
               SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -906,7 +907,7 @@ class _CategoryChip extends StatelessWidget {
                 ),
               ),
               SizedBox(width: 4),
-              Icon(LucideIcons.arrowLeftRight, size: 14, color: AtkPalette.clinical),
+              AtkCopyableIcon(LucideIcons.arrowLeftRight, size: 14, color: AtkPalette.clinical),
             ],
           ),
         ),
@@ -949,7 +950,7 @@ class DashboardStatTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: color.withValues(alpha: 0.16)),
             ),
-            child: Icon(icon, color: color, size: 20),
+            child: AtkCopyableIcon(icon, color: color, size: 20),
           ),
           const SizedBox(height: 12),
           Text(
@@ -1051,7 +1052,7 @@ class AssessmentProgressSection extends StatelessWidget {
                         color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(
+                      child: AtkCopyableIcon(
                         LucideIcons.clipboardList,
                         color: statusColor,
                         size: 22,
@@ -1082,7 +1083,7 @@ class AssessmentProgressSection extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(LucideIcons.x),
+                      icon: const AtkCopyableIcon(LucideIcons.x),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -1484,7 +1485,7 @@ class _HistoryRowCard extends StatelessWidget {
               color: statusColor.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: AtkCopyableIcon(
               item.status == 'Completed'
                   ? LucideIcons.circleCheck
                   : (item.status == 'In progress'
@@ -1563,7 +1564,7 @@ class _HistoryRowCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                icon: const Icon(
+                icon: const AtkCopyableIcon(
                   LucideIcons.eye,
                   size: 15,
                   color: AtkPalette.clinical,
@@ -1610,7 +1611,7 @@ class _AssessmentProgressRow extends StatelessWidget {
             color: color.withValues(alpha: 0.12),
             shape: BoxShape.circle,
           ),
-          child: Icon(
+          child: AtkCopyableIcon(
             isCompleted
                 ? LucideIcons.circleCheck
                 : (status.startsWith('Locked')

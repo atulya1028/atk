@@ -13,6 +13,7 @@ import '../common/services/http_helpers.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
 import '../doctor/doctor_specialization_picker.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 const Color _adminPrimary = AtkPalette.ink; // Slate 900
 const Color _indigo600 = AtkPalette.brand;
@@ -395,6 +396,39 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     }
   }
 
+  void _selectAllInContext(BuildContext ctx) {
+    SelectableRouteController.maybeOf(ctx)?.selectAll();
+  }
+
+  Future<void> _copyInContext(
+    BuildContext ctx, {
+    bool copyAll = false,
+  }) async {
+    final controller = SelectableRouteController.maybeOf(ctx);
+    if (controller == null) return;
+    final CopyResultKind result;
+    if (copyAll) {
+      result = (await controller.copyAll())
+          ? CopyResultKind.all
+          : CopyResultKind.none;
+    } else {
+      result = await controller.copySelectionOrAll();
+    }
+    if (!ctx.mounted || result == CopyResultKind.none) return;
+    ScaffoldMessenger.maybeOf(ctx)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result == CopyResultKind.selection
+                ? 'Copied selected text & icons.'
+                : 'Copied all text & icons to clipboard.',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   // =========================================================================
   // AWS DIAGNOSTICS MODAL
   // =========================================================================
@@ -449,7 +483,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(color: hasError ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(12)),
-                              child: Icon(
+                              child: AtkCopyableIcon(
                                 hasError ? LucideIcons.cloudOff : LucideIcons.cloudCheck,
                                 color: hasError ? _rose600 : _indigo600,
                                 size: 24,
@@ -466,7 +500,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(LucideIcons.x),
+                              icon: const Icon(
+                                LucideIcons.copy,
+                                size: 19,
+                                color: _indigo600,
+                              ),
+                              tooltip: 'Copy diagnostics',
+                              onPressed: () => _copyInContext(ctx),
+                            ),
+                            IconButton(
+                              icon: const AtkCopyableIcon(LucideIcons.x),
                               onPressed: () => Navigator.of(ctx).pop(),
                             ),
                           ],
@@ -499,7 +542,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                           child: Row(
                             children: [
-                              Icon(LucideIcons.database, color: hasError ? _rose600 : _emerald600, size: 28),
+                              AtkCopyableIcon(LucideIcons.database, color: hasError ? _rose600 : _emerald600, size: 28),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -533,7 +576,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             children: [
                               Row(
                                 children: [
-                                  const Icon(LucideIcons.mailCheck, color: _indigo600, size: 26),
+                                  const AtkCopyableIcon(LucideIcons.mailCheck, color: _indigo600, size: 26),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
@@ -560,7 +603,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 child: OutlinedButton.icon(
                                   icon: isSendingTestEmail
                                       ? const LottieLoadingIndicator(size: 16, color: _indigo600)
-                                      : const Icon(LucideIcons.send, size: 14),
+                                      : const AtkCopyableIcon(LucideIcons.send, size: 14),
                                   label: Text(isSendingTestEmail ? 'Sending Test...' : 'Send Test Verification Alert Email'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: _indigo600,
@@ -892,7 +935,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             ? null
             : Builder(
                 builder: (ctx) => IconButton(
-                  icon: const Icon(LucideIcons.menu, color: _adminPrimary),
+                  icon: const AtkCopyableIcon(LucideIcons.menu, color: _adminPrimary),
                   tooltip: 'Open navigation menu',
                   onPressed: () => Scaffold.of(ctx).openDrawer(),
                 ),
@@ -927,10 +970,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           child: Divider(height: 1, color: AtkPalette.outline),
         ),
         actions: [
+          if (screenWidth >= 600) ...[
+            IconButton(
+              key: const ValueKey('admin_select_all_button'),
+              icon: const Icon(
+                LucideIcons.textSelect,
+                color: _adminPrimary,
+                size: 20,
+              ),
+              tooltip: 'Select all text & icons',
+              onPressed: () => _selectAllInContext(context),
+            ),
+            IconButton(
+              key: const ValueKey('admin_copy_all_button'),
+              icon: const Icon(
+                LucideIcons.copy,
+                color: _adminPrimary,
+                size: 20,
+              ),
+              tooltip: 'Copy selected or all text & icons',
+              onPressed: () => _copyInContext(context),
+            ),
+          ],
           IconButton(
             icon: state.isRefreshing
                 ? const LottieLoadingIndicator(size: 18, color: _adminPrimary)
-                : const Icon(LucideIcons.refreshCw, color: _adminPrimary),
+                : const AtkCopyableIcon(LucideIcons.refreshCw, color: _adminPrimary),
             tooltip: 'Refresh Data',
             onPressed: state.isRefreshing ? null : _loadAllData,
           ),
@@ -952,6 +1017,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     _openAddAdminDialog();
                   case 'diagnostics':
                     _openAwsDiagnosticsModal();
+                  case 'select_all':
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _selectAllInContext(context);
+                    });
+                  case 'copy_all':
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _copyInContext(context, copyAll: true);
+                    });
                   case 'refresh':
                     _loadAllData();
                   case 'logout':
@@ -963,7 +1036,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   value: 'add_admin',
                   child: Row(
                     children: [
-                      Icon(
+                      AtkCopyableIcon(
                         LucideIcons.userRoundPlus,
                         size: 19,
                         color: _indigo600,
@@ -982,7 +1055,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   value: 'diagnostics',
                   child: Row(
                     children: [
-                      Icon(
+                      AtkCopyableIcon(
                         LucideIcons.cloud,
                         size: 19,
                         color: _indigo600,
@@ -998,10 +1071,48 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   ),
                 ),
                 const PopupMenuItem<String>(
-                  value: 'refresh',
+                  value: 'select_all',
                   child: Row(
                     children: [
                       Icon(
+                        LucideIcons.textSelect,
+                        size: 19,
+                        color: _adminPrimary,
+                      ),
+                      SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'Select All',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'copy_all',
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.copy,
+                        size: 19,
+                        color: _adminPrimary,
+                      ),
+                      SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'Copy All',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'refresh',
+                  child: Row(
+                    children: [
+                      AtkCopyableIcon(
                         LucideIcons.refreshCw,
                         size: 19,
                         color: _adminPrimary,
@@ -1021,7 +1132,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   value: 'logout',
                   child: Row(
                     children: [
-                      Icon(
+                      AtkCopyableIcon(
                         LucideIcons.logOut,
                         size: 19,
                         color: _rose600,
@@ -1054,7 +1165,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     CircleAvatar(
                       radius: 12,
                       backgroundColor: _indigo600.withValues(alpha: 0.12),
-                      child: const Icon(
+                      child: const AtkCopyableIcon(
                         LucideIcons.shieldUser,
                         size: 14,
                         color: _indigo600,
@@ -1085,7 +1196,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       ),
                     ],
                     const SizedBox(width: 4),
-                    const Icon(
+                    const AtkCopyableIcon(
                       LucideIcons.chevronDown,
                       size: 18,
                       color: Colors.grey,
@@ -1108,7 +1219,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(LucideIcons.circleAlert, size: 48, color: _rose600),
+                      const AtkCopyableIcon(LucideIcons.circleAlert, size: 48, color: _rose600),
                       const SizedBox(height: 12),
                       Text(state.error ?? "", style: const TextStyle(color: _rose600), textAlign: TextAlign.center),
                       const SizedBox(height: 16),
@@ -1207,7 +1318,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     padding: EdgeInsets.zero,
                   )
                 : null,
-            icon: Icon(
+            icon: AtkCopyableIcon(
               isDrawer
                   ? LucideIcons.x
                   : (collapsed
@@ -1525,7 +1636,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     ? MainAxisAlignment.center
                     : MainAxisAlignment.start,
                 children: [
-                  Icon(
+                  AtkCopyableIcon(
                     icon,
                     size: 18,
                     color:
@@ -1960,7 +2071,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               children: [
                 Row(
                   children: [
-                    const Icon(LucideIcons.shieldUser, color: _indigo600, size: 22),
+                    const AtkCopyableIcon(LucideIcons.shieldUser, color: _indigo600, size: 22),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -1969,7 +2080,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(LucideIcons.x, color: Colors.grey),
+                      icon: const Icon(
+                        LucideIcons.copy,
+                        size: 18,
+                        color: _indigo600,
+                      ),
+                      tooltip: 'Copy admins list',
+                      onPressed: () => _copyInContext(ctx),
+                    ),
+                    IconButton(
+                      icon: const AtkCopyableIcon(LucideIcons.x, color: Colors.grey),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -2011,7 +2131,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             child: Row(
                               children: [
-                                const Icon(LucideIcons.shieldCheck, size: 18, color: _indigo600),
+                                const AtkCopyableIcon(LucideIcons.shieldCheck, size: 18, color: _indigo600),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
@@ -2073,7 +2193,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                     style: IconButton.styleFrom(
                                       overlayColor: Colors.transparent,
                                     ),
-                                    icon: const Icon(
+                                    icon: const AtkCopyableIcon(
                                       LucideIcons.trash2,
                                       size: 18,
                                       color: _rose600,
@@ -2117,7 +2237,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           Navigator.of(ctx).pop();
                           _openAddAdminDialog();
                         },
-                        icon: const Icon(LucideIcons.userRoundPlus, size: 16),
+                        icon: const AtkCopyableIcon(LucideIcons.userRoundPlus, size: 16),
                         label: const Text('Add New Admin'),
                       ),
                     ],
@@ -2183,7 +2303,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           trailing: FilledButton.icon(
             key: const ValueKey('admin_add_new_admin_button'),
             onPressed: _openAddAdminDialog,
-            icon: const Icon(LucideIcons.userRoundPlus, size: 16),
+            icon: const AtkCopyableIcon(LucideIcons.userRoundPlus, size: 16),
             label: const Text('Add New Admin'),
             style: FilledButton.styleFrom(
               backgroundColor: _indigo600,
@@ -2380,7 +2500,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                         ),
                         SizedBox(width: 6),
-                        Icon(LucideIcons.arrowRight, size: 14, color: _indigo600),
+                        AtkCopyableIcon(LucideIcons.arrowRight, size: 14, color: _indigo600),
                       ],
                     ),
                   ),
@@ -2407,7 +2527,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           final badgeIcon = Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(color: isCritical ? _rose50 : Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
-                            child: Icon(isCritical ? LucideIcons.triangleAlert : LucideIcons.clipboardList, size: 16, color: isCritical ? _rose600 : Colors.grey.shade700),
+                            child: AtkCopyableIcon(isCritical ? LucideIcons.triangleAlert : LucideIcons.clipboardList, size: 16, color: isCritical ? _rose600 : Colors.grey.shade700),
                           );
                           final detailsCol = Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2667,7 +2787,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     shape: BoxShape.circle,
                     border: Border.all(color: AtkPalette.outline),
                   ),
-                  child: Icon(
+                  child: AtkCopyableIcon(
                     LucideIcons.chevronRight,
                     color: color,
                     size: 15,
@@ -2719,7 +2839,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 ),
               ),
               if (title.contains('GENDER'))
-                const Icon(
+                const AtkCopyableIcon(
                   LucideIcons.venusAndMars,
                   size: 15,
                   color: _indigo600,
@@ -2761,7 +2881,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               if (isMale)
                                 const Padding(
                                   padding: EdgeInsets.only(right: 6),
-                                  child: Icon(
+                                  child: AtkCopyableIcon(
                                     LucideIcons.mars,
                                     size: 14,
                                     color: Color(0xFF2563EB),
@@ -2770,7 +2890,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               else if (isFemale)
                                 const Padding(
                                   padding: EdgeInsets.only(right: 6),
-                                  child: Icon(
+                                  child: AtkCopyableIcon(
                                     LucideIcons.venus,
                                     size: 14,
                                     color: Color(0xFFEC4899),
@@ -2856,7 +2976,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           subtitle: 'CLINICAL CASE REVIEW, RISK SCORES & CLINICIAN ASSIGNMENT',
           trailing: FilledButton.icon(
             onPressed: _exportSubmissionsCsv,
-            icon: const Icon(LucideIcons.download, size: 16),
+            icon: const AtkCopyableIcon(LucideIcons.download, size: 16),
             label: const Text('Export CSV'),
             style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
           ),
@@ -2872,7 +2992,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               controller: _submissionSearchCtrl,
               decoration: InputDecoration(
                 hintText: 'Search by participant name or email...',
-                prefixIcon: const Icon(LucideIcons.search, size: 18),
+                prefixIcon: const AtkCopyableIcon(LucideIcons.search, size: 18),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -2930,7 +3050,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     final iconBox = Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(color: isCritical ? _rose50 : _indigo50, borderRadius: BorderRadius.circular(8)),
-                      child: Icon(isCritical ? LucideIcons.triangleAlert : LucideIcons.fileText, color: isCritical ? _rose600 : _indigo600, size: 20),
+                      child: AtkCopyableIcon(isCritical ? LucideIcons.triangleAlert : LucideIcons.fileText, color: isCritical ? _rose600 : _indigo600, size: 20),
                     );
                     final infoColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2960,7 +3080,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         IconButton(
                           icon: isBusy
                               ? const LottieLoadingIndicator(size: 14, color: _rose600)
-                              : const Icon(LucideIcons.trash2, size: 16, color: _rose600),
+                              : const AtkCopyableIcon(LucideIcons.trash2, size: 16, color: _rose600),
                           tooltip: 'Delete Submission',
                           onPressed: (id.isEmpty || isBusy)
                               ? null
@@ -3160,7 +3280,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         ),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(
+                      child: AtkCopyableIcon(
                         isCritical ? LucideIcons.triangleAlert : LucideIcons.clipboardCheck,
                         color: Colors.white,
                         size: 22,
@@ -3183,7 +3303,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
+                      icon: const Icon(
+                        LucideIcons.copy,
+                        size: 19,
+                        color: _indigo600,
+                      ),
+                      tooltip: 'Copy submission details',
+                      onPressed: () => _copyInContext(ctx),
+                    ),
+                    IconButton(
+                      icon: const AtkCopyableIcon(LucideIcons.x, color: Color(0xFF94A3B8)),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -3318,7 +3447,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(LucideIcons.plus, size: 16),
+                AtkCopyableIcon(LucideIcons.plus, size: 16),
                 SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -3360,7 +3489,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           controller: _doctorSearchCtrl,
           decoration: InputDecoration(
             hintText: 'Search by name, email, specialization, or pincode...',
-            prefixIcon: const Icon(LucideIcons.search, size: 18),
+            prefixIcon: const AtkCopyableIcon(LucideIcons.search, size: 18),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
@@ -3457,7 +3586,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Icon(
+                            const AtkCopyableIcon(
                               LucideIcons.badgeCheck,
                               size: 16,
                               color: _emerald600,
@@ -3467,7 +3596,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            const Icon(LucideIcons.mail, size: 13, color: Color(0xFF94A3B8)),
+                            const AtkCopyableIcon(LucideIcons.mail, size: 13, color: Color(0xFF94A3B8)),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
@@ -3520,7 +3649,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(LucideIcons.mapPin, size: 11, color: AtkPalette.muted),
+                            const AtkCopyableIcon(LucideIcons.mapPin, size: 11, color: AtkPalette.muted),
                             const SizedBox(width: 3),
                             Text(
                               pin,
@@ -3544,7 +3673,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             color: AtkPalette.canvas,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(LucideIcons.usersRound, size: 16, color: AtkPalette.muted),
+                          child: const AtkCopyableIcon(LucideIcons.usersRound, size: 16, color: AtkPalette.muted),
                         ),
                         const SizedBox(width: 8),
                         Flexible(
@@ -3586,7 +3715,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: AtkPalette.outline),
                               ),
-                              child: const Icon(LucideIcons.pencil, size: 16, color: AtkPalette.muted),
+                              child: const AtkCopyableIcon(LucideIcons.pencil, size: 16, color: AtkPalette.muted),
                             ),
                           ),
                         ),
@@ -3648,7 +3777,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: const Color(0x33E11D48)),
                               ),
-                              child: const Icon(LucideIcons.trash2, size: 16, color: _rose600),
+                              child: const AtkCopyableIcon(LucideIcons.trash2, size: 16, color: _rose600),
                             ),
                           ),
                         ),
@@ -3736,7 +3865,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       builder: (ctx) {
         bool isSubmitting = false;
         String? dialogError;
-        return StatefulBuilder(
+        return _ControllerScope(
+          controllers: [nameCtrl, emailCtrl, customSpecCtrl, pinCtrl, phoneCtrl],
+          child: StatefulBuilder(
           builder: (context, setDialogState) {
             return Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -3772,7 +3903,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                   ),
                                 ],
                               ),
-                              child: Icon(
+                              child: AtkCopyableIcon(
                                 doctor == null ? LucideIcons.userRoundPlus : LucideIcons.filePenLine,
                                 color: Colors.white,
                                 size: 24,
@@ -3803,7 +3934,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
+                              icon: const AtkCopyableIcon(LucideIcons.x, color: Color(0xFF94A3B8)),
                               onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
                             ),
                           ],
@@ -3824,7 +3955,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             child: Row(
                               children: [
-                                const Icon(LucideIcons.circleAlert, size: 18, color: _rose600),
+                                const AtkCopyableIcon(LucideIcons.circleAlert, size: 18, color: _rose600),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -3848,7 +3979,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           decoration: InputDecoration(
                             hintText: 'e.g. Umesh Janwar (add Dr. manually if desired)',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(LucideIcons.idCard, color: _indigo600, size: 20),
+                            prefixIcon: const AtkCopyableIcon(LucideIcons.idCard, color: _indigo600, size: 20),
                             filled: true,
                             fillColor: AtkPalette.canvas,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -3876,11 +4007,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         const SizedBox(height: 6),
                         TextField(
                           controller: emailCtrl,
-                          enabled: doctor == null,
+                          readOnly: doctor != null,
                           decoration: InputDecoration(
                             hintText: 'doctor@hospital.org',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(LucideIcons.atSign, color: _indigo600, size: 20),
+                            prefixIcon: const AtkCopyableIcon(LucideIcons.atSign, color: _indigo600, size: 20),
                             filled: true,
                             fillColor: doctor == null ? AtkPalette.canvas : const Color(0xFFF1F5F9),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -3930,7 +4061,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           decoration: InputDecoration(
                             hintText: 'e.g. 302017, 302018, 302019',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(LucideIcons.map, color: _indigo600, size: 20),
+                            prefixIcon: const AtkCopyableIcon(LucideIcons.map, color: _indigo600, size: 20),
                             filled: true,
                             fillColor: AtkPalette.canvas,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -3964,7 +4095,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           decoration: InputDecoration(
                             hintText: 'e.g. 9876543210',
                             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                            prefixIcon: const Icon(LucideIcons.phone, color: _indigo600, size: 20),
+                            prefixIcon: const AtkCopyableIcon(LucideIcons.phone, color: _indigo600, size: 20),
                             filled: true,
                             fillColor: AtkPalette.canvas,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -4098,7 +4229,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                         },
                                   icon: isSubmitting
                                       ? const LottieLoadingIndicator(size: 20, color: Colors.white)
-                                      : const Icon(LucideIcons.circleCheck, size: 18),
+                                      : const AtkCopyableIcon(LucideIcons.circleCheck, size: 18),
                                   label: Text(
                                     doctor == null ? 'Save Clinician' : 'Update Clinician',
                                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
@@ -4115,14 +4246,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               ),
             );
           },
+        ),
         );
       },
     );
-    nameCtrl.dispose();
-    emailCtrl.dispose();
-    customSpecCtrl.dispose();
-    pinCtrl.dispose();
-    phoneCtrl.dispose();
   }
 
   // =========================================================================
@@ -4159,7 +4286,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(LucideIcons.mars, size: 14, color: Colors.blue),
+                  const AtkCopyableIcon(LucideIcons.mars, size: 14, color: Colors.blue),
                   const SizedBox(width: 4),
                   Text('Male: $_malePatientCount', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blue)),
                 ],
@@ -4171,7 +4298,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(LucideIcons.venus, size: 14, color: Colors.pink),
+                  const AtkCopyableIcon(LucideIcons.venus, size: 14, color: Colors.pink),
                   const SizedBox(width: 4),
                   Text('Female: $_femalePatientCount', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.pink)),
                 ],
@@ -4185,7 +4312,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           controller: _patientSearchCtrl,
           decoration: InputDecoration(
             hintText: 'Search by participant name or email...',
-            prefixIcon: const Icon(LucideIcons.search, size: 18),
+            prefixIcon: const AtkCopyableIcon(LucideIcons.search, size: 18),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           ),
@@ -4255,9 +4382,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (isMale)
-                                const Icon(LucideIcons.mars, size: 12, color: Colors.blue)
+                                const AtkCopyableIcon(LucideIcons.mars, size: 12, color: Colors.blue)
                               else if (isFemale)
-                                const Icon(LucideIcons.venus, size: 12, color: Colors.pink),
+                                const AtkCopyableIcon(LucideIcons.venus, size: 12, color: Colors.pink),
                               const SizedBox(width: 2),
                               Text(
                                 '${p['gender'] ?? 'Not specified'}',
@@ -4273,7 +4400,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       ],
                     );
                     final viewUserBtn = OutlinedButton.icon(
-                      icon: const Icon(LucideIcons.eye, size: 14, color: _indigo600),
+                      icon: const AtkCopyableIcon(LucideIcons.eye, size: 14, color: _indigo600),
                       label: const Text('View User', style: TextStyle(fontSize: 11, color: _indigo600)),
                       onPressed: () => _openPatientDetailsAndHistoryModal(
                         Map<String, dynamic>.from(p),
@@ -4374,7 +4501,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     CircleAvatar(
                       radius: 22,
                       backgroundColor: _indigo50,
-                      child: const Icon(LucideIcons.userRound, color: _indigo600),
+                      child: const AtkCopyableIcon(LucideIcons.userRound, color: _indigo600),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -4393,7 +4520,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
+                      icon: const Icon(
+                        LucideIcons.copy,
+                        size: 19,
+                        color: _indigo600,
+                      ),
+                      tooltip: 'Copy participant details',
+                      onPressed: () => _copyInContext(ctx),
+                    ),
+                    IconButton(
+                      icon: const AtkCopyableIcon(LucideIcons.x, color: Color(0xFF94A3B8)),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -4524,7 +4660,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           subtitle: 'COHORT DROP-OFF FUNNEL, RISK SEVERITY BREAKDOWNS & GEOGRAPHIC HOTSPOTS',
           trailing: FilledButton.icon(
             onPressed: _exportAnalyticsCsv,
-            icon: const Icon(LucideIcons.download, size: 16),
+            icon: const AtkCopyableIcon(LucideIcons.download, size: 16),
             label: const Text('Export CSV'),
             style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
           ),
@@ -4747,7 +4883,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           Expanded(
             child: Row(
               children: [
-                Icon(LucideIcons.circle, color: color, size: 10),
+                AtkCopyableIcon(LucideIcons.circle, color: color, size: 10),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -4940,7 +5076,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   const SizedBox(height: 6),
                   OutlinedButton.icon(
                     onPressed: _openEditEmailTemplateDialog,
-                    icon: const Icon(LucideIcons.filePenLine, size: 14),
+                    icon: const AtkCopyableIcon(LucideIcons.filePenLine, size: 14),
                     label: const Text('Edit Template', style: TextStyle(fontSize: 11)),
                   ),
                 ],
@@ -5027,7 +5163,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                         Text((activeSection['name'] ?? activeSection['title'] ?? 'Question Bank').toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _adminPrimary)),
                         FilledButton.icon(
                           onPressed: () => _openAddQuestionDialog((activeSection['name'] ?? activeSection['title'])?.toString()),
-                          icon: const Icon(LucideIcons.plus, size: 14),
+                          icon: const AtkCopyableIcon(LucideIcons.plus, size: 14),
                           label: const Text('Add Question', style: TextStyle(fontSize: 11)),
                           style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                         ),
@@ -5040,7 +5176,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     controller: _questionSearchCtrl,
                     decoration: InputDecoration(
                       hintText: 'Filter questions...',
-                      prefixIcon: const Icon(LucideIcons.search, size: 16),
+                      prefixIcon: const AtkCopyableIcon(LucideIcons.search, size: 16),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -5065,7 +5201,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(LucideIcons.gripVertical, color: Colors.grey, size: 18),
+                              const AtkCopyableIcon(LucideIcons.gripVertical, color: Colors.grey, size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
@@ -5086,7 +5222,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 style: IconButton.styleFrom(
                                   overlayColor: Colors.transparent,
                                 ),
-                                icon: const Icon(
+                                icon: const AtkCopyableIcon(
                                   LucideIcons.trash2,
                                   size: 18,
                                   color: _rose600,
@@ -5141,7 +5277,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey)),
-              IconButton(icon: const Icon(LucideIcons.pencil, size: 14, color: Colors.grey), onPressed: onEdit),
+              IconButton(icon: const AtkCopyableIcon(LucideIcons.pencil, size: 14, color: Colors.grey), onPressed: onEdit),
             ],
           ),
           Text(val, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: color)),
@@ -5197,7 +5333,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       builder: (ctx) {
         bool isSubmitting = false;
         String? dialogError;
-        return StatefulBuilder(
+        return _ControllerScope(
+          controllers: [subjCtrl, bodyCtrl],
+          child: StatefulBuilder(
           builder: (ctx, setDialogState) => Dialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             backgroundColor: Colors.white,
@@ -5222,7 +5360,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(LucideIcons.mailCheck, color: Colors.white, size: 20),
+                          child: const AtkCopyableIcon(LucideIcons.mailCheck, color: Colors.white, size: 20),
                         ),
                         const SizedBox(width: 14),
                         const Expanded(
@@ -5235,7 +5373,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
+                          icon: const AtkCopyableIcon(LucideIcons.x, color: Color(0xFF94A3B8)),
                           onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
                         ),
                       ],
@@ -5247,7 +5385,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       controller: subjCtrl,
                       enabled: !isSubmitting,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(LucideIcons.type, color: _indigo600, size: 20),
+                        prefixIcon: const AtkCopyableIcon(LucideIcons.type, color: _indigo600, size: 20),
                         filled: true,
                         fillColor: AtkPalette.canvas,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AtkPalette.fieldOutline)),
@@ -5343,11 +5481,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               ),
             ),
           ),
+        ),
         );
       },
     );
-    subjCtrl.dispose();
-    bodyCtrl.dispose();
   }
 
   Future<void> _confirmDeleteQuestion(
@@ -5413,7 +5550,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       builder: (ctx) {
         bool isSubmitting = false;
         String? dialogError;
-        return StatefulBuilder(
+        return _ControllerScope(
+          controllers: [textCtrl],
+          child: StatefulBuilder(
           builder: (ctx, setDialogState) => Dialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             backgroundColor: Colors.white,
@@ -5438,7 +5577,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(LucideIcons.circleHelp, color: Colors.white, size: 20),
+                          child: const AtkCopyableIcon(LucideIcons.circleHelp, color: Colors.white, size: 20),
                         ),
                         const SizedBox(width: 14),
                         const Expanded(
@@ -5451,7 +5590,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(LucideIcons.x, color: Color(0xFF94A3B8)),
+                          icon: const AtkCopyableIcon(LucideIcons.x, color: Color(0xFF94A3B8)),
                           onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
                         ),
                       ],
@@ -5545,10 +5684,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               ),
             ),
           ),
+        ),
         );
       },
     );
-    textCtrl.dispose();
   }
 
   // =========================================================================
@@ -5567,13 +5706,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             children: [
               FilledButton.icon(
                 onPressed: _exportLogsCsv,
-                icon: const Icon(LucideIcons.download, size: 16),
+                icon: const AtkCopyableIcon(LucideIcons.download, size: 16),
                 label: const Text('Export CSV'),
                 style: FilledButton.styleFrom(backgroundColor: _indigo600, overlayColor: Colors.transparent),
               ),
               OutlinedButton.icon(
                 onPressed: _purgeLogs,
-                icon: const Icon(LucideIcons.brushCleaning, size: 16, color: _rose600),
+                icon: const AtkCopyableIcon(LucideIcons.brushCleaning, size: 16, color: _rose600),
                 label: const Text('Purge Logs', style: TextStyle(color: _rose600)),
                 style: OutlinedButton.styleFrom(side: const BorderSide(color: _rose600), overlayColor: Colors.transparent),
               ),
@@ -5643,6 +5782,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       ],
     );
   }
+}
+
+class _ControllerScope extends StatefulWidget {
+  const _ControllerScope({
+    required this.controllers,
+    required this.child,
+  });
+
+  final List<ChangeNotifier> controllers;
+  final Widget child;
+
+  @override
+  State<_ControllerScope> createState() => _ControllerScopeState();
+}
+
+class _ControllerScopeState extends State<_ControllerScope> {
+  @override
+  void dispose() {
+    for (final controller in widget.controllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _ThresholdEditDialog extends StatefulWidget {
@@ -5770,7 +5935,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                           ),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(
+                        child: AtkCopyableIcon(
                           isCritical
                               ? LucideIcons.bellRing
                               : LucideIcons.lockOpen,
@@ -5810,7 +5975,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(
+                        icon: const AtkCopyableIcon(
                           LucideIcons.x,
                           color: Color(0xFF94A3B8),
                         ),
@@ -5839,7 +6004,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: InputDecoration(
                       hintText: 'Enter numeric score threshold (e.g. 30)',
-                      prefixIcon: Icon(
+                      prefixIcon: AtkCopyableIcon(
                         LucideIcons.gauge,
                         color: isCritical ? _rose600 : _indigo600,
                         size: 20,
@@ -5882,7 +6047,7 @@ class _ThresholdEditDialogState extends State<_ThresholdEditDialog> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: InputDecoration(
                         hintText: 'Enter critical score threshold (e.g. 50)',
-                        prefixIcon: const Icon(
+                        prefixIcon: const AtkCopyableIcon(
                           LucideIcons.bellRing,
                           color: _rose600,
                           size: 20,
@@ -6131,7 +6296,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
       helperText: helper,
       helperStyle: const TextStyle(color: AtkPalette.muted, fontSize: 11),
       helperMaxLines: 2,
-      prefixIcon: Icon(icon, color: _indigo600, size: 19),
+      prefixIcon: AtkCopyableIcon(icon, color: _indigo600, size: 19),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: AtkPalette.canvas,
@@ -6177,7 +6342,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                           ),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: const AtkCopyableIcon(
                           LucideIcons.userRoundPlus,
                           color: Colors.white,
                           size: 22,
@@ -6208,7 +6373,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(
+                        icon: const AtkCopyableIcon(
                           LucideIcons.x,
                           color: Color(0xFF94A3B8),
                         ),
@@ -6232,7 +6397,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          const AtkCopyableIcon(
                             LucideIcons.circleAlert,
                             size: 16,
                             color: _rose600,
@@ -6382,7 +6547,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                         style: IconButton.styleFrom(
                           overlayColor: Colors.transparent,
                         ),
-                        icon: Icon(
+                        icon: AtkCopyableIcon(
                           state.obscurePassword
                               ? LucideIcons.eye
                               : LucideIcons.eyeOff,
@@ -6424,7 +6589,7 @@ class _AddAdminDialogStateImpl extends State<_AddAdminDialog> {
                         style: IconButton.styleFrom(
                           overlayColor: Colors.transparent,
                         ),
-                        icon: Icon(
+                        icon: AtkCopyableIcon(
                           state.obscureConfirmPassword
                               ? LucideIcons.eye
                               : LucideIcons.eyeOff,

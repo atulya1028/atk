@@ -12,6 +12,7 @@ import 'doctor_specialization_picker.dart';
 import '../common/services/http_helpers.dart';
 import '../common/widgets/novtek_brand_widgets.dart';
 import '../common/widgets/lottie_progress_widgets.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class DoctorDashboardPage extends StatefulWidget {
   const DoctorDashboardPage({super.key, this.initialDoctor});
@@ -235,7 +236,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                         decoration: const InputDecoration(
                           labelText: 'Full Name',
                           hintText: 'e.g. Jane Doe (add Dr. manually if desired)',
-                          prefixIcon: Icon(LucideIcons.userRound),
+                          prefixIcon: AtkCopyableIcon(LucideIcons.userRound),
                         ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s\.\'-]")),
@@ -278,7 +279,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                         decoration: const InputDecoration(
                           labelText: 'Phone Number',
                           hintText: '+91 9876543210 or 9876543210',
-                          prefixIcon: Icon(LucideIcons.phone),
+                          prefixIcon: AtkCopyableIcon(LucideIcons.phone),
                         ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'[\d+\-\s]')),
@@ -333,7 +334,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                               maxLength: 8,
                               decoration: const InputDecoration(
                                 hintText: 'e.g. 302017, SW1A1AA',
-                                prefixIcon: Icon(LucideIcons.mapPin, size: 18),
+                                prefixIcon: AtkCopyableIcon(LucideIcons.mapPin, size: 18),
                                 counterText: '',
                                 contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                               ),
@@ -379,7 +380,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                                 editPincodes[i],
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                               ),
-                              deleteIcon: const Icon(LucideIcons.x, size: 14),
+                              deleteIcon: const AtkCopyableIcon(LucideIcons.x, size: 14),
                               deleteIconColor: Colors.red.shade600,
                               onDeleted: () => removePin(i),
                               backgroundColor: _primaryColor.withValues(alpha: 0.08),
@@ -640,7 +641,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     size: 22,
                     color: _primaryColor,
                   )
-                : const Icon(LucideIcons.refreshCw),
+                : const AtkCopyableIcon(LucideIcons.refreshCw),
             tooltip: 'Refresh',
             onPressed: (update?.isRefreshing ?? false)
                 ? null
@@ -666,7 +667,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                     value: 'logout',
                     child: Row(
                       children: [
-                        Icon(
+                        AtkCopyableIcon(
                           LucideIcons.logOut,
                           size: 19,
                           color: Color(0xFFE34F4F),
@@ -728,7 +729,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                       ),
                     ],
                     const SizedBox(width: 4),
-                    const Icon(
+                    const AtkCopyableIcon(
                       LucideIcons.chevronDown,
                       size: 18,
                       color: AtkPalette.muted,
@@ -801,7 +802,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                                       ),
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: const AtkCopyableIcon(
                                     LucideIcons.briefcaseMedical,
                                     color: Colors.white,
                                     size: 26,
@@ -854,7 +855,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                                           doctor,
                                           postcodes,
                                         ),
-                                    icon: const Icon(
+                                    icon: const AtkCopyableIcon(
                                       LucideIcons.pencil,
                                       color: Colors.white,
                                       size: 18,
@@ -887,7 +888,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
+                                      AtkCopyableIcon(
                                         LucideIcons.mail,
                                         color: Colors.white.withValues(
                                           alpha: 0.82,
@@ -924,7 +925,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
+                                      AtkCopyableIcon(
                                         LucideIcons.phone,
                                         color: Colors.white.withValues(
                                           alpha: 0.82,
@@ -1086,17 +1087,17 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                         ButtonSegment(
                           value: 0,
                           label: Text('Area (${matchingPatients.length})'),
-                          icon: const Icon(LucideIcons.navigation),
+                          icon: const AtkCopyableIcon(LucideIcons.navigation),
                         ),
                         ButtonSegment(
                           value: 1,
                           label: Text('Critical ($criticalCount)'),
-                          icon: const Icon(LucideIcons.siren),
+                          icon: const AtkCopyableIcon(LucideIcons.siren),
                         ),
                         ButtonSegment(
                           value: 2,
                           label: Text('All (${allPatients.length})'),
-                          icon: const Icon(LucideIcons.list),
+                          icon: const AtkCopyableIcon(LucideIcons.list),
                         ),
                       ],
                       selected: {update?.selectedFilterIndex ?? _selectedFilterIndex},
@@ -1120,7 +1121,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                   ),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.triangleAlert, color: Colors.red.shade700, size: 18),
+                      AtkCopyableIcon(LucideIcons.triangleAlert, color: Colors.red.shade700, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -1154,7 +1155,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                   ),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.circleAlert, color: Colors.red.shade700),
+                      AtkCopyableIcon(LucideIcons.circleAlert, color: Colors.red.shade700),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -1175,7 +1176,7 @@ class _DoctorDashboardPageState extends State<DoctorDashboardPage>
                   child: Center(
                     child: Column(
                       children: [
-                        Icon(
+                        AtkCopyableIcon(
                           LucideIcons.userRoundSearch,
                           size: 64,
                           color: Colors.grey.shade400,
@@ -1290,7 +1291,7 @@ class _MetricCard extends StatelessWidget {
                           AtkIconBadge(icon: icon, color: color, size: 36),
                           const Spacer(),
                           if (isSelected)
-                            Icon(
+                            AtkCopyableIcon(
                               LucideIcons.circleCheck,
                               size: 17,
                               color: color,
@@ -1452,7 +1453,7 @@ class _PatientCard extends StatelessWidget {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          AtkCopyableIcon(
                             LucideIcons.siren,
                             size: 12,
                             color: Colors.white,
@@ -1584,7 +1585,7 @@ class _InfoBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: effectiveColor),
+          AtkCopyableIcon(icon, size: 14, color: effectiveColor),
           const SizedBox(width: 4),
           Flexible(
             child: Text(

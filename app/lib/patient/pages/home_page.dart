@@ -10,6 +10,7 @@ import 'package:atk/patient/widgets/responsive_content.dart';
 import '../../common/widgets/live_sync_observer.dart';
 import '../../common/widgets/lottie_progress_widgets.dart';
 import '../../common/widgets/novtek_brand_widgets.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key, this.email = ''});
@@ -116,16 +117,16 @@ class HomePage extends StatelessWidget {
                 onDestinationSelected: context.read<HomeCubit>().selectTab,
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(LucideIcons.house),
-                  selectedIcon: Icon(LucideIcons.house),
+                  icon: AtkCopyableIcon(LucideIcons.house),
+                  selectedIcon: AtkCopyableIcon(LucideIcons.house),
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(LucideIcons.clipboardCheck),
+                  icon: AtkCopyableIcon(LucideIcons.clipboardCheck),
                   label: 'View Progress',
                 ),
                 NavigationDestination(
-                  icon: Icon(LucideIcons.circleUserRound),
+                  icon: AtkCopyableIcon(LucideIcons.circleUserRound),
                   label: 'Account',
                 ),
               ],
@@ -331,7 +332,7 @@ class _Header extends StatelessWidget {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        AtkCopyableIcon(
                           LucideIcons.shieldPlus,
                           size: 16,
                           color: HomePage._teal,
@@ -349,7 +350,7 @@ class _Header extends StatelessWidget {
                           ),
                         ),
                         SizedBox(width: 7),
-                        Icon(
+                        AtkCopyableIcon(
                           LucideIcons.arrowLeftRight,
                           size: 15,
                           color: HomePage._teal,
@@ -432,7 +433,7 @@ class _StatCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: valueColor.withValues(alpha: 0.16)),
             ),
-            child: Icon(icon, color: valueColor, size: 22),
+            child: AtkCopyableIcon(icon, color: valueColor, size: 22),
           ),
           const SizedBox(height: 12),
           Text(
@@ -518,7 +519,7 @@ class _QuoteCard extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
+          AtkCopyableIcon(
             LucideIcons.quote,
             color: HomePage._teal.withValues(alpha: 0.28),
             size: 32,
@@ -567,7 +568,7 @@ class _AssessmentCard extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.22),
                   ),
                 ),
-                child: const Icon(
+                child: const AtkCopyableIcon(
                   LucideIcons.clipboardCheck,
                   color: Colors.white,
                   size: 24,
@@ -611,7 +612,7 @@ class _AssessmentCard extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: const AtkCopyableIcon(
                   LucideIcons.arrowRight,
                   color: Colors.white,
                   size: 18,

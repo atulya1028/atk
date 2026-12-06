@@ -1,3 +1,4 @@
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Gives role and metric icons a consistent shape, hairline border, and optical size.
@@ -24,6 +25,8 @@ class AtkIconBadge extends StatelessWidget {
       borderRadius: BorderRadius.circular(size * 0.28),
       border: Border.all(color: color.withValues(alpha: 0.16)),
     ),
-    child: Icon(icon, size: size * 0.50, color: color),
+    child: Center(
+      child: AtkCopyableIcon(icon, size: size * 0.50, color: color),
+    ),
   );
 }

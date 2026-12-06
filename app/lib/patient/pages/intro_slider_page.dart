@@ -8,6 +8,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../common/widgets/novtek_brand_widgets.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 /// Swipeable welcome screens with a centered illustration, text, progress dots,
 /// and a next-step button.
@@ -214,7 +215,7 @@ class _IntroSliderPageState extends State<IntroSliderPage> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Icon(LucideIcons.arrowRight, size: 18),
+                              const AtkCopyableIcon(LucideIcons.arrowRight, size: 18),
                             ],
                           ),
                         ),

@@ -14,6 +14,7 @@ import '../common/widgets/lottie_progress_widgets.dart';
 import '../patient/widgets/responsive_action.dart';
 import '../patient/widgets/responsive_content.dart';
 import 'doctor_service.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class DoctorLoginPage extends StatefulWidget {
   const DoctorLoginPage({super.key});
@@ -140,7 +141,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
         SnackBar(
           content: Row(
             children: [
-              const Icon(
+              const AtkCopyableIcon(
                 LucideIcons.mailCheck,
                 color: Colors.white,
                 size: 20,
@@ -413,7 +414,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(icon, size: 19, color: _mutedColor),
+      prefixIcon: AtkCopyableIcon(icon, size: 19, color: _mutedColor),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: AtkPalette.surface,
@@ -520,7 +521,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                   onPressed: () => _updateState(
                     () => _obscurePassword = !_obscurePassword,
                   ),
-                  icon: Icon(
+                  icon: AtkCopyableIcon(
                     state.obscurePassword
                         ? LucideIcons.eyeOff
                         : LucideIcons.eye,
@@ -561,7 +562,7 @@ class _DoctorLoginPageState extends State<DoctorLoginPage> {
                     onPressed: () => _updateState(
                       () => _obscureConfirmPassword = !_obscureConfirmPassword,
                     ),
-                    icon: Icon(
+                    icon: AtkCopyableIcon(
                       state.obscureConfirmPassword
                           ? LucideIcons.eyeOff
                           : LucideIcons.eye,

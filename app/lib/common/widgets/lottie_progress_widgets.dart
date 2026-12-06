@@ -4,6 +4,7 @@ import 'package:atk/common/theme/atk_palette.dart';
 import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 /// Animated Lottie clinical spinner for inline actions and page loading states.
 class LottieLoadingIndicator extends StatelessWidget {
@@ -230,7 +231,7 @@ class LottieSuccessBadge extends StatelessWidget {
         errorBuilder: (_, _, _) => CircleAvatar(
           radius: size / 2,
           backgroundColor: color ?? AtkPalette.brand,
-          child: Icon(
+          child: AtkCopyableIcon(
             LucideIcons.check,
             color: Colors.white,
             size: size * 0.48,
@@ -340,7 +341,7 @@ class _SignOutProgressBanner extends StatelessWidget {
               child: Row(
                 children: [
                   if (completed)
-                    const Icon(
+                    const AtkCopyableIcon(
                       LucideIcons.circleCheck,
                       size: 25,
                       color: Color(0xFF059669),

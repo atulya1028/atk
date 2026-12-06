@@ -5,6 +5,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/novtek_brand_widgets.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class PortalSignInPage extends StatelessWidget {
   const PortalSignInPage({super.key});
@@ -443,7 +444,7 @@ class _PortalCardState extends State<_PortalCard> {
                                   ),
                                 ),
                               ),
-                              Icon(
+                              AtkCopyableIcon(
                                 LucideIcons.arrowRight,
                                 size: 17,
                                 color: active ? Colors.white : widget.accent,

@@ -3,6 +3,7 @@ import 'package:lucide_flutter/lucide_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:atk/common/widgets/back_navigation_button.dart';
 import 'package:atk/patient/widgets/responsive_content.dart';
+import 'package:atk/common/widgets/atk_copyable_icon.dart';
 
 class CheckInSummaryPage extends StatelessWidget {
   const CheckInSummaryPage({
@@ -60,7 +61,7 @@ class CheckInSummaryPage extends StatelessWidget {
                   child: ListTile(
                     title: Text(_label(response.key)),
                     subtitle: Text(response.value),
-                    leading: const Icon(
+                    leading: const AtkCopyableIcon(
                       LucideIcons.circleCheck,
                       color: teal,
                     ),
