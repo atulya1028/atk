@@ -1750,6 +1750,45 @@ app.put(
   }),
 );
 
+async function resolveAdminAlertRecipients() {
+  const configured = (process.env.ADMIN_ALERT_EMAIL || "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (configured.length > 0) {
+    return configured.join(", ");
+  }
+
+  try {
+    const admins = await prisma.user.findMany({
+      where: { role: "admin" },
+      select: { email: true },
+    });
+    const adminEmails = [
+      ...new Set(
+        admins
+          .map((item) => (item.email || "").trim().toLowerCase())
+          .filter((value) => value.includes("@")),
+      ),
+    ];
+    if (adminEmails.length > 0) {
+      return adminEmails.join(", ");
+    }
+  } catch {
+    // Fall through to configured sender email if DB lookup fails.
+  }
+
+  const fallback = (
+    process.env.ADMIN_EMAIL ||
+    process.env.OTP_FROM_EMAIL ||
+    process.env.SMTP_USER ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  return fallback || null;
+}
+
 app.post(
   "/v1/surveys/:id/complete",
   requireRole("user"),
@@ -1845,18 +1884,24 @@ app.post(
         selfHarmRisk: outcome.selfHarmRisk,
       })
     ) {
-      const alertRecipient =
-        process.env.ADMIN_ALERT_EMAIL || "admin-alerts@novtekconsulting.in";
-      void prisma.user
-        .findUnique({
+      void Promise.all([
+        resolveAdminAlertRecipients(),
+        prisma.user.findUnique({
           where: { id: req.user.sub },
           select: {
             email: true,
             patient: { select: { fullName: true } },
           },
-        })
-        .then((account) =>
-          mailer.sendMail({
+        }),
+      ])
+        .then(([alertRecipient, account]) => {
+          if (!alertRecipient) {
+            console.warn(
+              "Critical clinician alert skipped: no alert recipient configured.",
+            );
+            return null;
+          }
+          return mailer.sendMail({
             from: process.env.OTP_FROM_EMAIL,
             to: alertRecipient,
             ...formatCriticalAlertEmail({
@@ -1869,9 +1914,11 @@ app.post(
               patientName: account?.patient?.fullName,
               patientEmail: account?.email,
             }),
-          }),
-        )
-        .then(() => console.info("Critical clinician alert sent."))
+          });
+        })
+        .then((result) => {
+          if (result) console.info("Critical clinician alert sent.");
+        })
         .catch((error) => {
           console.error("Critical clinician alert failed.", {
             code: error?.code,
@@ -3621,6 +3668,8 @@ app.get(
     const uptimeSec = Math.floor(process.uptime());
     const hours = Math.floor(uptimeSec / 3600);
     const mins = Math.floor((uptimeSec % 3600) / 60);
+    const alertRecipient =
+      (await resolveAdminAlertRecipients()) || "Not configured";
 
     res.json({
       success: true,
@@ -3633,8 +3682,11 @@ app.get(
       aws: {
         region: process.env.AWS_REGION || "eu-west-2",
         status: emailEnabled ? "VERIFIED - READY" : "ONLINE",
-        senderAddress: process.env.OTP_FROM_EMAIL || "no-reply@novtekatk.51.20.4.247.nip.io",
-        alertRecipient: process.env.ADMIN_ALERT_EMAIL || "admin-alerts@novtekconsulting.in",
+        senderAddress:
+          process.env.OTP_FROM_EMAIL ||
+          process.env.SMTP_USER ||
+          "Not configured",
+        alertRecipient,
       },
       system: {
         uptimeFormatted: hours + "h " + mins + "m",
@@ -3660,11 +3712,20 @@ app.post(
   authenticateAdmin,
   asyncRoute(async (_req, res) => {
     const t0 = Date.now();
-    const alertRecipient = process.env.ADMIN_ALERT_EMAIL || "admin-alerts@novtekconsulting.in";
+    const alertRecipient = await resolveAdminAlertRecipients();
+    if (!alertRecipient) {
+      return res.status(400).json({
+        success: false,
+        error: "No working admin alert email is configured.",
+      });
+    }
     try {
       if (emailEnabled && mailer) {
         const info = await mailer.sendMail({
-          from: process.env.OTP_FROM_EMAIL || '"Novtek ATK Admin" <no-reply@novtekatk.51.20.4.247.nip.io>',
+          from:
+            process.env.OTP_FROM_EMAIL ||
+            process.env.SMTP_USER ||
+            '"Novtek ATK Admin" <no-reply@novtekatk.51.20.4.247.nip.io>',
           to: alertRecipient,
           subject: "[TEST ALERT] Novtek ATK System Diagnostic Test",
           text: `This is a test notification confirming that the Novtek ATK AWS/SMTP email gateway is operational.\n\nTimestamp: ${new Date().toISOString()}`,
